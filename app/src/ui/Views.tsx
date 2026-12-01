@@ -387,7 +387,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         </div>
         <div className="backup-test-action">
           <span>{testMode ? 'Você está no ambiente de teste.' : 'Seus dados reais não serão alterados.'}</span>
-          <a className="button button--secondary" href={testMode ? '/?cloud=1' : '/?test=1'}>{testMode ? 'Voltar ao Atlas real' : 'Abrir modo de teste'}</a>
+          <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode ? '?cloud=1' : '?test=1'}`}>{testMode ? 'Voltar ao Atlas real' : 'Abrir modo de teste'}</a>
         </div>
       </section>
       <section className="backup-limitations" aria-labelledby="backup-limitations-title">
