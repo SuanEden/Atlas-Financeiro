@@ -52,7 +52,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     </section>:null}
     {snapshot.session.onlineVerified ? <PluggyReadPanel controller={controller} /> : null}
     {snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}
-    <p><a className="text-button" href="/">Voltar ao Atlas local (sem migrar)</a></p>
+    <p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Voltar ao Atlas local (sem migrar)</a></p>
     <p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p>
   </section></main>;
 }
