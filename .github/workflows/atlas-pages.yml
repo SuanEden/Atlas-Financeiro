@@ -13,6 +13,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://eiqsrredrboxxhxwibyy.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_AGMOih3WoLy8QLvIFDFBtg_gF3IafQ1
     defaults:
       run:
         working-directory: app
