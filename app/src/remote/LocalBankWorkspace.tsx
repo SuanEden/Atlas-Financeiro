@@ -294,6 +294,6 @@ export default function LocalBankWorkspace(){
   return <FinancialWorkspace finance={finance} bankPanel={panel} sessionControls={<section className="sync-panel" aria-label="Sincronização em nuvem">
     <strong>Dados locais preservados</strong>
     <p>A sincronização financeira I3 é opcional e está desativada. Antes de associar sua base, exporte um backup atualizado em Backup.</p>
-    <a className="button button--secondary" href="/?cloud=1">Abrir configuração da nuvem (I3)</a>
+    <a className="button button--secondary" href={`${import.meta.env.BASE_URL}?cloud=1`}>Abrir configuração da nuvem (I3)</a>
   </section>}/>;
 }
