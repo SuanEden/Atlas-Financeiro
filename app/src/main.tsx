@@ -12,7 +12,7 @@ const atHome = url.pathname === base || url.pathname === base.replace(/\/$/, '')
 const test = atHome && url.searchParams.get('test') === '1';
 const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 // Keep the local workspace available when cloud configuration is absent.
-const cloud = !test && configured && url.searchParams.get('local') !== '1';
+const cloud = !test && (configured || url.searchParams.get('cloud') === '1') && url.searchParams.get('local') !== '1';
 const Workspace = test
   ? lazy(() => import('./remote/TestWorkspace'))
   : cloud ? lazy(() => import('./remote/bootstrap'))
