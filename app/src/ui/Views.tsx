@@ -123,7 +123,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <MoneyStat label="Dinheiro físico" value={cashComplete ? formatBRL(physicalCash) : 'A conciliar'} />
         <MoneyStat label="Bilhete Único" value={transportComplete ? formatBRL(transportBalance) : 'A conciliar'} />
         <MoneyStat label="Valores reservados" value={reservedComplete ? formatBRL(reservedBalance) : 'A conciliar'} />
-        {investments.length > 0 ? <MoneyStat label="Saldo em investimentos" value={investments.every((account) => reconciled(account.id)) ? formatBRL(investmentTotal) : 'A conciliar'} /> : null}
+        <MoneyStat label="Saldo em investimentos" value={investments.length === 0 ? 'Nenhum cadastrado' : investments.every((account) => reconciled(account.id)) ? formatBRL(investmentTotal) : 'A conciliar'} />
         <MoneyStat label="Recebimentos a conciliar" value={receiptAccount === undefined ? '—' : reconciled(receiptAccount.id) ? formatBRL(balanceFor(receiptAccount.id)) : 'Concilie a conta'} />
         <MoneyStat label="Saldo livre" value={freeComplete ? formatBRL(available) : 'A conciliar'} />
         <MoneyStat label="Saldo total conciliado" value={allAccountsComplete ? formatBRL(totalReconciled) : 'A conciliar'} />
