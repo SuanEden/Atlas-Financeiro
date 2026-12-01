@@ -37,13 +37,13 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
       storage.setItem(name,JSON.stringify(session));
     } else storage.setItem(name,value);
   }};
-  const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
+  const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
   return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);});
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
 export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{}):{auth:AuthPort;transport:SyncTransport} {
-  const callbackUrl=new URL('/auth/callback',origin).href;
+  const callbackUrl=new URL(origin).hostname.endsWith('.github.io') ? new URL(import.meta.env.BASE_URL,origin).href : new URL('/auth/callback',origin).href;
   const rpc=async<T>(name:string,args:Record<string,unknown>={})=>{
     const {data,error}=await client.schema('api').rpc(name,args);
     if(error) throw mapRemoteError(error);
