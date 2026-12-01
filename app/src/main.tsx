@@ -10,15 +10,17 @@ const CLOUD_INTENT = 'atlas-financeiro:cloud-auth-intent';
 const url = new URL(location.href);
 const callback = url.pathname === '/auth/callback' || (url.pathname === '/' && (url.searchParams.has('code') || url.searchParams.has('error')));
 const explicitCloud = url.pathname === '/' && url.searchParams.get('cloud') === '1';
-// OAuth redirectTo must stay at the allowlisted /auth/callback. The tab-scoped
-// marker routes only this tab's callback back to the explicitly chosen mode.
+// Cloud mode is a durable per-browser preference. It survives tab/browser restarts;
+// the sessionStorage marker is retained only as a callback fallback for older tabs.
 const test = url.pathname === '/' && url.searchParams.get('test') === '1';
-const cloud = !test && (explicitCloud || (callback && sessionStorage.getItem(CLOUD_INTENT) === '1'));
+const cloud = !test && (
+  explicitCloud ||
+  localStorage.getItem(CLOUD_INTENT) === '1' ||
+  (callback && sessionStorage.getItem(CLOUD_INTENT) === '1')
+);
 if (cloud) {
+  localStorage.setItem(CLOUD_INTENT, '1');
   if (callback) sessionStorage.removeItem(CLOUD_INTENT);
-  else sessionStorage.setItem(CLOUD_INTENT, '1');
-} else {
-  sessionStorage.removeItem(CLOUD_INTENT);
 }
 
 // Default production never migrates or writes local financial data remotely.
