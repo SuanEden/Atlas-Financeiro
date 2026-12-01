@@ -1963,3 +1963,23 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .dashboard-mobile-tool:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .dashboard-mobile-tool > .quick-action-external { margin-left:auto; flex-shrink:0; color:var(--muted); }
 }
+
+
+/* Always-visible build identity: lets users verify which deployment is open. */
+.app-shell .build-version {
+  display:inline-flex; align-items:center; gap:5px; flex:none;
+  max-width: min(48vw, 360px); overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; border:1px solid var(--line); border-radius:999px;
+  padding:7px 10px; color:var(--muted); background:var(--surface);
+  font-size:.65rem; font-weight:650; letter-spacing:.01em; font-variant-numeric:tabular-nums;
+}
+.app-shell .build-version > span {
+  color:var(--accent-dark); font-weight:850; letter-spacing:.045em;
+}
+.app-shell[data-theme="dark"] .build-version > span { color:var(--accent); }
+@media(max-width:760px) {
+  .app-shell .build-version { max-width:46vw; padding:6px 8px; gap:4px; font-size:.57rem; }
+}
+@media(max-width:390px) {
+  .app-shell .build-version { max-width:43vw; font-size:.53rem; padding:5px 6px; }
+}
