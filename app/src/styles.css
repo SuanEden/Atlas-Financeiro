@@ -1739,3 +1739,33 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .app-shell .cloud-hub-section--backup > .page-content {padding:16px;}
   .app-shell .cloud-hub-section .sync-panel button {min-height:42px;}
 }
+
+
+/* Nexo Tasks shortcut: same visual language across sidebar, dashboard and menu. */
+.app-shell .sidebar-tool-link,
+.app-shell[data-theme] .more-menu > .more-menu-tool,
+.app-shell[data-theme] .dashboard-quick-actions > .dashboard-mobile-tool {
+  color:var(--muted); background:transparent; border:1px solid transparent; box-shadow:none;
+  text-decoration:none;
+}
+.app-shell .sidebar-tool-link { display:flex; align-items:center; gap:12px; min-height:44px; padding:0 14px; border-radius:9px; font-size:.82rem; }
+.app-shell .sidebar-tool-link > svg:last-child { margin-left:auto; }
+.app-shell[data-theme] .more-menu > .more-menu-tool { min-height:48px; padding-block:8px; }
+.app-shell[data-theme] .dashboard-quick-actions > .dashboard-mobile-tool:hover,
+.app-shell[data-theme] .more-menu > .more-menu-tool:hover,
+.app-shell .sidebar-tool-link:hover { color:var(--ink); background:var(--subtle); border-color:var(--line); box-shadow:none; }
+.sidebar-tool-link:focus-visible,.more-menu > a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.more-menu > a { text-decoration:none; }
+.dashboard-quick-actions > .dashboard-mobile-tool { display:none; }
+@media(max-width:760px) {
+  .dashboard-quick-actions > .dashboard-mobile-tool { display:flex; text-decoration:none; }
+  .dashboard-mobile-tool:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .dashboard-mobile-tool > .quick-action-external { margin-left:auto; flex-shrink:0; color:var(--muted); }
+}
+
+/* Persistent build identity, visible on desktop and mobile. */
+.app-shell .build-version { display:inline-flex; align-items:center; gap:5px; flex:none; max-width:min(48vw,360px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line); border-radius:999px; padding:7px 10px; color:var(--muted); background:var(--surface); font-size:.65rem; font-weight:650; letter-spacing:.01em; font-variant-numeric:tabular-nums; }
+.app-shell .build-version > span { color:var(--accent-dark); font-weight:850; letter-spacing:.045em; }
+.app-shell[data-theme="dark"] .build-version > span { color:var(--accent); }
+@media(max-width:760px) { .app-shell .build-version { max-width:46vw; padding:6px 8px; gap:4px; font-size:.57rem; } }
+@media(max-width:390px) { .app-shell .build-version { max-width:43vw; font-size:.53rem; padding:5px 6px; } }

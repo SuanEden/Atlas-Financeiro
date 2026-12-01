@@ -1,3 +1,4 @@
+import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
 import { FinanceCharts } from './FinanceCharts';
 import {
@@ -73,6 +74,8 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   const transportBalance = transportAccounts.filter((account) => reconciled(account.id)).reduce((sum, account) => sum + balanceFor(account.id), 0n);
   const available = freeAccounts.filter((account) => reconciled(account.id)).reduce((sum, account) => sum + balanceFor(account.id), 0n);
   const reservedBalance = reservedAccounts.filter((account) => reconciled(account.id)).reduce((sum, account) => sum + balanceFor(account.id), 0n);
+  const investments = state.accounts.filter((account) => account.kind === 'investment');
+  const investmentTotal = investments.reduce((sum, account) => sum + balanceFor(account.id), 0n);
   const allAccountsComplete = state.accounts.length > 0 && state.accounts.every((account) => reconciled(account.id));
   const totalReconciled = state.accounts.reduce((sum, account) => sum + balanceFor(account.id), 0n);
   const projectedBalance = freeComplete && selectedMonth === today.slice(0, 7) ? available + forecast.projectedCashChangeCents : undefined;
@@ -113,12 +116,14 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
         <button type="button" onClick={()=>onNavigate('movements')}><span className="quick-action-icon"><ArrowLeftRight size={19}/></span><span>Ver movimentações</span></button>
         <button type="button" onClick={()=>onNavigate('accounts')}><span className="quick-action-icon"><WalletCards size={19}/></span><span>Minhas contas</span></button>
+        <NexoTasksLink placement="quickAction" />
       </div>
       <section className="money-summary" aria-label="Resumo dos saldos">
         <MoneyStat label="Saldo bancário conciliado" value={bankComplete ? formatBRL(bankBalance) : 'A conciliar'} />
         <MoneyStat label="Dinheiro físico" value={cashComplete ? formatBRL(physicalCash) : 'A conciliar'} />
         <MoneyStat label="Bilhete Único" value={transportComplete ? formatBRL(transportBalance) : 'A conciliar'} />
         <MoneyStat label="Valores reservados" value={reservedComplete ? formatBRL(reservedBalance) : 'A conciliar'} />
+        <MoneyStat label="Saldo em investimentos" value={investments.length === 0 ? 'Nenhum cadastrado' : investments.every((account) => reconciled(account.id)) ? formatBRL(investmentTotal) : 'A conciliar'} />
         <MoneyStat label="Recebimentos a conciliar" value={receiptAccount === undefined ? '—' : reconciled(receiptAccount.id) ? formatBRL(balanceFor(receiptAccount.id)) : 'Concilie a conta'} />
         <MoneyStat label="Saldo livre" value={freeComplete ? formatBRL(available) : 'A conciliar'} />
         <MoneyStat label="Saldo total conciliado" value={allAccountsComplete ? formatBRL(totalReconciled) : 'A conciliar'} />
