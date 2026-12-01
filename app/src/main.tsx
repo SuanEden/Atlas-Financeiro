@@ -10,14 +10,16 @@ const CLOUD_INTENT = 'atlas-financeiro:cloud-auth-intent';
 const url = new URL(location.href);
 const callback = url.pathname === '/auth/callback' || (url.pathname === '/' && (url.searchParams.has('code') || url.searchParams.has('error')));
 const explicitCloud = url.pathname === '/' && url.searchParams.get('cloud') === '1';
-// OAuth redirectTo must stay at the allowlisted /auth/callback. The tab-scoped
-// marker routes only this tab's callback back to the explicitly chosen mode.
+const explicitLocal = url.pathname === '/' && url.searchParams.get('local') === '1';
+// Cloud is the default workspace. Remember that choice across browser restarts;
+// only the explicit local fallback or synthetic test route opts out.
 const test = url.pathname === '/' && url.searchParams.get('test') === '1';
-const cloud = !test && (explicitCloud || (callback && sessionStorage.getItem(CLOUD_INTENT) === '1'));
+const cloud = !test && !explicitLocal;
 if (cloud) {
+  localStorage.setItem(CLOUD_INTENT, '1');
   if (callback) sessionStorage.removeItem(CLOUD_INTENT);
-  else sessionStorage.setItem(CLOUD_INTENT, '1');
 } else {
+  localStorage.removeItem(CLOUD_INTENT);
   sessionStorage.removeItem(CLOUD_INTENT);
 }
 
