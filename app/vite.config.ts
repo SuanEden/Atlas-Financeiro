@@ -55,9 +55,17 @@ function offlineShell(): Plugin {
   };
 }
 
+const packageInfo = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')) as { version: string };
+const buildBranch = process.env.VERCEL_GIT_COMMIT_REF ?? process.env.GITHUB_REF_NAME ?? 'local';
+const buildCommit = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 'local').slice(0, 7);
+const buildChannel = buildBranch === 'main' ? 'PRODUÇÃO' : buildBranch === 'local' ? 'LOCAL' : 'TESTES';
+
 export default defineConfig({
   root: appRoot,
   plugins: [protectPrivateDocuments(), react(), offlineShell()],
+  define: {
+    __ATLAS_BUILD_INFO__: JSON.stringify({ version: packageInfo.version, branch: buildBranch, commit: buildCommit, channel: buildChannel }),
+  },
   publicDir: 'public',
   // Browser tests import the persistence harness lazily. Pre-bundle Dexie at
   // server startup so first use cannot trigger a Vite reload mid-evaluation.
