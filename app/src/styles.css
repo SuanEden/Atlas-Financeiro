@@ -1928,8 +1928,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .planning-pagination span{font-size:.88rem}
 @media(max-width:640px){.planning-pagination{justify-content:space-between}.planning-pagination .button{flex:1}}
 
-
-/* Restored Nexo Tasks navigation styles from the approved Atlas navigation. */
+/* External tool shortcuts share the navigation rhythm without a filled card. */
 .app-shell .sidebar-tool-link,
 .app-shell[data-theme] .more-menu > .more-menu-tool,
 .app-shell[data-theme] .dashboard-quick-actions > .dashboard-mobile-tool {
@@ -1964,19 +1963,3 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .dashboard-mobile-tool:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .dashboard-mobile-tool > .quick-action-external { margin-left:auto; flex-shrink:0; color:var(--muted); }
 }
-
-@media (max-width:760px) {
-  .app-shell .workspace { min-width:0; }
-  .page-content > .dashboard-quick-actions { order:2; }
-  .page-content > .insight-prompt { order:3; }
-  .page-content > .flow-section[aria-labelledby="cash-projection-title"] { order:7; }
-  .page-content > .dashboard-columns { order:8; }
-  .page-content > .finance-charts { order:9; }
-  .page-content > .flow-section[aria-labelledby="forecast-title"] { order:10; }
-  .page-content > .empty-panel { order:11; }
-
-  .app-shell .money-summary {
-    display:grid; width:auto; margin-right:0; padding:0;
-    overflow:visible; grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-
