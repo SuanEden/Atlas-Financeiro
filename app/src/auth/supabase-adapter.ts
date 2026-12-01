@@ -102,7 +102,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2};
     },
     async login() {
-      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});
+      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl}});
       if(error) throw mapRemoteError(error);
     },
     async callback(code) { const {error}=await client.auth.exchangeCodeForSession(code);if(error) throw mapRemoteError(error); },
