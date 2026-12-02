@@ -1,0 +1,15 @@
+# Evolução financeira — Entrega 1 (v0.4.0)
+
+Backlog RF-01 a RF-16 e RT-01 a RT-07, recebido em 02/12/2026. Prioridade: qualidade dos dados, orçamento e saldo seguro. Não reconstruir o aplicativo.
+
+## Inventário e escopo
+- RF-01 parcial: orçamento mensal por categoria e descendentes; gasto liquidado, compromissos, percentual, saldo restante e histórico local append-only. Limites sem valor permitido. **Não sincroniza nem integra o backup financeiro**; há exportação separada. Persistência sincronizada e restauração de limites pendentes.
+- RF-02 parcial: indicador conservador até o fim do mês; exclui receitas futuras e contas de investimento/transporte; deduz compromissos em aberto e usa cobertura somente de reservas conciliadas na conta vinculada. Não supõe vínculo de outras reservas; não é garantia. Atrasos de recorrências não materializadas em meses anteriores ainda exigem tratamento.
+- RF-06 parcial: ledger existente com centavos bigint, estornos vinculados, conciliação e proteção por ID bancário. Auditoria financeira completa, duplicidades entre fontes e conciliação de faturas ainda pendentes.
+- Dashboard atualizado sem modificar operações financeiras. Não há alteração SQL, migração ou dados pessoais em Git.
+
+## Critérios e testes
+Testes sintéticos em domain/decision.test.ts; validação de produção via GitHub Actions. Resultado de execução não presumido neste commit.
+
+## Próximo incremento
+Completar persistência/sincronização e backup dos orçamentos com evolução aditiva do protocolo; auditar conciliação e classificação sem reclassificar dados automaticamente. Depois RF-03/RF-04 (dívidas e cartões), RF-07 a RF-12, RF-13 a RF-16, seguindo dependências e critérios de aceitação do backlog.

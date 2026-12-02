@@ -1,3 +1,4 @@
+import { MonthlyBudget } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
 import { FinanceCharts } from './FinanceCharts';
@@ -22,6 +23,7 @@ import { useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
+  calculateSafeSpend,
   calculateCashTotals,
   calculateFinancialForecast,
   hasReconciledOpeningBalance,
@@ -53,6 +55,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   const period = financialMonthPeriod(`${selectedMonth}-01`);
   const cash = calculateCashTotals(state, period);
   const forecast = calculateFinancialForecast(state, selectedMonth, 6);
+  const safe = calculateSafeSpend(state,today);
   const activeIds = activeEventIds(state);
   const recent = [...state.events]
     .filter((event) => activeIds.has(event.id) && !isRecurringTemplate(event))
@@ -101,6 +104,12 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
           <div className="balance-hero-actions"><button className="balance-hero-action" type="button" onClick={() => onNavigate('accounts')}><WalletCards size={17}/>Ver contas</button><button className="balance-hero-action balance-hero-action--soft" type="button" onClick={() => onNavigate('movements')}><ArrowLeftRight size={17}/>Ver extrato</button></div>
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><span className="balance-hero-symbol">A</span></div>
+      </section>
+      <section className="flow-section safe-spend" aria-labelledby="safe-spend-title">
+        <div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(safe.through)} · posição de {formatFinancialDate(safe.asOf)}</p><h2 id="safe-spend-title">Quanto posso gastar?</h2></div></div>
+        <div className="forecast-grid"><MoneyStat label="Disponível imediato conciliado" value={safe.complete?formatBRL(safe.availableCents):'A conciliar'}/><MoneyStat label="Compromissos em aberto" value={safe.committedCents}/><MoneyStat label="Cobertura de reservas vinculadas" value={safe.reservedCoverageCents}/><MoneyStat label="Estimativa segura para gastar" value={safe.safeCents===undefined?'A conciliar':formatBRL(safe.safeCents)}/></div>
+        {safe.shortfallCents!==undefined&&safe.shortfallCents>0n?<p className="warning-copy">Insuficiência prevista: {formatBRL(safe.shortfallCents)}.</p>:null}
+        <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
       </section>
       <section className="insight-prompt" aria-labelledby="insight-title">
         <div className="insight-prompt-heading"><span className="insight-prompt-spark" aria-hidden="true">✳</span><div><p className="section-kicker">SEU DINHEIRO EM FOCO</p><h2 id="insight-title">O que você quer entender?</h2><p>Explore respostas reais, calculadas a partir dos seus lançamentos.</p></div></div>
@@ -423,7 +432,7 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export function PlanningView({state,today,onMovements}:{state:LocalFinancialState;today:string;onMovements:()=>void}) {
+export function PlanningView({state,today,onMovements,ownerId,serverId}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
@@ -448,5 +457,6 @@ export function PlanningView({state,today,onMovements}:{state:LocalFinancialStat
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
     </section>
+    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(serverId?{serverId}:{})}/>
   </section>;
 }
