@@ -11,6 +11,7 @@ export type CloudBankImport = {
   execute: (command: LocalCommand) => Promise<void>;
   context: CommandContext;
   canWrite: boolean;
+  canTransmit?: boolean;
 };
 type BankRow = { id?:string; name?:string; status?:string; type?:string; itemId?:string; description?:string; amount?:number; date?:string };
 const banks=[
@@ -111,7 +112,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
       });
       setReview(null);setConfirmed(false);
       setNotice(count
-        ? count+' movimentação(ões) salva(s) na base local do Atlas. Confira a aba Movimentações e o status da nuvem.'
+        ? count+' movimentação(ões) salva(s) na base local do Atlas. Confira a aba Movimentações e o status da nuvem. Enquanto o envio estiver pausado, mantenha uma cópia de segurança.'
         : 'Nenhuma nova movimentação foi gravada. Todas as transações elegíveis já constam na base ou o registro não pôde ser realizado. Confira o histórico da conta.' );
     });
   }
@@ -146,9 +147,9 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
           <p className="bank-import-preflight">Das {review.preview.candidates.length} movimentações elegíveis: <strong>{review.preflight.newCount} novas</strong>, {review.preflight.existingInDestination} já importadas nesta conta e {review.preflight.existingInOtherAccount} já importadas em outra conta.</p>
           {review.preflight.existingInOtherAccount>0?<p role="alert" className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Algumas movimentações já estão vinculadas a {review.preflight.otherAccountNames.join(', ')}. O Atlas não as duplicará nesta conta. Confira em Movimentações antes de qualquer ajuste.</p>:null}
           {review.preflight.newCount===0?<p role="status"><CheckCircle2 size={17} aria-hidden="true"/> Não há lançamentos novos neste extrato. Você pode conferir os registros já importados em Movimentações, na conta de destino e no período selecionado.</p>:null}
-          <label className="bank-import-consent"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Conferi a conta, a data e o saldo inicial. Autorizo gravar essas movimentações na minha base.</label>
+          <label className="bank-import-consent"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Conferi a conta, a data e o saldo inicial. Autorizo gravar essas movimentações na minha base local.</label>
           <button type="button" className="button button--primary" disabled={!confirmed||!importTarget.canWrite||!!busy||review.preflight.newCount===0} onClick={()=>void commit()}>{busy==='commit'?'Gravando…':'Importar '+review.preflight.newCount+' nova(s) movimentação(ões)'}</button>
-          {!importTarget.canWrite?<p role="alert">A nuvem não autorizou novas gravações nesta sessão; confira o acesso.</p>:null}
+          {!importTarget.canWrite?<p role="alert">A sessão precisa estar verificada e a base local associada para importar.</p>:importTarget.canTransmit===false?<p className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> O envio à nuvem está pausado. A importação será salva neste navegador como pendência de sincronização. Confira o saldo inicial e mantenha um backup; não importe o mesmo período em outro dispositivo até sincronizar.</p>:null}
         </div>:null}
       </div>:<p>Este ambiente permite apenas consulta. A importação exige uma base financeira associada.</p>}
     </div>:null}

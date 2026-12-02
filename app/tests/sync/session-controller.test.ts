@@ -102,6 +102,19 @@ describe('controlador local de sessão com SQL e identidades simuladas',()=>{
     await expect(f.controller.associateEmpty()).rejects.toThrow(/liberação/);
     expect((await f.controller.getSnapshot().store!.read()).meta.binding).toBe('unbound');
   });
+  it('preserva novas gravações locais com sessão verificada e envio remoto desativado',async()=>{
+    const f=await setup();await associate(f);
+    const apply=vi.spyOn(f.transport,'apply');
+    f.identity({userId:f.owner,expiresAt:2000,writesEnabled:false});
+    await f.controller.verify();
+    expect(f.controller.getSnapshot().session).toMatchObject({onlineVerified:true,canWriteLocal:true,canTransmit:false});
+    const store=f.controller.getSnapshot().store!;
+    const state=await store.read();
+    await f.controller.enqueue(createTransactionCommand({accountId:state.projection.accounts[0]!.id,kind:'income',amountCents:100n,date:'2026-10-26',description:'Registro local com envio pausado',realized:true},createDefaultCommandContext(f.owner)));
+    await f.controller.sync();
+    expect((await store.read()).pending).toHaveLength(1);
+    expect(apply).not.toHaveBeenCalled();
+  });
   it('acesso revogado bloqueia visão e preserva namespace',async()=>{
     const f=await setup();await associate(f);const store=f.controller.getSnapshot().store!;
     f.fail(new SyncFailure('access_denied','SYNTHETIC_DENIED'));await f.controller.verify();
