@@ -30,6 +30,8 @@ jobs:
       - run: npm run test
       - run: npm run typecheck && npx vite build --base=/Atlas-Financeiro/ && node scripts/verify-pluggy-items.mjs
       - run: grep -q '/Atlas-Financeiro/assets/' dist/index.html
+      - name: Publish fresh release entry outside legacy navigation cache
+        run: cp dist/index.html dist/atualizado.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
