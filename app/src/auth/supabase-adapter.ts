@@ -37,7 +37,7 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
       storage.setItem(name,JSON.stringify(session));
     } else storage.setItem(name,value);
   }};
-  const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
+  const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
   return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);});
 }
 
@@ -78,7 +78,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2};
     },
     async login() {
-      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});
+      const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl}});
       if(error) throw mapRemoteError(error);
     },
     async callback(code) { const {error}=await client.auth.exchangeCodeForSession(code);if(error) throw mapRemoteError(error); },
