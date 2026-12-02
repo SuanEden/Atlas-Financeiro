@@ -47,6 +47,7 @@ export function DialogFrame({ title, onClose, children, wide = false }: DialogFr
 }
 
 interface AccountFormProps {
+  initialKind?: Account['kind'];
   today: string;
   busy: boolean;
   onCancel: () => void;
@@ -59,9 +60,9 @@ function FormError({ message }: { message: string | undefined }) {
   return message === undefined ? null : <p ref={element} className="form-error" role="alert">{message}</p>;
 }
 
-export function AccountForm({ today, busy, onCancel, onSave }: AccountFormProps) {
+export function AccountForm({ today, busy, onCancel, onSave, initialKind = 'checking' }: AccountFormProps) {
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<Account['kind']>('checking');
+  const [kind, setKind] = useState<Account['kind']>(initialKind);
   const [availability, setAvailability] = useState<Account['availability']>('free');
   const [openingBalance, setOpeningBalance] = useState('');
   const [openingBalanceSource, setOpeningBalanceSource] = useState('');

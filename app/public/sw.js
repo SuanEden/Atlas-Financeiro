@@ -1,4 +1,6 @@
-const CACHE_NAME = 'atlas-shell-__BUILD_VERSION__';
+const BASE = new URL(self.registration.scope).pathname;
+const CACHE_PREFIX = `atlas-shell-${BASE}:`;
+const CACHE_NAME = CACHE_PREFIX + '__BUILD_VERSION__';
 const APP_SHELL = [/* __PRECACHE__ */];
 
 self.addEventListener('install', (event) => {
@@ -8,7 +10,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(
-    keys.filter((key) => key.startsWith('atlas-shell-') && key !== CACHE_NAME)
+    keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
       .map((key) => caches.delete(key)),
   )).then(() => self.clients.claim()));
 });
@@ -26,20 +28,20 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     // Only the actual Atlas app shell is available offline; unknown paths
     // remain normal network requests, not a cached legacy screen.
-    if (target.pathname !== '/' && target.pathname !== '/index.html') return;
+    if (target.pathname !== BASE && target.pathname !== `${BASE}index.html`) return;
     event.respondWith((async () => {
       try {
         const response = await fetch(request, { cache: 'no-store' });
         if (response.ok) return response;
         return response;
       } catch {
-        return (await caches.match('/index.html')) ?? (await caches.match('/')) ?? Response.error();
+        return (await caches.match(`${BASE}index.html`)) ?? (await caches.match(BASE)) ?? Response.error();
       }
     })());
     return;
   }
 
-  if (APP_SHELL.some((asset) => asset !== '/' && target.pathname === asset)) {
+  if (APP_SHELL.some((asset) => asset !== BASE && target.pathname === asset)) {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) =>
       (await cache.match(request, { ignoreVary: true })) ?? fetch(request)));
   }

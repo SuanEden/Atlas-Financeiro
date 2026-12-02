@@ -10,7 +10,7 @@ function sdk() {
     getUser:vi.fn(async()=>({data:{user},error:null})),
     getSession:vi.fn(async()=>({data:{session:{user,expires_at:2000}},error:null})),
     signInWithOAuth:vi.fn(async()=>({error:null})),exchangeCodeForSession:vi.fn(async()=>({error:null})),signOut:vi.fn(async()=>({error:null})),
-    onAuthStateChange:vi.fn(()=>({data:{subscription:{unsubscribe:vi.fn()}}})),
+    onAuthStateChange:vi.fn((_callback:(event:string,session:{user:{id:string}}|null)=>void)=>({data:{subscription:{unsubscribe:vi.fn()}}})),
   }};
   const clear=vi.fn();const adapter=adapterFromClient(client as unknown as Parameters<typeof adapterFromClient>[0],'http://127.0.0.1:5173',clear);
   return {client,user,rpc,clear,...adapter};
@@ -39,9 +39,20 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
   });
   it('login usa somente Google e callback exato; falha de signout ainda limpa sessão local',async()=>{
     const f=sdk();await f.auth.login();
-    expect(f.client.auth.signInWithOAuth).toHaveBeenCalledWith({provider:'google',options:{redirectTo:'http://127.0.0.1:5173/auth/callback',queryParams:{prompt:'select_account'}}});
+    expect(f.client.auth.signInWithOAuth).toHaveBeenCalledWith({provider:'google',options:{redirectTo:'http://127.0.0.1:5173/auth/callback'}});
     f.client.auth.signOut.mockRejectedValue(new Error('Synthetic offline'));await expect(f.auth.logout()).rejects.toThrow();expect(f.clear).toHaveBeenCalledOnce();
     expect(f.client.auth.signOut).toHaveBeenCalledWith({scope:'local'});
+  });
+  it('ignora INITIAL_SESSION e propaga renovação e saída',async()=>{
+    vi.useFakeTimers();
+    try {
+      const f=sdk();const changed=vi.fn();const dispose=f.auth.onChange(changed);
+      const callback=f.client.auth.onAuthStateChange.mock.calls[0]![0];
+      callback('INITIAL_SESSION',{user:f.user});await vi.runAllTimersAsync();expect(changed).not.toHaveBeenCalled();
+      callback('TOKEN_REFRESHED',{user:f.user});await vi.runAllTimersAsync();expect(changed).toHaveBeenLastCalledWith(f.user.id);
+      callback('SIGNED_OUT',null);await vi.runAllTimersAsync();expect(changed).toHaveBeenLastCalledWith(undefined);
+      dispose();
+    } finally {vi.useRealTimers();}
   });
   it('retorno é consumido uma vez e URL limpa antes de qualquer troca assíncrona',()=>{
     const replace=vi.fn();expect(consumeAuthReturn('https://synthetic.test/auth/callback?code=synthetic',replace)).toEqual({kind:'code',code:'synthetic'});expect(replace).toHaveBeenCalledWith('/');

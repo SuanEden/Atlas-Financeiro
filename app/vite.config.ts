@@ -37,20 +37,22 @@ function protectPrivateDocuments(): Plugin {
 }
 
 function offlineShell(): Plugin {
+  let base = '/';
   return {
     name: 'atlas-offline-shell',
     apply: 'build',
+    configResolved(config) { base = config.base; },
     writeBundle(options, bundle) {
       const output = options.dir ?? join(appRoot, 'dist');
       const manifest = JSON.parse(readFileSync(join(output, 'manifest.webmanifest'), 'utf8')) as { icons: { src: string }[] };
-      const files = [...new Set(['index.html', 'manifest.webmanifest', ...manifest.icons.map((icon) => icon.src.slice(1)), ...Object.keys(bundle)])];
+      const files = [...new Set(['index.html', 'manifest.webmanifest', ...manifest.icons.map((icon) => icon.src.replace(/^\.?\//, '')), ...Object.keys(bundle)])];
       const hash = createHash('sha256');
       for (const file of files) hash.update(readFileSync(join(output, file)));
       const template = readFileSync(join(appRoot, 'public/sw.js'), 'utf8');
       const version = hash.update(template).digest('hex').slice(0, 16);
       writeFileSync(join(output, 'sw.js'), template
         .replace('__BUILD_VERSION__', version)
-        .replace('[/* __PRECACHE__ */]', JSON.stringify(['/', ...files.map((file) => `/${file}`)])));
+        .replace('[/* __PRECACHE__ */]', JSON.stringify([base, ...files.map((file) => `${base}${file}`)])));
     },
   };
 }

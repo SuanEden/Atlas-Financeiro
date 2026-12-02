@@ -12,9 +12,20 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
   const snapshot=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   useEffect(()=>{
     const timer=setInterval(()=>controller.expireIfNeeded(),1000);
+    let checking=false;
+    const revalidate=()=>{
+      const session=controller.getSnapshot().session;
+      if(checking||controller.getSnapshot().loading||session.blocked||!session.userId||navigator.onLine===false||document.visibilityState!=='visible')return;
+      if(session.onlineVerified&&session.expiresAt-Date.now()>120_000)return;
+      checking=true;
+      void controller.verify(false).finally(()=>{checking=false;});
+    };
+    const renewalTimer=window.setInterval(revalidate,60_000);
+    window.addEventListener('online',revalidate);
+    document.addEventListener('visibilitychange',revalidate);
     const storage=(event:StorageEvent)=>{if(event.key===controller.policy.storageKey||event.key===null)controller.storageChanged();};
     window.addEventListener('storage',storage);
-    return ()=>{clearInterval(timer);window.removeEventListener('storage',storage);};
+    return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
   if(snapshot.loading)return <main className="access-page"><h1>Atlas Financeiro</h1><p role="status">Conferindo acesso…</p></main>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;

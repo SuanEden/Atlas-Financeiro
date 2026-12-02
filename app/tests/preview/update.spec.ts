@@ -13,7 +13,7 @@ test('nova versão espera fechar as abas e mantém contas, histórico e outbox o
     if (file.includes('..')) { response.writeHead(404).end(); return; }
     try {
       let body: Buffer | string = readFileSync(join(dist, file));
-      if (updated && file === 'sw.js') body = body.toString().replace(/(const CACHE_NAME = 'atlas-shell-[^']+)/, '$1-next');
+      if (updated && file === 'sw.js') body = body.toString().replace(/(const CACHE_NAME = CACHE_PREFIX \+ '[^']+)/, '$1-next');
       if (updated && file === 'index.html') body = body.toString().replace('<title>Atlas Financeiro</title>', '<title>Atlas Financeiro atualizado</title>');
       const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
       response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);

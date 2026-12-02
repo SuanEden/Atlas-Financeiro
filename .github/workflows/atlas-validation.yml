@@ -25,6 +25,12 @@ jobs:
       - run: npm ci
       - run: npm run test -- --maxWorkers=2
       - run: npm run build
+      - name: Verify GitHub Pages build paths
+        run: |
+          npx vite build --base=/Atlas-Financeiro/
+          grep -Fq '/Atlas-Financeiro/assets/' dist/index.html
+          grep -Fq '/Atlas-Financeiro/index.html' dist/sw.js
+          node -e "const m=JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest'));if(m.start_url!=='./'||m.scope!=='./')process.exit(1)"
   browser-and-pwa:
     runs-on: ubuntu-latest
     defaults:
