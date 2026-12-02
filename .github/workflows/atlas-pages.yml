@@ -31,7 +31,9 @@ jobs:
       - run: npm run typecheck && npx vite build --base=/Atlas-Financeiro/ && node scripts/verify-pluggy-items.mjs
       - run: grep -q '/Atlas-Financeiro/assets/' dist/index.html
       - name: Publish fresh release entry outside legacy navigation cache
-        run: cp dist/index.html dist/atualizado.html
+        run: |
+          cp dist/index.html dist/atualizado.html
+          printf '%s\n' "$GITHUB_SHA" > dist/release.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -46,3 +48,15 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify published release through public HTTPS
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 15 "${SITE_URL%/}/release.txt?v=$GITHUB_SHA" | grep -Fxq "$GITHUB_SHA"; then
+              curl --fail --silent --show-error --max-time 20 "${SITE_URL%/}/atualizado.html?v=$GITHUB_SHA" | grep -Fq '/Atlas-Financeiro/assets/' && exit 0
+            fi
+            sleep 5
+          done
+          echo 'Published release could not be verified' >&2
+          exit 1
