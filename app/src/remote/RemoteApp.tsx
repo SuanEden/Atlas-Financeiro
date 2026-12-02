@@ -15,8 +15,8 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     let checking=false;
     const revalidate=()=>{
       const session=controller.getSnapshot().session;
-      if(checking||controller.getSnapshot().loading||session.blocked||!session.userId||navigator.onLine===false||document.visibilityState!=='visible')return;
-      if(session.onlineVerified&&session.expiresAt-Date.now()>120_000)return;
+      if(checking||controller.getSnapshot().loading||controller.getSnapshot().syncing||session.blocked||!session.userId||navigator.onLine===false||document.visibilityState!=='visible')return;
+      if(session.onlineVerified&&session.canTransmit&&session.expiresAt-Date.now()>120_000)return;
       checking=true;
       void controller.verify(false).finally(()=>{checking=false;});
     };
@@ -118,6 +118,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
     <div className="cloud-control-actions">
       {pendingCount > 0 ? <button className="button button--secondary" disabled={!snapshot.session.canTransmit || snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing && snapshot.session.canTransmit ? 'Conferindo envio…' : 'Sincronizar agora'}</button> : null}
       {snapshot.session.onlineVerified && !snapshot.session.canTransmit ? <button className="button button--secondary" disabled={snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing ? 'Recebendo dados…' : 'Receber dados da nuvem'}</button> : null}
+      {snapshot.session.onlineVerified && !snapshot.session.canTransmit ? <button className="text-button" disabled={snapshot.syncing} onClick={()=>void controller.verify(false)}>Verificar autorização de envio</button> : null}
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
       <button className="text-button" onClick={() => void controller.logout()}>Sair e bloquear</button>
     </div>
