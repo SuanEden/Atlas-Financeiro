@@ -1770,3 +1770,43 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 @media(max-width:760px) { .app-shell .build-version { max-width:46vw; padding:6px 8px; gap:4px; font-size:.57rem; } }
 @media(max-width:390px) { .app-shell .build-version { max-width:43vw; font-size:.53rem; padding:5px 6px; } }
 
+
+/* Central de dados — modelo compacto, com componentes e tokens existentes. */
+.app-shell .data-center{gap:16px}
+.app-shell .data-center .cloud-hub-header{padding:0 0 8px;background:transparent;border:0;box-shadow:none}
+.app-shell .data-center .cloud-hub-header .cloud-hub-symbol{flex-basis:46px;height:46px;border-radius:13px}
+.app-shell .data-center .cloud-hub-section{padding:0;background:transparent;border:0;box-shadow:none}
+.app-shell .data-center .cloud-control-card{padding:18px 20px;border-radius:var(--atlas-radius)}
+.app-shell .data-center .cloud-control-mark{width:46px;height:46px;border-radius:13px}
+.app-shell .data-center .data-sync-copy{flex:1;min-width:0}
+.app-shell .data-center .cloud-control-state{margin:0;font-size:1rem}
+.app-shell .data-center .cloud-control-heading p{font-size:.8rem;line-height:1.5}
+.app-shell .data-center .data-sync-refresh{flex:none;color:var(--accent-dark)}
+.app-shell .data-center .cloud-control-actions:empty{display:none}
+.app-shell .data-center .cloud-control-actions{display:flex;flex-wrap:wrap}
+.app-shell .data-center .cloud-control-actions .button,.app-shell .data-center .cloud-control-actions .text-button{width:auto}
+.app-shell .data-center .data-center-content{padding:0;max-width:none;width:100%}
+.data-center-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.data-center-stats>div{display:grid;gap:8px;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--atlas-radius);min-width:0}
+.data-center-stats span{font-size:.8rem;color:var(--muted)}
+.data-center-stats strong{font-size:clamp(1.2rem,2.5vw,1.7rem);letter-spacing:-.04em;overflow-wrap:anywhere}
+.data-center-storage{margin:10px 0 24px;color:var(--muted);font-size:.78rem}
+.data-center-storage strong{color:var(--ink)}
+.data-center-management{display:grid;gap:10px}
+.data-center-management .section-heading{margin:0 0 3px}
+.data-action{background:var(--surface);border:1px solid var(--line);border-radius:var(--atlas-radius);overflow:hidden}
+.data-action>summary{list-style:none;display:flex;align-items:center;gap:14px;cursor:pointer;padding:16px 20px;min-height:72px;color:var(--ink)}
+.data-action>summary::-webkit-details-marker{display:none}
+.data-action>summary:hover{background:var(--subtle)}
+.data-action>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.data-action-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:var(--accent-soft);color:var(--accent-dark);flex:none}
+.data-action-copy{display:grid;gap:4px;flex:1;min-width:0}
+.data-action-copy strong{font-size:.94rem}
+.data-action-copy small{font-size:.78rem;color:var(--muted);line-height:1.45}
+.data-action-chevron{color:var(--muted);flex:none;transition:transform .15s ease}
+.data-action[open] .data-action-chevron{transform:rotate(90deg)}
+.data-action-body{border-top:1px solid var(--line);padding:18px 20px;display:grid;justify-items:start;gap:12px}
+.data-action-body>p{margin:0;line-height:1.55;font-size:.85rem;color:var(--muted)}
+.data-action-body>.recovery-panel,.data-action-body>.backup-unified-import{width:100%;min-width:0}
+@media(max-width:600px){.app-shell .data-center .cloud-control-card{padding:14px}.data-center-stats{gap:7px}.data-center-stats>div{padding:12px 9px}.data-center-stats span{font-size:.72rem}.data-action>summary{padding:13px;gap:10px}.data-action-body{padding:14px}.data-action-icon{width:36px;height:36px}.data-action-copy small{font-size:.74rem}}
+@media(prefers-reduced-motion:reduce){.data-action-chevron{transition:none}}

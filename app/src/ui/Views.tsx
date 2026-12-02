@@ -6,6 +6,9 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Download,
+  Upload,
+  ChevronRight,
+  FlaskConical,
   FolderOpen,
   History,
   Plus,
@@ -15,7 +18,7 @@ import {
   ShieldCheck,
   WalletCards,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
@@ -321,7 +324,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   </div>;
 }
 
-export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string }) {
+export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
   async function downloadBackup() {
@@ -343,63 +346,43 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       setFailure(reason instanceof Error ? reason.message : 'Não foi possível exportar. Tente novamente.');
     }
   }
-  return (
-    <div className="page-content">
-      <PageHeading title="Backup e dados" subtitle="Exporte uma cópia dos seus dados ou recupere informações com segurança." />
-      <div className="backup-overview" aria-label="Resumo da cópia">
-        <div><span>Armazenamento</span><strong>{testMode ? 'Teste isolado' : integration ? 'Nuvem e dispositivo' : 'Neste dispositivo'}</strong></div>
-        <div><span>Contas</span><strong>{state.accounts.length}</strong></div>
-        <div><span>Lançamentos</span><strong>{state.events.length}</strong></div>
-        <div><span>Operações locais pendentes</span><strong>{state.outbox.length}</strong></div>
-      </div>
-      {notice ? <p role="status" className="backup-notice">{notice}</p> : null}
-      {failure === undefined ? null : <p className="form-error" role="alert">{failure}</p>}
-      <section className="backup-primary" aria-labelledby="backup-export-title">
-        <div className="backup-primary__header">
-          <span className="backup-icon"><Download size={24} /></span>
-          <div>
-            <span className="backup-eyebrow">1 · Guardar uma cópia</span>
-            <h2 id="backup-export-title">Exportar backup</h2>
-            <p>Baixe um JSON com suas contas, lançamentos, histórico e dados necessários para recuperar seus dados.</p>
-          </div>
-        </div>
-        <div className="backup-primary__footer">
-          <p className="backup-private-note">O JSON contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
-          <button className="button button--primary" onClick={downloadBackup}><Download size={18} />Baixar backup</button>
-        </div>
-      </section>
-      <section className="backup-tools" aria-labelledby="backup-tools-title">
-        <div className="backup-section-heading">
-          <span className="backup-eyebrow">2 · Usar um arquivo existente</span>
-          <h2 id="backup-tools-title">Importar backup</h2>
-          <p>Selecione o JSON. O Atlas identifica o formato e informa a opção segura antes de aplicar qualquer alteração.</p>
-        </div>
-        <div className="backup-tool-card">
-          {testMode ? <p>Este ambiente é isolado da sua conta. Por segurança, importar um backup de outra base não está disponível aqui; crie contas e lançamentos fictícios para testar livremente.</p>
-            : integration && serverId ? <UnifiedSyncBackupPanel userId={userId} serverId={serverId} onRecover={onRecover} {...(importJson ? { onImport: importJson } : {})} disabled={busy} />
-            : <RecoveryPanel onRecover={onRecover} busy={busy} />}
-        </div>
-      </section>
-      <section className="backup-tools" aria-labelledby="backup-test-title">
-        <div className="backup-section-heading">
-          <span className="backup-eyebrow">3 · Experimentar sem risco de sincronização</span>
-          <h2 id="backup-test-title">Modo de teste</h2>
-          <p>Utiliza uma base local independente. Tudo o que você cadastrar nela permanece separado do Atlas real.</p>
-        </div>
-        <div className="backup-test-action">
-          <span>{testMode ? 'Você está no ambiente de teste.' : 'Seus dados reais não serão alterados.'}</span>
-          <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode ? '?cloud=1' : '?test=1'}`}>{testMode ? 'Voltar ao Atlas real' : 'Abrir modo de teste'}</a>
-        </div>
-      </section>
-      <section className="backup-limitations" aria-labelledby="backup-limitations-title">
-        <RefreshCcw size={20} aria-hidden="true" />
-        <div>
-          <h2 id="backup-limitations-title">Restauração completa ainda não disponível</h2>
-          <p>A recuperação aceita cópias compatíveis somente em destino vazio ou idêntico. Substituir bases e gerenciar versões anteriores são recursos previstos para I4. Não apague os dados atuais antes de conferir sua cópia.</p>
-        </div>
-      </section>
+  return <div className="page-content data-center-content">
+    <div className="data-center-stats" aria-label="Resumo da cópia">
+      <MoneyStat label="Contas" value={String(state.accounts.length)}/>
+      <MoneyStat label="Lançamentos" value={String(state.events.length)}/>
+      <MoneyStat label="Pendências" value={String(state.outbox.length)}/>
     </div>
-  );
+    <p className="data-center-storage">Armazenamento: <strong>{testMode?'Teste isolado':integration?'Nuvem e dispositivo':'Neste dispositivo'}</strong></p>
+    <section className="data-center-management" aria-labelledby="data-center-management-title">
+      <div className="section-heading"><h2 id="data-center-management-title">Gerenciamento</h2></div>
+      {notice?<p role="status" className="backup-notice">{notice}</p>:null}
+      {failure===undefined?null:<p className="form-error" role="alert">{failure}</p>}
+      <DataAction id="export" icon={<Download size={22}/>} title="Exportar backup" description="Guardar uma cópia dos dados">
+        <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
+        <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
+        <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
+      </DataAction>
+      <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
+        <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
+        {testMode?<p>O ambiente de teste não aceita backups de outras bases.</p>:integration&&serverId?<UnifiedSyncBackupPanel userId={userId} serverId={serverId} onRecover={onRecover} {...(importJson?{onImport:importJson}:{})} disabled={busy}/>:<RecoveryPanel onRecover={onRecover} busy={busy}/>}
+        <p className="form-note">A restauração completa ainda não está disponível. A recuperação aceita somente destinos vazios ou idênticos; a importação acrescenta operações compatíveis sem substituir a base.</p>
+      </DataAction>
+      <DataAction id="test" icon={<FlaskConical size={22}/>} title="Ambiente de testes" description="Experimentar sem afetar seus dados reais">
+        <p>{testMode?'Você está no ambiente de teste.':'Utilize uma base local independente. Seus dados reais não serão alterados.'}</p>
+        <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao Atlas real':'Abrir modo de teste'}</a>
+      </DataAction>
+      <DataAction id="session" icon={<ShieldCheck size={22}/>} title="Gerenciar sessão" description="Acesso e segurança">
+        {sessionManagement??<p>Este ambiente usa armazenamento local. A autenticação remota não está ativa.</p>}
+      </DataAction>
+    </section>
+  </div>;
+}
+
+function DataAction({id,icon,title,description,children}:{id:string;icon:ReactNode;title:string;description:string;children:ReactNode}) {
+  return <details className={'data-action data-action--'+id}>
+    <summary><span className="data-action-icon" aria-hidden="true">{icon}</span><span className="data-action-copy"><strong>{title}</strong><small>{description}</small></span><ChevronRight size={19} className="data-action-chevron" aria-hidden="true"/></summary>
+    <div className="data-action-body">{children}</div>
+  </details>;
 }
 
 function PageHeading({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {

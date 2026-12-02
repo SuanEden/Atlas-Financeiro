@@ -9,10 +9,10 @@ async function navigate(page: Page, testInfo: TestInfo, destination: 'Início' |
   }
   if (testInfo.project.name === 'mobile-edge' && (destination === 'Categorias' || destination === 'Backup' || destination === 'Contas')) {
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
-    await page.getByRole('button', { name: destination === 'Backup' ? 'Modo nuvem' : destination, exact: true }).click();
+    await page.getByRole('button', { name: destination === 'Backup' ? 'Central de dados' : destination, exact: true }).click();
     return;
   }
-  if (destination === 'Backup') await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+  if (destination === 'Backup') await page.getByRole('button',{name:'Central de dados',exact:true}).click();
   else await page.getByRole('navigation', { name: testInfo.project.name === 'mobile-edge' ? 'Navegação móvel' : 'Navegação principal' }).getByRole('button', { name: destination, exact: true }).click();
 }
 
@@ -81,7 +81,7 @@ test('conta, categoria, despesa, correção e backup sobrevivem à recarga', asy
   await navigate(page, testInfo, 'Backup');
   await page.screenshot({ path: join(tmpdir(), `atlas-i2-backup-${testInfo.project.name}.png`), fullPage: false });
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar backup' }).click();
+  await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^atlas-financeiro-backup-\d{4}-\d{2}-\d{2}\.json$/);
   expect(errors).toEqual([]);

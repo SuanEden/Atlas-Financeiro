@@ -6,7 +6,7 @@ import { join } from 'node:path';
 async function backupView(page: Page) {
   const mobile = (page.viewportSize()?.width ?? 1280) < 761;
   if(mobile) await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
-  await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+  await page.getByRole('button',{name:'Central de dados',exact:true}).click();
 }
 
 async function state(page: Page) {
@@ -18,11 +18,12 @@ async function state(page: Page) {
 
 async function exported(page: Page) {
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar backup' }).click();
+  await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
   return readFileSync((await (await downloaded).path())!, 'utf8');
 }
 
 async function selectFile(page: Page, json: string) {
+  if(await page.locator('.data-action--import:not([open]) > summary').count())await page.locator('.data-action--import > summary').click();
   await page.getByLabel('Arquivo JSON de I2').setInputFiles({ name: 'synthetic-i2.json', mimeType: 'application/json', buffer: Buffer.from(json) });
 }
 

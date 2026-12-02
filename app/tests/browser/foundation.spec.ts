@@ -37,14 +37,14 @@ test('modo local preservado e nuvem acessível apenas por escolha explícita',as
   await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
   if(testInfo.project.name==='mobile-edge'){
     await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
-    await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+    await page.getByRole('button',{name:'Central de dados',exact:true}).click();
   }else{
-    const cloud=page.getByRole('button',{name:'Modo nuvem',exact:true});
+    const cloud=page.getByRole('button',{name:'Central de dados',exact:true});
     await expect(cloud).toContainText('Dados neste dispositivo');
-    await expect(page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Modo nuvem',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Central de dados',exact:true})).toHaveCount(0);
     await cloud.click();
   }
-  await expect(page.getByRole('heading',{name:'Modo nuvem',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Central de dados',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Atlas Financeiro'})).toHaveCount(0);
 });
 
@@ -59,7 +59,7 @@ test('aba Bancos aparece e funciona na navegação móvel sem perder Ajustes',as
   await banks.click();
   await expect(page.getByRole('heading',{name:'Bancos conectados'})).toBeVisible();
   await more.click();
-  await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+  await page.getByRole('button',{name:'Central de dados',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Sincronização',exact:true})).toBeVisible();
   await expect(page.locator('.cloud-hub')).toContainText('Dados locais preservados');
   await expect(page.locator('.cloud-hub').getByRole('link',{name:'Abrir configuração da nuvem (I3)'})).toBeVisible();

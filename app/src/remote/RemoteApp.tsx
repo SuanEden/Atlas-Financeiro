@@ -1,3 +1,4 @@
+import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
 import { OpeningScreen } from '../ui/OpeningScreen';
 import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
@@ -112,20 +113,17 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   const cloudTone = !snapshot.session.onlineVerified || !snapshot.session.canTransmit ? 'offline'
     : snapshot.syncing || pendingCount > 0 ? 'pending' : 'synced';
   const cloudControls = <section className="cloud-control-card" aria-label="Sincronização">
-    <div className="cloud-control-heading"><span className="cloud-control-mark" aria-hidden="true">☁</span><div><h2>Modo nuvem</h2><p>Cópia local ativa</p></div></div>
-    <div className="cloud-control-state" data-status={cloudTone}><span className="cloud-control-dot" aria-hidden="true" /><strong>{cloudStatus}</strong></div>
-    <p className="cloud-control-description" role="status">{snapshot.notice || snapshot.session.message}</p>
-    <p className="cloud-control-pending">{pendingCount} {pendingCount === 1 ? 'operação pendente' : 'operações pendentes'}</p>
+    <div className="cloud-control-heading"><span className="cloud-control-mark" aria-hidden="true">{cloudTone==='synced'?<CheckCircle2 size={26}/>:<Cloud size={26}/>}</span><div className="data-sync-copy"><div className="cloud-control-state" data-status={cloudTone}><span className="cloud-control-dot" aria-hidden="true"/><strong>{cloudStatus}</strong></div><p>Cópia local ativa · {pendingCount} {pendingCount===1?'operação pendente':'operações pendentes'}</p><p className="cloud-control-description" role="status">{snapshot.notice || snapshot.session.message}</p></div>
+    <button type="button" className="icon-button data-sync-refresh" aria-label="Atualizar status da nuvem" title="Atualizar status da nuvem" disabled={!snapshot.session.onlineVerified||snapshot.syncing} onClick={()=>void controller.sync()}><RefreshCw size={19}/></button></div>
     <div className="cloud-control-actions">
       {pendingCount > 0 ? <button className="button button--secondary" disabled={!snapshot.session.canTransmit || snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing && snapshot.session.canTransmit ? 'Conferindo envio…' : 'Sincronizar agora'}</button> : null}
       {snapshot.session.onlineVerified && !snapshot.session.canTransmit ? <button className="button button--secondary" disabled={snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing ? 'Recebendo dados…' : 'Receber dados da nuvem'}</button> : null}
       {snapshot.session.onlineVerified && !snapshot.session.canTransmit ? <button className="text-button" disabled={snapshot.syncing} onClick={()=>void controller.verify(false)}>Verificar autorização de envio</button> : null}
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
-      <button className="text-button" onClick={() => void controller.logout()}>Sair e bloquear</button>
     </div>
     <Conflicts controller={controller} />
   </section>;
-  return <FinancialWorkspace finance={finance} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} bankPanel={<PluggyReadPanel controller={controller} importTarget={{accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} sessionControls={cloudControls} />;
+  return <FinancialWorkspace finance={finance} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} bankPanel={<PluggyReadPanel controller={controller} importTarget={{accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
 }
 
 function Conflicts({controller}:{controller:RemoteController}) {

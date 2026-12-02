@@ -12,8 +12,8 @@ async function navigateBackup(page:Page) {
   const mobile=(page.viewportSize()?.width??1280)<761;
   if(mobile){
     await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
-    await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
-  }else await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+    await page.getByRole('button',{name:'Central de dados',exact:true}).click();
+  }else await page.getByRole('button',{name:'Central de dados',exact:true}).click();
 }
 async function expandCloudControls(page:Page) {
   await navigateBackup(page);
@@ -50,13 +50,13 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await page.reload();await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
   await expect(page.getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
-  await expect(page.getByRole('heading',{name:'Backup e dados',exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Importar backup',exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Modo de teste',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Gerenciamento',exact:true})).toBeVisible();
+  await expect(page.locator('.data-action--import > summary')).toBeVisible();
+  await expect(page.locator('.data-action--test > summary')).toBeVisible();
   await expect(page.getByText('Nuvem e dispositivo',{exact:true})).toBeVisible();
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
   await page.screenshot({path:join(tmpdir(),`atlas-i3-backup-safety-${info.project.name}.png`),fullPage:false});
-  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar backup'}).click();
+  const download=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
   const json=readFileSync((await (await download).path())!,'utf8');const backup=JSON.parse(json);
   expect(backup).toMatchObject({format:'atlas-financeiro-sync-backup',meta:{cursor:'1',binding:'active'}});
   expect(backup.pending).toHaveLength(1);expect(backup.receipts).toHaveLength(1);
@@ -69,7 +69,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   expect(json).not.toMatch(/access_token|refresh_token|provider_token/);
   await expect(page.getByLabel('Arquivo JSON de I2')).toHaveCount(0);
   await expandCloudControls(page);
-  await page.getByRole('button',{name:'Sair e bloquear',exact:true}).click();
+  await (page.locator('.data-action--session:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--session > summary').click();}).then(()=>page.getByRole('button',{name:'Sair e bloquear',exact:true}).click()));
   await expect(page.getByRole('button',{name:'Entrar com Google',exact:true})).toBeVisible();
   await expect(page.getByText('Conta sintética de sessão',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('navigation')).toHaveCount(0);
@@ -80,7 +80,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await page.getByRole('button',{name:'Entrar com Google',exact:true}).click();
   await expect(page.getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
-  const repeatedDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar backup'}).click();
+  const repeatedDownload=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
   const {exportedAt:_later,...reopenedCopy}=JSON.parse(readFileSync((await (await repeatedDownload).path())!,'utf8'));
   const {exportedAt:_earlier,...initialCopy}=backup;expect(reopenedCopy).toEqual(initialCopy);
   await page.evaluate(()=>localStorage.removeItem('synthetic-transport-offline'));
@@ -102,7 +102,7 @@ test('logout na segunda aba remove a visão da primeira sem apagar o namespace',
   const second=await context.newPage();await second.route('**/src/main.tsx',route=>route.fulfill({contentType:'application/javascript',body:"import '/tests/auth-browser-entry.tsx';"}));
   await second.goto('/');await expect(second.getByRole('heading',{name:'Visão geral'})).toBeVisible();
   await expandCloudControls(second);
-  await second.getByRole('button',{name:'Sair e bloquear',exact:true}).click();
+  await (second.locator('.data-action--session:not([open]) > summary').count().then(async count=>{if(count)await second.locator('.data-action--session > summary').click();}).then(()=>second.getByRole('button',{name:'Sair e bloquear',exact:true}).click()));
   await expect(page.getByRole('button',{name:'Entrar com Google',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Visão geral'})).toHaveCount(0);
   const names=await page.evaluate(async()=> (await indexedDB.databases()).map(db=>db.name));
@@ -116,7 +116,7 @@ test('perda do IndexedDB: arquivo I3 recupera pendência em perfil vazio e sincr
   await page.getByLabel('Nome da conta').fill('Conta a recuperar');
   await page.getByRole('dialog').getByRole('button',{name:'Criar conta',exact:true}).click();
   await expect(page.getByText('Conta a recuperar',{exact:true})).toBeVisible();await navigateBackup(page);
-  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar backup'}).click();
+  const download=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
   const json=readFileSync((await (await download).path())!,'utf8');const original=JSON.parse(json);
   const browser=context.browser()!;const fresh=await browser.newContext({viewport:page.viewportSize()!});
   try {

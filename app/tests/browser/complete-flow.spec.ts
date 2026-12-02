@@ -7,9 +7,9 @@ async function navigate(page: Page, destination: string) {
   const mobile = (page.viewportSize()?.width ?? 1280) < 761;
   const nav = page.getByRole('navigation', { name: mobile ? 'Navegação móvel' : 'Navegação principal' });
   const label = mobile ? ({ Movimentações: 'Extrato', Backup: 'Mais', Categorias: 'Mais', Contas: 'Mais' }[destination] ?? destination) : destination;
-  if (!mobile && destination === 'Backup') await page.getByRole('button',{name:'Modo nuvem',exact:true}).click();
+  if (!mobile && destination === 'Backup') await page.getByRole('button',{name:'Central de dados',exact:true}).click();
   else await nav.getByRole('button', { name: label, exact: true }).click();
-  if (mobile && (destination === 'Backup' || destination === 'Categorias' || destination === 'Contas')) await page.getByRole('button', { name: destination === 'Backup' ? 'Modo nuvem' : destination, exact: true }).click();
+  if (mobile && (destination === 'Backup' || destination === 'Categorias' || destination === 'Contas')) await page.getByRole('button', { name: destination === 'Backup' ? 'Central de dados' : destination, exact: true }).click();
 }
 
 async function record(page: Page, kind: string, amount: string, description: string, planned = false, repeated = false) {
@@ -101,7 +101,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await navigate(page, 'Backup');
   await expect(page.getByText('Restauração completa ainda não disponível', { exact: true })).toBeVisible();
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Baixar backup' }).click();
+  await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
   const file = await (await downloaded).path();
   const backup = JSON.parse(readFileSync(file!, 'utf8'));
   expect(backup.manifest).toMatchObject({ accounts: 1, categories: 1, events: 9, settlements: 6, pendingOperations: 10 });
@@ -129,7 +129,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   // The first tab still holds an older UI snapshot; export must read IndexedDB now.
   await navigate(reopened, 'Backup');
   const latestDownload = reopened.waitForEvent('download');
-  await reopened.getByRole('button', { name: 'Baixar backup' }).click();
+  await (reopened.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await reopened.locator('.data-action--export > summary').click();}).then(()=>reopened.getByRole('button', { name: 'Baixar backup' }).click()));
   const latestFile = await (await latestDownload).path();
   const latestBackup = JSON.parse(readFileSync(latestFile!, 'utf8'));
   expect(latestBackup.manifest).toMatchObject({ accounts: 2, events: 9, pendingOperations: 11 });
