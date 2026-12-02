@@ -9,6 +9,6 @@ export function consumeAuthReturn(href:string,replace:(path:string)=>void):AuthR
   if(!isCallback&&!siteUrlFallback) return {kind:'none'};
   const codes=url.searchParams.getAll('code');
   const result:AuthReturn=codes.length===1&&codes[0]&&codes[0].length<=2048&&!url.searchParams.has('error')&&!url.hash?{kind:'code',code:codes[0]}:{kind:'error'};
-  replace(import.meta.env.BASE_URL);
+  replace(import.meta.env.BASE_URL+(url.searchParams.get('local')==='1'?'?local=1':''));
   return result;
 }
