@@ -64,7 +64,12 @@ const buildChannel = buildBranch === 'main' ? 'PRODUÇÃO' : buildBranch === 'lo
 
 export default defineConfig({
   root: appRoot,
-  plugins: [protectPrivateDocuments(), react(), offlineShell()],
+  plugins: [protectPrivateDocuments(), react(), {
+    name: 'atlas-versioned-browser-title',
+    transformIndexHtml(html) {
+      return html.replace('<title>Atlas Financeiro</title>', `<title>v${packageInfo.version} · ${buildCommit} | Atlas Financeiro</title>`);
+    },
+  }, offlineShell()],
   define: {
     __ATLAS_BUILD_INFO__: JSON.stringify({ version: packageInfo.version, branch: buildBranch, commit: buildCommit, channel: buildChannel }),
   },
