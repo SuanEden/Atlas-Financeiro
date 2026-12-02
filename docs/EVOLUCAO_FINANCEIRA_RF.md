@@ -16,6 +16,6 @@ Completar persistência/sincronização e backup dos orçamentos com evolução 
 
 ## v0.4.1 — continuidade
 - RF-01: orçamento na nuvem em tabela append-only independente do ledger, com autorização existente, conflito de revisão e idempotência. Escrita online; histórico local anterior preservado e exportável, sem migração automática. Backup JSON de orçamento separado; restauração integrada e fila offline pendentes.
-- Auditoria somente leitura: 4 contas, 249 eventos, 2 categorias, 149 despesas sem categoria (contagem bruta sem excluir histórico substituído); nenhuma categoria, liquidação ou contrapartida órfã nem transferência para mesma conta. Interface mostra despesas ativas sem categoria, excluindo estornos e substituídos. Não reclassifica registros.
+- Auditoria somente leitura: verificação agregada de categorias, liquidações, contrapartidas e transferências. Os resultados específicos da base não são armazenados no repositório. Interface mostra despesas ativas sem categoria, excluindo estornos e substituídos. Não reclassifica registros.
 - Corrige seletores dos testes de Planejamento e Central de dados; mantém aviso de limitação de restauração.
 - Migração aplicada ao I3, teste de escrita/replay/conflito revertido, 0 registros de orçamento de teste persistidos e sem acesso anônimo. Homologação do cliente e testes de navegador ainda necessários.
