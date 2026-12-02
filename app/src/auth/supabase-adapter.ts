@@ -38,12 +38,15 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
     } else storage.setItem(name,value);
   }};
   const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);});
+  const onPages=new URL(origin).hostname.endsWith('.github.io');
+  const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined);
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{}):{auth:AuthPort;transport:SyncTransport} {
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string):{auth:AuthPort;transport:SyncTransport} {
   const callbackUrl=new URL(origin).hostname.endsWith('.github.io') ? new URL(import.meta.env.BASE_URL,origin).href : new URL('/auth/callback',origin).href;
+  const bankHeaders=(token:string):Record<string,string>=>({Authorization:'Bearer '+token,...(bankPublishableKey?{apikey:bankPublishableKey}:{})});
   const rpc=async<T>(name:string,args:Record<string,unknown>={})=>{
     const {data,error}=await client.schema('api').rpc(name,args);
     if(error) throw mapRemoteError(error);
@@ -57,8 +60,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const {data:session,error:sessionError}=await client.auth.getSession();
       if(sessionError || !session.session?.access_token)return false;
       try{
-        const verified=await fetch('/api/pluggy?resource=session',{
-          headers:{Authorization:'Bearer '+session.session.access_token},cache:'no-store',
+        const verified=await fetch(bankEndpoint+'?resource=session',{
+          headers:bankHeaders(session.session.access_token),cache:'no-store',
         });
         return verified.ok;
       }catch{return false;}
@@ -94,7 +97,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(resource==='transactions'&&continuation)query.set('next',continuation);
       if(resource==='transactions'&&dateFrom)query.set('dateFrom',dateFrom);
       if(resource==='balance'&&id)query.set('accountId',id);
-      const response=await fetch('/api/pluggy?'+query.toString(),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+      const response=await fetch(bankEndpoint+'?'+query.toString(),{headers:bankHeaders(token),cache:'no-store'});
       if(!response.ok){
         let upstream: number|undefined;
         try{
@@ -113,9 +116,9 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const session=await client.auth.getSession();
       const token=session.data.session?.access_token;
       if(session.error||!token)throw new SyncFailure('login_required','NO_SESSION');
-      const response=await fetch('/api/pluggy?'+new URLSearchParams({resource:'refresh',itemId}),{
+      const response=await fetch(bankEndpoint+'?'+new URLSearchParams({resource:'refresh',itemId}),{
         method:'POST',
-        headers:{Authorization:'Bearer '+token},
+        headers:bankHeaders(token),
         cache:'no-store',
       });
       if(!response.ok){
