@@ -1,4 +1,5 @@
 import type { BudgetPort } from '../application/budget-port';
+import { CategoryLibrary } from './CategoryLibrary';
 import { classificationQueue } from './classification';
 import { MonthlyBudget } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
@@ -336,15 +337,22 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   </div>;
 }
 
-export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=true,integration=false}:{
+export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=true,integration=false,onImportLibrary,onReview,busy=false}:{
   state:LocalFinancialState;onAdd:()=>void;onEdit?:(category:LocalFinancialState['categories'][number])=>void;
   onDelete?:(category:LocalFinancialState['categories'][number])=>void;onRestore?:(category:LocalFinancialState['categories'][number])=>void;
-  canManage?:boolean;integration?:boolean;
+  canManage?:boolean;integration?:boolean;onImportLibrary?:(keys:string[])=>Promise<number>;onReview?:()=>void;busy?:boolean;
 }) {
   const parents=new Map(state.categories.map(category=>[category.id,category.name]));
-  return <div className="page-content">
+  const pending=classificationQueue(state).reduce((total,group)=>total+group.items.length,0);
+  const [search,setSearch]=useState('');
+  return <div className="page-content categories-center">
     <PageHeading title="Categorias" subtitle="Organize receitas e despesas sem alterar o histórico financeiro." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova categoria</button>}/>
-    {state.categories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{state.categories.map(category=>{
+    <div className="forecast-grid category-summary"><MoneyStat label="Categorias ativas" value={String(state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length)}/><MoneyStat label="Subcategorias" value={String(state.categories.filter(c=>c.parentId).length)}/><MoneyStat label="Despesas sem classificação" value={String(pending)}/></div>
+    {onImportLibrary?<CategoryLibrary onImport={onImportLibrary} busy={busy}/>:null}
+    {onReview?<section className="category-review-link"><div><h2>Revisão de movimentações</h2><p>Confira despesas sem categoria e sugestões baseadas no histórico.</p></div><button className="button button--secondary" type="button" onClick={onReview}>Abrir revisão</button></section>:null}
+    {!canManage&&integration?<p className="form-note">Editar, arquivar e reativar exigem sessão online verificada, envio autorizado e servidor V4. Confira a Central de dados.</p>:null}
+    {state.categories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}
+    {state.categories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{state.categories.filter(c=>!search.trim()||[c.name,parents.get(c.parentId??'')??''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))).map(category=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],category.userId,'category',category.id);
       return <article key={category.id} className={archived?'category-row--archived':''}>
         <span className={`category-dot category-dot--${category.kind}`}/>

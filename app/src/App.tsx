@@ -1,4 +1,5 @@
 import type { BudgetPort } from './application/budget-port';
+import { resolveLibrarySelection,findLibraryMatch } from './application/category-library';
 import { OpeningScreen } from './ui/OpeningScreen';
 import {
   HardDrive,
@@ -96,6 +97,23 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     setModal(undefined);
   }
 
+  async function importCategoryLibrary(keys:string[]):Promise<number>{
+    const templates=resolveLibrarySelection(keys),resolved=new Map<string,string>();let created=0;
+    try{
+      for(const template of templates){
+        const parentId=template.parentKey?resolved.get(template.parentKey):undefined;
+        if(template.parentKey&&!parentId)throw new Error('Categoria superior não encontrada.');
+        const current=await readState();
+        const match=findLibraryMatch(current,template,parentId);
+        if(match){resolved.set(template.key,match.id);continue;}
+        const cmd=createCategoryCommand({name:template.name,kind:template.kind,...(parentId?{parentId}:{})},context);
+        const category=cmd.aggregate.categories?.[0];
+        if(!category)throw new Error('Categoria não preparada.');
+        await execute(cmd);resolved.set(template.key,category.id);created++;
+      }
+      return created;
+    }catch(e){throw new Error(created+' categorias adicionadas antes da interrupção. '+(e instanceof Error?e.message:'Confira a conexão e tente novamente.'));}
+  }
   async function saveMetadata(changes:{name:string;kind:string;availability?:string;parentId?:string}) {
     if(modal?.type!=='edit_account'&&modal?.type!=='edit_category')return;
     const kind=modal.type==='edit_account'?'account':'category';
@@ -191,7 +209,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             {page === 'accounts' ? <AccountsView state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'investments' ? <AccountsView state={state} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'categories' || page === 'backup' ? <div className="mobile-settings-tabs"><button className={page === 'categories' ? 'is-active' : ''} onClick={() => setPage('categories')}>Categorias</button><button className={page === 'backup' ? 'is-active' : ''} onClick={() => setPage('backup')}>Central de dados</button></div> : null}
-            {page === 'categories' ? <CategoriesView state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'category' })} onEdit={(category)=>setModal({type:'edit_category',category})} onDelete={(category)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:category,kind:'category'});}} onRestore={(category)=>void restoreEntity('category',category.id).catch(()=>setDeleteFailure('Não foi possível reativar a categoria.'))} /> : null}
+            {page === 'categories' ? <CategoriesView state={state} busy={busy} onImportLibrary={importCategoryLibrary} onReview={()=>{setReviewExpenses(true);setPage('movements');}} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'category' })} onEdit={(category)=>setModal({type:'edit_category',category})} onDelete={(category)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:category,kind:'category'});}} onRestore={(category)=>void restoreEntity('category',category.id).catch(()=>setDeleteFailure('Não foi possível reativar a categoria.'))} /> : null}
             {page === 'backup' ? <div className="cloud-hub data-center" aria-label="Central de dados">
               <section className="cloud-hub-header" aria-labelledby="cloud-hub-heading">
                 <span className="cloud-hub-symbol" aria-hidden="true"><Cloud size={23}/></span>

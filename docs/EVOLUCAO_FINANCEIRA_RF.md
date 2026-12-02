@@ -22,3 +22,6 @@ Completar persistência/sincronização e backup dos orçamentos com evolução 
 
 ## v0.4.2 — fila de qualidade de dados
 RF-05/RF-06, implementação parcial: filtros de conta/categoria, fila de despesas ativas sem classificação, agrupamento por descrição normalizada e sugestões conservadoras baseadas em categorias unânimes do histórico realizado. Não altera automaticamente registros, não aprende regras persistentes, não classifica em massa. A reclassificação de despesas realizadas exige mecanismo de metadados independente de estorno e substituição financeira para preservar competência, caixa, origem e deduplicação bancária. Próximo incremento: projeto e validação desse mecanismo, incluindo sincronização e backup. Testes sintéticos de classificação; execução CI necessária.
+
+## v0.4.3 — Central de categorias
+Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, busca, indicadores e atalho para revisão. Ativação das migrações V4 existentes no servidor oficial após ensaio transacional de edição, replay e pull revertido. Nenhum lançamento alterado. Edição e arquivamento exigem a autorização online existente; homologação de dois dispositivos ainda pendente. Reclassificação financeira em lote permanece pendente: não usar estornos para mudar categorias.
