@@ -1770,5 +1770,3 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 @media(max-width:760px) { .app-shell .build-version { max-width:46vw; padding:6px 8px; gap:4px; font-size:.57rem; } }
 @media(max-width:390px) { .app-shell .build-version { max-width:43vw; font-size:.53rem; padding:5px 6px; } }
 
-/* Planning: desktop-first layout, responsive without horizontal overflow. */
-.planning-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin:20px 0}.planning-metrics article,.planning-obligations{border:1px solid currentColor;border-radius:14px;padding:18px}.planning-metrics article{display:flex;flex-direction:column;gap:12px}.planning-metrics strong{font-size:clamp(1.25rem,2vw,1.8rem);font-variant-numeric:tabular-nums}.planning-obligations .obligation-row{padding:12px 0}.planning-obligations h2{margin-top:0}

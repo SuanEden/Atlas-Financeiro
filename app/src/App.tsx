@@ -27,9 +27,9 @@ import {
   type CreateCategoryInput,
   type TransactionInput,
 } from './application';
-import { calculateFinancialForecast, formatBRL, isEntitySelectable, type Account, type Category, type FinancialEvent } from './domain';
+import { isEntitySelectable, type Account, type Category, type FinancialEvent } from './domain';
 import { AccountForm, AccountReconciliationForm, CategoryForm, DialogFrame, MetadataEditForm, TransactionForm } from './ui/Forms';
-import { AccountsView, BackupView, CategoriesView, Dashboard, MovementsView, type Page } from './ui/Views';
+import { AccountsView, BackupView, CategoriesView, Dashboard, MovementsView, PlanningView, type Page } from './ui/Views';
 import { NexoTasksLink } from './ui/NexoTasksLink';
 import { useLocalFinance } from './ui/use-local-finance';
 
@@ -182,7 +182,7 @@ export function FinancialWorkspace({finance,sessionControls,integration=false,en
               <NexoTasksLink placement="menu" />
               <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
-            {page === 'planning' ? <PlanningView state={state} today={today}/> : null}
+            {page === 'planning' ? <PlanningView state={state} today={today} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>setPage(next)} /> : null}
             {page === 'movements' ? <MovementsView integration={integration} state={state} onAdd={openTransaction} onEdit={(event) => setModal({ type: 'transaction', initial: event })} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
             {page === 'accounts' ? <AccountsView state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
@@ -232,16 +232,4 @@ function Brand() {
 
 function MobileNavButton({ active, label, Icon, onClick }: { active: boolean; label: string; Icon: typeof Home; onClick: () => void }) {
   return <button className={active ? 'is-active' : ''} onClick={onClick}><Icon size={21} /><span>{label}</span></button>;
-}
-
-function PlanningView({state,today}:{state:ReturnType<typeof useLocalFinance>['state'];today:string}) {
-  const [month,setMonth]=useState(today.slice(0,7));
-  const forecast=calculateFinancialForecast(state,month,6);
-  const metrics=[['Receitas previstas',forecast.plannedIncomeCents],['Despesas previstas',forecast.plannedExpenseCents],['Obrigações pendentes',forecast.obligationCents],['Variação de caixa projetada',forecast.projectedCashChangeCents]] as const;
-  return <section className="page-content" aria-label="Planejamento financeiro">
-    <div className="page-heading"><div><p className="section-kicker">Próximos seis meses</p><h1>Planejamento financeiro</h1><p>Projeções calculadas a partir dos lançamentos existentes, sem alterar seus saldos.</p></div><label>Mês inicial <input type="month" value={month} onChange={event=>{if(/^\d{4}-\d{2}$/.test(event.target.value))setMonth(event.target.value);}} /></label></div>
-    <div className="planning-metrics">{metrics.map(([label,value])=><article key={label}><span>{label}</span><strong>{formatBRL(value)}</strong></article>)}</div>
-    <section className="planning-obligations"><h2>Obrigações no período</h2>{forecast.items.filter(item=>item.obligation).length===0?<p>Nenhuma obrigação prevista neste período.</p>:forecast.items.filter(item=>item.obligation).map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date??item.month}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}</section>
-    <p>As projeções não representam saldo confirmado nem garantia de recebimento.</p>
-  </section>;
 }

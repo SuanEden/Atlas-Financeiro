@@ -438,3 +438,32 @@ function monthLabel(today: string): string {
 }
 
 export type { Page };
+
+/** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
+export function PlanningView({state,today,onMovements}:{state:LocalFinancialState;today:string;onMovements:()=>void}) {
+  const [month,setMonth]=useState(today.slice(0,7));
+  const forecast=calculateFinancialForecast(state,month,6);
+  const obligations=forecast.items.filter(item=>item.obligation);
+  const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
+  return <section className="page-content planning-page" aria-label="Planejamento financeiro">
+    <PageHeading title="Planejamento financeiro" subtitle="Organize suas previsões e acompanhe os compromissos dos próximos seis meses." />
+    <section className="flow-section" aria-labelledby="planning-summary-title">
+      <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
+        <label className="period-filter">Mês inicial <input aria-label="Mês inicial do planejamento" type="month" value={month} onChange={event=>setMonth(event.target.value||today.slice(0,7))}/></label>
+      </div>
+      <div className="forecast-grid">
+        <MoneyStat label="Receitas previstas (caixa)" value={forecast.plannedIncomeCents}/>
+        <MoneyStat label="Despesas previstas" value={forecast.plannedExpenseCents}/>
+        <MoneyStat label="Obrigações pendentes" value={forecast.obligationCents}/>
+        <MoneyStat label="Despesas recorrentes futuras" value={forecast.recurringExpenseCents}/>
+        <MoneyStat label={forecast.recurringGrossIncomeCents>0n?'Salário bruto previsto (6 meses)':'Salário bruto de referência'} value={gross>0n?formatBRL(gross):'—'}/>
+        <MoneyStat label="Variação de caixa projetada" value={forecast.projectedCashChangeCents}/>
+      </div>
+      <p className="form-note">As projeções não representam saldo confirmado nem garantia de recebimento. Valores brutos de referência não entram no saldo projetado.</p>
+      <div className="upcoming-obligations">
+        <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
+        {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
+      </div>
+    </section>
+  </section>;
+}
