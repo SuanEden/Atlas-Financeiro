@@ -1,5 +1,6 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
+import type {BudgetPort,BudgetRevision,BudgetChange} from '../application/budget-port';
 import {financialMonthPeriod} from './financial-view';
 
 type Revision={categoryId:string;month:string;limitCents:string|null;recordedAt:string};
@@ -9,13 +10,19 @@ function load(key:string):Revision[]{
  if(!Array.isArray(parsed)||parsed.some(r=>!r||typeof r.categoryId!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month)||typeof r.recordedAt!=='string'||!(r.limitCents===null||(typeof r.limitCents==='string'&&/^[1-9]\d{0,10}$/.test(r.limitCents)))))throw new Error('Histórico de orçamento local inválido. Nenhum dado foi substituído.');
  return parsed as Revision[];
 }
-export function MonthlyBudget({state,today,ownerId,serverId}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string}){
+export function MonthlyBudget({state,today,ownerId,serverId,budgetPort,budgetWritable=false}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;budgetPort?:BudgetPort;budgetWritable?:boolean}){
  const key='atlas:budget-draft:v1:'+encodeURIComponent(serverId??'local')+':'+ownerId;
- return <BudgetEditor key={key} storageKey={key} state={state} today={today} ownerId={ownerId}/>;
+ return <BudgetEditor key={key} storageKey={key} state={state} today={today} ownerId={ownerId} {...(budgetPort?{port:budgetPort,writable:budgetWritable}:{})}/>;
 }
-function BudgetEditor({storageKey,state,today,ownerId}:{storageKey:string;state:LocalFinancialState;today:string;ownerId:string}){
+function BudgetEditor({storageKey,state,today,ownerId,port,writable=false}:{storageKey:string;state:LocalFinancialState;today:string;ownerId:string;port?:BudgetPort;writable?:boolean}){
  const [initial]=useState(()=>{try{return {history:load(storageKey),error:''};}catch{return {history:[] as Revision[],error:'Não foi possível ler os limites locais. O histórico existente não será sobrescrito.'};}});
- const [history,setHistory]=useState(initial.history),[error,setError]=useState(initial.error);
+ const [localHistory,setHistory]=useState(initial.history),[error,setError]=useState(initial.error);
+ const [cloudHistory,setCloudHistory]=useState<BudgetRevision[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
+ const pending=useRef<BudgetChange|undefined>(undefined);
+ const request=useRef(0);
+ async function refresh(){if(!port)return;const token=++request.current;setBusy(true);setReady(false);setError('');try{const result=await port.read();if(token===request.current){setCloudHistory(result);setReady(true);}}catch{if(token===request.current)setError('Não foi possível consultar os limites na nuvem. Atualize para tentar novamente.');}finally{if(token===request.current)setBusy(false);}}
+ useEffect(()=>{if(port)void refresh();return()=>{request.current++;};},[port,writable]);
+ const history=port?cloudHistory:localHistory;
  const [month,setMonth]=useState(today.slice(0,7)),[category,setCategory]=useState(''),[value,setValue]=useState('');
  const all=state.categories.filter(c=>c.kind!=='income');
  const selectable=all.filter(c=>isEntitySelectable(state.entityLifecycles??[],ownerId,'category',c.id));
@@ -23,13 +30,26 @@ function BudgetEditor({storageKey,state,today,ownerId}:{storageKey:string;state:
  const moneyInput=(n:string)=>formatBRL(BigInt(n)).replace('R$ ','');
  const labelFor=(id:string)=>{const c=state.categories.find(x=>x.id===id);if(!c)return 'Categoria não disponível';const parts=[c.name],seen=new Set([id]);let parent=c.parentId;while(parent&&!seen.has(parent)){seen.add(parent);const p=state.categories.find(x=>x.id===parent);if(!p)break;parts.unshift(p.name);parent=p.parentId;}return parts.join(' > ');};
  function choose(id:string){setCategory(id);const prior=current.get(id);setValue(prior?moneyInput(prior):'');}
- function save(clear=false){
+ async function save(clear=false){
   setError('');
   try{
-   if(initial.error)throw new Error(initial.error);
+   if(!port&&initial.error)throw new Error(initial.error);
    financialMonthPeriod(month+'-01');
    if(!selectable.some(c=>c.id===category))throw new Error('Selecione uma categoria de despesa ativa.');
    let cents:string|null=null;if(!clear){const n=parseBRL(value);assertEntryAmount(n);cents=n.toString();}
+   if(port){
+    if(!ready||!writable||busy)throw new Error('Conecte-se à nuvem antes de alterar limites.');
+    const prior=[...cloudHistory].reverse().find(r=>r.month===month&&r.categoryId===category);
+    if((prior?.limitCents??null)===cents)return;
+    const change={id:crypto.randomUUID(),categoryId:category,month,limitCents:cents,previousId:prior?.id??null};
+    const old=pending.current;
+    const operation=old&&old.categoryId===category&&old.month===month&&old.limitCents===cents&&old.previousId===change.previousId?old:change;
+    pending.current=operation;setBusy(true);
+    try{const result=await port.append(operation);setCloudHistory(result);pending.current=undefined;if(clear)setValue('');}
+    catch{setError('Não foi possível confirmar a gravação. Atualize os limites para verificar se a operação foi registrada; nenhuma revisão local foi apagada.');setReady(false);}
+    finally{setBusy(false);}
+    return;
+   }
    const existing=load(storageKey);
    const prior=[...existing].reverse().find(r=>r.month===month&&r.categoryId===category);
    if((prior?.limitCents??null)===cents){setHistory(existing);return;}
@@ -38,16 +58,18 @@ function BudgetEditor({storageKey,state,today,ownerId}:{storageKey:string;state:
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o orçamento local.');}
  }
  function exportLimits(){
-  try{const data=load(storageKey);const url=URL.createObjectURL(new Blob([JSON.stringify({format:'atlas-budget-local-v1',history:data},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='atlas-orcamentos-locais.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setError('Não foi possível exportar os limites locais.');}
+  try{const data=load(storageKey);const url=URL.createObjectURL(new Blob([JSON.stringify({format:'atlas-budget-v2',localHistory:data,cloudHistory:port&&ready?cloudHistory:undefined},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='atlas-orcamentos-locais.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setError('Não foi possível exportar os limites locais.');}
  }
  return <section className="flow-section monthly-budget" aria-labelledby="budget-title">
-  <div className="section-heading"><div><p className="section-kicker">Planejamento · prévia local</p><h2 id="budget-title">Orçamento mensal</h2></div><label className="period-filter">Mês <input aria-label="Mês do orçamento" type="month" value={month} onChange={e=>{setMonth(e.target.value||today.slice(0,7));setCategory('');setValue('');}}/></label></div>
-  <p className="form-note">Limites são salvos apenas neste navegador, separados dos lançamentos. Ainda não sincronizam nem integram o backup financeiro. Exporte o histórico local antes de trocar de dispositivo. Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
-  <form className="budget-editor" onSubmit={e=>{e.preventDefault();save();}}>
+  <div className="section-heading"><div><p className="section-kicker">Planejamento · {port?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><label className="period-filter">Mês <input aria-label="Mês do orçamento" type="month" value={month} onChange={e=>{setMonth(e.target.value||today.slice(0,7));setCategory('');setValue('');}}/></label></div>
+  <p className="form-note">{port?'Os limites são registrados na nuvem com histórico e proteção contra conflitos. Alterações exigem conexão. O histórico antigo deste navegador não é enviado automaticamente.':'Limites são salvos apenas neste navegador, separados dos lançamentos.'} Exporte o histórico de orçamento separadamente do backup financeiro. Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
+  {port?<div className="budget-cloud-status"><span>{busy?'Consultando…':ready?'Orçamentos recebidos da nuvem':'Nuvem não confirmada'}</span><button className="button button--secondary" type="button" disabled={busy} onClick={()=>void refresh()}>Atualizar orçamento</button></div>:null}
+  {port&&localHistory.length>0?<details className="budget-history"><summary>Histórico local anterior · {localHistory.length} alterações</summary><p>Os registros anteriores permanecem preservados. Para levar um limite à nuvem, selecione o mês e categoria e use o valor como referência; salve explicitamente.</p>{localHistory.slice().reverse().map((r,i)=><p key={i}>{r.month} · {labelFor(r.categoryId)} · {r.limitCents===null?'Removido':formatBRL(BigInt(r.limitCents))}</p>)}</details>:null}
+  <form className="budget-editor" onSubmit={e=>{e.preventDefault();void save();}}>
    <label>Categoria<select aria-label="Categoria do orçamento" value={category} onChange={e=>choose(e.target.value)}><option value="">Selecione</option>{selectable.map(c=><option value={c.id} key={c.id}>{labelFor(c.id)}</option>)}</select></label>
    <label>Limite mensal (R$)<input aria-label="Limite mensal" inputMode="decimal" placeholder="0,00" value={value} onChange={e=>setValue(e.target.value)}/></label>
-   <button className="button button--primary" disabled={!category||!!initial.error}>Salvar limite</button>
-   <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||!!initial.error} onClick={()=>save(true)}>Remover limite</button>
+   <button className="button button--primary" disabled={!category||(!port&&!!initial.error)||!!port&&(!ready||!writable||busy)}>Salvar limite</button>
+   <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!port&&!!initial.error)||!!port&&(!ready||!writable||busy)} onClick={()=>void save(true)}>Remover limite</button>
   </form>
   {error?<p className="form-error" role="alert">{error}</p>:null}
   {all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{all.map(c=>{
@@ -59,6 +81,6 @@ function BudgetEditor({storageKey,state,today,ownerId}:{storageKey:string;state:
    </article>;
   })}</div>}
   <details className="budget-history"><summary>Histórico de limites · {history.filter(r=>r.month===month).length} alterações</summary>{history.filter(r=>r.month===month).slice().reverse().map((r,i)=><p key={i}>{labelFor(r.categoryId)} · {r.limitCents===null?'Limite removido':formatBRL(BigInt(r.limitCents))} · {new Date(r.recordedAt).toLocaleString('pt-BR')}</p>)}</details>
-  <button type="button" className="button button--secondary" onClick={exportLimits} disabled={!!initial.error}>Exportar histórico local de orçamento</button>
+  <button type="button" className="button button--secondary" onClick={exportLimits} disabled={!!initial.error||!!port&&!ready}>Exportar histórico de orçamento</button>
  </section>;
 }

@@ -1,3 +1,4 @@
+import type { BudgetPort } from '../application/budget-port';
 import { MonthlyBudget } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
@@ -57,6 +58,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   const forecast = calculateFinancialForecast(state, selectedMonth, 6);
   const safe = calculateSafeSpend(state,today);
   const activeIds = activeEventIds(state);
+  const uncategorized=state.events.filter(e=>activeIds.has(e.id)&&e.kind==='expense'&&!e.categoryId&&!e.recurrenceJson);
   const recent = [...state.events]
     .filter((event) => activeIds.has(event.id) && !isRecurringTemplate(event))
     .sort((left, right) => right.competenceDate.localeCompare(left.competenceDate))
@@ -155,6 +157,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>
       </section>
 
+      {uncategorized.length>0?<section className="flow-section" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onNavigate('movements')}>Revisar movimentações</button></div><div className="forecast-grid"><MoneyStat label="Despesas ativas sem classificação" value={String(uncategorized.length)}/></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
       <FinanceCharts key={userId} ownerId={userId} state={state} month={selectedMonth} />
 
       <section className="flow-section" aria-labelledby="forecast-title">
@@ -374,7 +377,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
         {testMode?<p>O ambiente de teste não aceita backups de outras bases.</p>:integration&&serverId?<UnifiedSyncBackupPanel userId={userId} serverId={serverId} onRecover={onRecover} {...(importJson?{onImport:importJson}:{})} disabled={busy}/>:<RecoveryPanel onRecover={onRecover} busy={busy}/>}
-        <p className="form-note">A restauração completa ainda não está disponível. A recuperação aceita somente destinos vazios ou idênticos; a importação acrescenta operações compatíveis sem substituir a base.</p>
+        <p className="form-note"><strong>Restauração completa ainda não disponível</strong>. A recuperação aceita somente destinos vazios ou idênticos; a importação acrescenta operações compatíveis sem substituir a base.</p>
       </DataAction>
       <DataAction id="test" icon={<FlaskConical size={22}/>} title="Ambiente de testes" description="Experimentar sem afetar seus dados reais">
         <p>{testMode?'Você está no ambiente de teste.':'Utilize uma base local independente. Seus dados reais não serão alterados.'}</p>
@@ -432,7 +435,7 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export function PlanningView({state,today,onMovements,ownerId,serverId}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string}) {
+export function PlanningView({state,today,onMovements,ownerId,serverId,budgetPort,budgetWritable=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetPort?:BudgetPort;budgetWritable?:boolean}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
@@ -457,6 +460,6 @@ export function PlanningView({state,today,onMovements,ownerId,serverId}:{state:L
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
     </section>
-    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(serverId?{serverId}:{})}/>
+    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetPort?{budgetPort,budgetWritable}:{})} {...(serverId?{serverId}:{})}/>
   </section>;
 }

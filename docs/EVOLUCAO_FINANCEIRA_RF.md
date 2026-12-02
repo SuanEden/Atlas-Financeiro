@@ -13,3 +13,9 @@ Testes sintéticos em domain/decision.test.ts; validação de produção via Git
 
 ## Próximo incremento
 Completar persistência/sincronização e backup dos orçamentos com evolução aditiva do protocolo; auditar conciliação e classificação sem reclassificar dados automaticamente. Depois RF-03/RF-04 (dívidas e cartões), RF-07 a RF-12, RF-13 a RF-16, seguindo dependências e critérios de aceitação do backlog.
+
+## v0.4.1 — continuidade
+- RF-01: orçamento na nuvem em tabela append-only independente do ledger, com autorização existente, conflito de revisão e idempotência. Escrita online; histórico local anterior preservado e exportável, sem migração automática. Backup JSON de orçamento separado; restauração integrada e fila offline pendentes.
+- Auditoria somente leitura: 4 contas, 249 eventos, 2 categorias, 149 despesas sem categoria (contagem bruta sem excluir histórico substituído); nenhuma categoria, liquidação ou contrapartida órfã nem transferência para mesma conta. Interface mostra despesas ativas sem categoria, excluindo estornos e substituídos. Não reclassifica registros.
+- Corrige seletores dos testes de Planejamento e Central de dados; mantém aviso de limitação de restauração.
+- Migração aplicada ao I3, teste de escrita/replay/conflito revertido, 0 registros de orçamento de teste persistidos e sem acesso anônimo. Homologação do cliente e testes de navegador ainda necessários.

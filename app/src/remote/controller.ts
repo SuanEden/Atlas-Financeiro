@@ -1,3 +1,4 @@
+import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
 import { SessionPolicy, type SessionView } from '../auth/session-policy';
 import type { AuthPort } from '../auth/supabase-adapter';
@@ -78,6 +79,23 @@ export class RemoteController {
     })();
     this.#verification=run;try {await run;}finally {if(this.#verification===run)this.#verification=undefined;}
   }
+  get budgetPort():BudgetPort|undefined {return this.auth.readBudgets&&this.auth.appendBudget?this.#budgetPort:undefined;}
+  #budgetPort:BudgetPort={
+    read:async()=>{
+      const session=this.policy.snapshot;
+      if(!session.onlineVerified||!session.canView||!this.auth.readBudgets)throw new Error('Entre novamente para consultar o orçamento na nuvem.');
+      const result=await this.auth.readBudgets();
+      if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified)throw new Error('A sessão mudou durante a consulta.');
+      return result;
+    },
+    append:async(change)=>{
+      const session=this.policy.snapshot;
+      if(!session.onlineVerified||!session.canTransmit||!this.auth.appendBudget)throw new Error('A sessão não autorizou a gravação do orçamento na nuvem.');
+      const result=await this.auth.appendBudget(change);
+      if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified)throw new Error('A sessão mudou. Atualize o orçamento antes de tentar novamente.');
+      return result;
+    }
+  };
   async readBank(resource:'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
     if(!this.policy.snapshot.onlineVerified||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');
     const epoch=this.policy.snapshot.epoch;

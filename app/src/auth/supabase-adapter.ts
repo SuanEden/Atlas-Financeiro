@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { validateBudgetHistory, type BudgetRevision, type BudgetChange } from '../application/budget-port';
 import { assertEntityId } from '../domain';
 import { SyncFailure, type SyncTransport } from '../sync/engine';
 import type { ChangePage, Receipt, SyncEnvelope } from '../sync/protocol';
@@ -7,6 +8,8 @@ import { assertEnvelope } from '../sync/protocol';
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
+  readBudgets?():Promise<BudgetRevision[]>;
+  appendBudget?(change:BudgetChange):Promise<BudgetRevision[]>;
   verifyBankLogin?():Promise<boolean>;
   login():Promise<void>;
   logout():Promise<void>;
@@ -55,6 +58,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return data as T;
   };
   const auth:AuthPort={
+    async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},
+    async appendBudget(change){return validateBudgetHistory(await rpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
     async verifyBankLogin() {
       const {data,error}=await client.auth.getUser();
       const isGoogle=!error && Boolean(data.user && !data.user.is_anonymous && data.user.identities?.some(identity=>identity.provider==='google'));

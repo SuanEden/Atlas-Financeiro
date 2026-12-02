@@ -99,6 +99,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await expect(page.locator('.flow-band')).toContainText('R$ 0,00');
   await expect(page.locator('.flow-band')).toContainText('R$ 13,00');
   await navigate(page, 'Backup');
+  await page.locator('.data-action--import > summary').click();
   await expect(page.getByText('Restauração completa ainda não disponível', { exact: true })).toBeVisible();
   const downloaded = page.waitForEvent('download');
   await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
