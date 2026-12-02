@@ -14,8 +14,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VITE_SUPABASE_URL: https://eiqsrredrboxxhxwibyy.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_AGMOih3WoLy8QLvIFDFBtg_gF3IafQ1
+      VITE_SUPABASE_URL: https://zxancpaardzuqyyikwio.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Af-T1cZfHJvLy7_yvAhqxw_FZ7vYZXQ
     defaults:
       run:
         working-directory: app
