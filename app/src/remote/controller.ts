@@ -113,13 +113,15 @@ export class RemoteController {
     await this.prepareAndSend(source.state,source.ownerId,'i2');
   }
   async joinExisting() {
-    this.requireOnline();await this.#store!.prepareJoin();await this.sync();
+    if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#store)throw new Error('Entre com a conta Google correta antes de receber a base.');
+    await this.#store.prepareJoin();await this.sync();
   }
   async sync():Promise<SyncResult> {
     if(this.#recovering) return 'retry_later';
     if(this.#syncing) return this.#syncing;
     this.#syncing=(async()=>{
-      if(!this.policy.snapshot.canTransmit||!this.#engine)return 'login_required';
+      if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#engine)return 'login_required';
+      const readOnly=!this.policy.snapshot.canTransmit;
       const epoch=this.policy.snapshot.epoch;const store=this.#store!;
       this.publish({syncing:true,notice:''});
       try {
@@ -130,7 +132,7 @@ export class RemoteController {
         let result:SyncResult='retry_later';
         for(let round=0;round<4;round++){
           const before=(await store.read()).pending.filter(row=>row.status==='pending').length;
-          result=await this.#engine.run();
+          result=await this.#engine.run(readOnly);
           if(this.policy.snapshot.epoch!==epoch||store!==this.#store)return 'login_required';
           if(result!=='retry_later')break;
           const remaining=(await store.read()).pending.filter(row=>row.status==='pending').length;
