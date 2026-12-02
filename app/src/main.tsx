@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerLocalServiceWorker } from './pwa/register';
 import './styles.css';
+import { OpeningScreen } from './ui/OpeningScreen';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento principal indisponível.');
@@ -18,6 +19,6 @@ const Workspace = test
   : cloud ? lazy(() => import('./remote/bootstrap'))
   : lazy(() => import('./remote/LocalBankWorkspace'));
 createRoot(root).render(
-  <StrictMode><Suspense fallback={<main className="access-page"><h1>Atlas Financeiro</h1><p>Carregando seu ambiente…</p></main>}><Workspace /></Suspense></StrictMode>,
+  <StrictMode><Suspense fallback={<OpeningScreen />}><Workspace /></Suspense></StrictMode>,
 );
 registerLocalServiceWorker();

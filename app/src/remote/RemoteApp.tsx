@@ -1,3 +1,4 @@
+import { OpeningScreen } from '../ui/OpeningScreen';
 import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -27,7 +28,7 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     window.addEventListener('storage',storage);
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
-  if(snapshot.loading)return <main className="access-page"><h1>Atlas Financeiro</h1><p role="status">Conferindo acesso…</p></main>;
+  if(snapshot.loading)return <OpeningScreen message="Conferindo acesso seguro…" />;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
 }

@@ -67,7 +67,7 @@ export default defineConfig({
   plugins: [protectPrivateDocuments(), react(), {
     name: 'atlas-versioned-browser-title',
     transformIndexHtml(html) {
-      return html.replace('<title>Atlas Financeiro</title>', `<title>v${packageInfo.version} · ${buildCommit} | Atlas Financeiro</title>`);
+      return html.replace('__ATLAS_OPENING_GIF__', readFileSync(join(appRoot,'src/ui/opening-art.txt'),'utf8').trim()).replace('<title>Atlas Financeiro</title>', `<title>v${packageInfo.version} · ${buildCommit} | Atlas Financeiro</title>`);
     },
   }, offlineShell()],
   define: {

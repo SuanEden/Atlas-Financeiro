@@ -1,3 +1,4 @@
+import { OpeningScreen } from './ui/OpeningScreen';
 import {
   HardDrive,
   Cloud,
@@ -169,7 +170,7 @@ export function FinancialWorkspace({finance,sessionControls,integration=false,en
 
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
         <div className="sr-only" role="status">{notice}</div>
-        {loading ? <div className="loading-state"><span className="spinner" />Carregando dados locais…</div> : (
+        {loading ? <OpeningScreen message="Carregando seus dados financeiros…" /> : (
           <>
             {page === 'banks' ? <section className="page-content banks-page" aria-label="Bancos"><div className="page-heading"><div><p className="section-kicker">Instituições e conexões</p><h1>Bancos conectados</h1><p>Suas conexões financeiras em um só lugar.</p></div></div>{bankPanel ?? <p>Entre com Google para consultar seus bancos.</p>}</section> : null}
             {page === 'more' ? <section className="page-content more-page" aria-labelledby="more-title"><div className="page-heading"><div><p className="section-kicker">Seu espaço</p><h1 id="more-title">Mais opções</h1><p>Organize e proteja seus dados financeiros.</p></div></div><div className="more-menu">

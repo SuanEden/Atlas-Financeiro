@@ -9,9 +9,20 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Atlas Financeiro</title>
+    <link rel="stylesheet" href="/src/ui/opening.css" />
+    <script>try{document.documentElement.dataset.atlasOpeningTheme=localStorage.getItem('atlas-financeiro:theme:v2')==='light'?'light':'dark'}catch{}</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main id="atlas-initial-opening" class="atlas-opening" role="status" aria-label="Abrindo Atlas Financeiro" aria-live="polite">
+      <div class="atlas-opening-inner">
+        <div class="atlas-opening-brand"><span class="atlas-opening-mark" aria-hidden="true">A</span>Atlas Financeiro</div>
+        <div class="atlas-opening-art" aria-hidden="true"><img src="data:image/gif;base64,__ATLAS_OPENING_GIF__" alt="" /></div>
+        <strong>Preparando seu espaço</strong><p>Carregando seu ambiente financeiro…</p>
+        <div class="atlas-opening-track" aria-hidden="true"><span></span></div>
+        <p id="atlas-opening-warning" hidden>O carregamento está demorando. Seus dados locais permanecem preservados.</p>
+        <button id="atlas-opening-retry" type="button" hidden onclick="location.reload()">Tentar novamente</button>
+      </div></main></div>
+    <script>setTimeout(function(){var warning=document.getElementById('atlas-opening-warning'),retry=document.getElementById('atlas-opening-retry');if(warning&&retry){warning.hidden=false;retry.hidden=false}},12000);</script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
