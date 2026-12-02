@@ -270,14 +270,15 @@ function MovementHistoryArticle({
   </article>;
 }
 
-export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false}:{
-  state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
+export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false}:{
+  investmentsOnly?:boolean;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
   onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
 }) {
+  const accounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
   return <div className="page-content">
-    <PageHeading title="Contas" subtitle="Organize o dinheiro disponível, reservado e restrito." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
-    {state.accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{state.accounts.map(account=>{
+    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
       return <article className={'account-card'+(archived?' account-card--archived':'')} key={account.id}>
