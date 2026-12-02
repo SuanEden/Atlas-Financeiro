@@ -29,10 +29,7 @@ export default function LocalBankWorkspace(){
     const url=import.meta.env.VITE_SUPABASE_URL;
     const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
     if(typeof url!=='string'||typeof key!=='string'||!url||!key)return undefined;
-    // OAuth in production must not inherit a temporary Vercel Preview origin.
-    const canonicalOrigin='https://atlas-financeiro-nine.vercel.app';
-    const origin=location.hostname==='localhost' ? location.origin : canonicalOrigin;
-    return createSupabaseAdapter({url,publishableKey:key,serverId:new URL(url).hostname},origin);
+    return createSupabaseAdapter({url,publishableKey:key,serverId:new URL(url).hostname},location.origin,localStorage,true);
   });
   const [session,setSession]=useState<'checking'|'connected'|'disconnected'|'unavailable'>('checking');
   const [message,setMessage]=useState('');
@@ -54,10 +51,6 @@ export default function LocalBankWorkspace(){
   const triggerBankSync=useRef<()=>void>(()=>{});
   async function connectBank(){
     if(!adapter){setMessage('Integração bancária não configurada.');return;}
-    if(location.hostname!=='atlas-financeiro-nine.vercel.app'){
-      setMessage('Para autorizar seus bancos, abra primeiro atlas-financeiro-nine.vercel.app.');
-      return;
-    }
     try{setMessage('Abrindo autorização segura do Google…');await adapter.auth.login();}
     catch{setMessage('Falha ao abrir o Google. Verifique o endereço de retorno autorizado no Supabase.');}
   }
@@ -249,7 +242,7 @@ export default function LocalBankWorkspace(){
       <strong>{importing ? 'Sincronizando movimentações…' : session==='checking' ? 'Verificando conexão bancária…' : session==='connected' && Object.keys(links).length>0 ? 'Importação automática ativa' : session==='connected' ? 'Bancos conectados · vincule uma conta para importar' : 'Importação automática não ativa'}</strong>
       <p>{session==='connected'&&Object.keys(links).length>0 ? Object.keys(links).length+' vínculo(s) ativo(s). Consulta ao abrir o app, ao retornar e a cada 10 minutos enquanto estiver aberto.' : 'A importação só começa após você autorizar e vincular uma conta bancária. Nenhum dado é enviado à nuvem por esta indicação.'}</p>
     </div></div>
-    {location.hostname!=='atlas-financeiro-nine.vercel.app' && location.hostname!=='localhost' ? <p className="warning-copy">A autenticação bancária usa o endereço de produção <a href="https://atlas-financeiro-nine.vercel.app">atlas-financeiro-nine.vercel.app</a>. Antes de trocar de endereço, salve um backup: cada origem pode guardar dados locais separados.</p> : null}
+    
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:16,margin:'18px 0 24px'}}>
       {BANKS.map(b=><button key={b.itemId} type="button" disabled={busy} className="button button--secondary" style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12,minHeight:132,borderRadius:16}}
         onClick={()=>{if(session==='connected')void consult(b.name,b.itemId);else if(session==='disconnected')void connectBank();else setMessage('Aguarde a verificação da conexão bancária.');}}>
