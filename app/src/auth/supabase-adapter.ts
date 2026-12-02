@@ -29,7 +29,7 @@ export function readRemoteConfig(env:Record<string,unknown>):RemoteConfig|undefi
   return {url:parsed.origin,publishableKey:key,serverId:parsed.hostname};
 }
 
-export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:Storage=localStorage) {
+export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:Storage=localStorage,localMode=false) {
   const key=`atlas-financeiro:supabase:v1:${config.serverId}`;
   const sessionStorage={getItem:(name:string)=>storage.getItem(name),removeItem:(name:string)=>storage.removeItem(name),setItem:(name:string,value:string)=>{
     if(name===key) {
@@ -40,12 +40,14 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
   const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
   const onPages=new URL(origin).hostname.endsWith('.github.io');
   const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined);
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode);
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string):{auth:AuthPort;transport:SyncTransport} {
-  const callbackUrl=new URL(origin).hostname.endsWith('.github.io') ? new URL(import.meta.env.BASE_URL,origin).href : new URL('/auth/callback',origin).href;
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false):{auth:AuthPort;transport:SyncTransport} {
+  const callback=new URL(new URL(origin).hostname.endsWith('.github.io')?import.meta.env.BASE_URL:'/auth/callback',origin);
+  if(localMode)callback.searchParams.set('local','1');
+  const callbackUrl=callback.href;
   const bankHeaders=(token:string):Record<string,string>=>({Authorization:'Bearer '+token,...(bankPublishableKey?{apikey:bankPublishableKey}:{})});
   const rpc=async<T>(name:string,args:Record<string,unknown>={})=>{
     const {data,error}=await client.schema('api').rpc(name,args);
