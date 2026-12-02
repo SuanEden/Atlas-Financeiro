@@ -219,7 +219,7 @@ export function FinancialWorkspace({finance,sessionControls,integration=false,en
 }
 
 function Brand() {
-  return <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><strong>Atlas Financeiro</strong></div>;
+  return <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><div><strong>Atlas Financeiro</strong><small style={{display:"block",fontSize:10,opacity:0.75}}>v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</small></div></div>;
 }
 
 function MobileNavButton({ active, label, Icon, onClick }: { active: boolean; label: string; Icon: typeof Home; onClick: () => void }) {
