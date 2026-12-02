@@ -1,4 +1,5 @@
 import type { BudgetPort } from '../application/budget-port';
+import { classificationQueue } from './classification';
 import { MonthlyBudget } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
@@ -48,9 +49,10 @@ interface DashboardProps {
   onAddAccount: () => void;
   onAddTransaction: () => void;
   onNavigate: (page: Page) => void;
+  onReviewExpenses?:()=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, integration=false }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses, integration=false }: DashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
   const [quickInsight, setQuickInsight] = useState<'expense'|'income'|'pending'>('expense');
   const period = financialMonthPeriod(`${selectedMonth}-01`);
@@ -157,7 +159,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>
       </section>
 
-      {uncategorized.length>0?<section className="flow-section" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onNavigate('movements')}>Revisar movimentações</button></div><div className="forecast-grid"><MoneyStat label="Despesas ativas sem classificação" value={String(uncategorized.length)}/></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
+      {uncategorized.length>0?<section className="flow-section" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onReviewExpenses?onReviewExpenses():onNavigate('movements')}>Revisar movimentações</button></div><div className="forecast-grid"><MoneyStat label="Despesas ativas sem classificação" value={String(uncategorized.length)}/></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
       <FinanceCharts key={userId} ownerId={userId} state={state} month={selectedMonth} />
 
       <section className="flow-section" aria-labelledby="forecast-title">
@@ -193,15 +195,27 @@ interface MovementsProps {
   onAdd: () => void;
   onEdit: (event: FinancialEvent) => void;
   onReverse: (event: FinancialEvent) => void;
+  initialReview?:boolean;
 }
 
-export function MovementsView({ state, onAdd, onEdit, onReverse, integration=false }: MovementsProps) {
+export function MovementsView({ state, onAdd, onEdit, onReverse, integration=false, initialReview=false }: MovementsProps) {
   const activeIds = activeEventIds(state);
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [categoryFilter,setCategoryFilter]=useState(initialReview?'uncategorized':'all');
+  const [accountFilter,setAccountFilter]=useState('all');
+  const [reviewOpen,setReviewOpen]=useState(initialReview);
+  const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
+  const queue=classificationQueue(state);
+  const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
   const groups = groupMovementHistory(state.events);
   const filteredGroups = groups.filter(({ current: event, history, cancelled }) => {
+    if(accountFilter!=='all'&&event.accountId!==accountFilter&&event.transferAccountId!==accountFilter)return false;
+    if(categoryFilter==='uncategorized'&&(cancelled||event.kind!=='expense'||event.categoryId||event.recurrenceJson))return false;
+    if(categoryFilter==='categorized'&&(cancelled||!event.categoryId))return false;
+    if(categoryFilter.startsWith('category:')&&event.categoryId!==categoryFilter.slice(9))return false;
+    if(groupFilter&&!groupFilter.includes(event.id))return false;
     if (selectedMonth !== 'all' && event.competenceDate.slice(0, 7) !== selectedMonth) return false;
     const category = state.categories.find(item => item.id === event.categoryId);
     const label = eventStatusLabel(event, category);
@@ -213,7 +227,7 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
     if (statusFilter === 'superseded' && history.length === 0) return false;
     if (query.trim()) {
       const account = state.accounts.find(item => item.id === event.accountId)?.name ?? '';
-      const categoryName = category?.name ?? '';
+      const categoryName = category?.name ?? 'Sem categoria';
       const searchable = [event.description, account, categoryName,
         ...history.map(item => item.description)].join(' ').toLocaleLowerCase('pt-BR');
       if (!searchable.includes(query.trim().toLocaleLowerCase('pt-BR'))) return false;
@@ -224,12 +238,21 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
       <div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>
+      <section className="flow-section classification-review" aria-labelledby="classification-title">
+        <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
+        {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>
+        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setSelectedMonth('all');setQuery('');}}>Conferir grupo</button></article>)}</div>}
+        <p className="form-note">A fila é de conferência. Para despesas realizadas/importadas, a reclassificação sem alterar o histórico de caixa ainda será implementada; não use edição ou estorno apenas para categorizar registros antigos.</p></>:null}
+      </section>
       <div className="movement-filters">
         <label>Período <input aria-label="Filtrar movimentações por mês" type="month" value={selectedMonth === 'all' ? '' : selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || 'all')} /></label>
         <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
+        <label>Categoria<select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option key={c.id} value={'category:'+c.id}>{c.name}</option>)}</select></label>
+        <label>Conta<select aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label className="movement-search">Buscar<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Descrição, conta ou categoria" /></label>
         {selectedMonth !== 'all' ? <button className="text-button" onClick={() => setSelectedMonth('all')}>Todos os meses</button> : null}
       </div>
+      {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
         <div className="history-list">{filteredGroups.map(({ current: event, history, cancelled }) => (
           <MovementHistoryArticle
@@ -417,7 +440,7 @@ function MovementRow({ event, state, detailed = false, historyControl }: { event
   const account = state.accounts.find((item) => item.id === event.accountId);
   const category = state.categories.find((item) => item.id === event.categoryId);
   const Icon = event.kind === 'income' ? ArrowDownLeft : event.kind === 'expense' ? ArrowUpRight : ArrowLeftRight;
-  return <div className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? '' : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span><span className={`status-text status-text--${event.status}`}>{eventStatusLabel(event, state.categories.find((category) => category.id === event.categoryId))}</span></div>;
+  return <div className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? (event.kind==='expense'?' · Sem categoria':'') : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span><span className={`status-text status-text--${event.status}`}>{eventStatusLabel(event, state.categories.find((category) => category.id === event.categoryId))}</span></div>;
 }
 
 function accountBalanceLabel(state: LocalFinancialState, accountId: string): string {
