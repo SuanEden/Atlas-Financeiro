@@ -51,7 +51,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     {failure?<p role="alert">{failure}</p>:null}
     {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy} onClick={()=>void controller.login()}>Entrar com Google</button>:null}
     {snapshot.session.onlineVerified?<button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>:null}
-    {snapshot.session.onlineVerified&&!snapshot.session.canTransmit?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
+    {snapshot.session.onlineVerified&&!snapshot.session.canTransmit?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
     {canAssociate?<section className="association-panel" aria-label="Associação inicial">
       <h2>Escolha como começar neste navegador</h2><p>Confirme a conta Google antes de continuar. Dados de teste não devem ser usados como sua base pessoal.</p>
       <label><input type="checkbox" checked={confirmed} onChange={(event)=>setConfirmed(event.target.checked)} />Conferi a conta e autorizo somente a opção que escolher abaixo.</label>
@@ -73,10 +73,10 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   const snapshot=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   // Foreground-only synchronization. Never run while closed, offline, signed
   // out, or while server writes remain disabled. The engine is idempotent.
-  const canTransmit=snapshot.session.canTransmit;
+  const canRead=snapshot.session.onlineVerified;
   const canView=snapshot.session.canView;
   useEffect(()=>{
-    if(!canView||!canTransmit)return;
+    if(!canView||!canRead)return;
     const sync=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)void controller.sync();};
     sync();
     const timer=window.setInterval(sync,60_000);
@@ -84,7 +84,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
     window.addEventListener('online',focus);
     document.addEventListener('visibilitychange',focus);
     return()=>{window.clearInterval(timer);window.removeEventListener('online',focus);document.removeEventListener('visibilitychange',focus);};
-  },[controller,canView,canTransmit]);
+  },[controller,canView,canRead]);
   async function exportJson() {
     const current=controller.getSnapshot();const store=current.store;
     if(!current.session.canView||!store)throw new Error('Entre novamente antes de exportar.');
@@ -106,7 +106,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   const pendingCount = Math.max(finance.state.outbox.length, pendingInStore);
   const cloudStatus = !snapshot.session.onlineVerified ? 'Acesso offline'
     : snapshot.syncing ? 'Sincronizando'
-    : !snapshot.session.canTransmit ? 'Envio indisponível'
+    : !snapshot.session.canTransmit ? 'Recebimento ativo · envio pausado'
     : pendingCount > 0 ? 'Alterações pendentes' : 'Sincronizado';
   const cloudTone = !snapshot.session.onlineVerified || !snapshot.session.canTransmit ? 'offline'
     : snapshot.syncing || pendingCount > 0 ? 'pending' : 'synced';
@@ -116,7 +116,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
     <p className="cloud-control-description" role="status">{snapshot.notice || snapshot.session.message}</p>
     <p className="cloud-control-pending">{pendingCount} {pendingCount === 1 ? 'operação pendente' : 'operações pendentes'}</p>
     <div className="cloud-control-actions">
-      {pendingCount > 0 ? <button className="button button--secondary" disabled={!snapshot.session.canTransmit || snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing ? 'Conferindo envio…' : 'Sincronizar agora'}</button> : null}
+      {snapshot.session.onlineVerified ? <button className="button button--secondary" disabled={snapshot.syncing} onClick={() => void controller.sync()}>{snapshot.syncing ? 'Conferindo envio…' : snapshot.session.canTransmit?'Sincronizar agora':'Receber dados da nuvem'}</button> : null}
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
       <button className="text-button" onClick={() => void controller.logout()}>Sair e bloquear</button>
     </div>
