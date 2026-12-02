@@ -2,7 +2,7 @@ import type { ChangePage, Receipt, SyncEnvelope } from './protocol';
 import { isI3SchemaCompatible, jsonDigest } from './protocol';
 import { LocalSyncStore } from './local-sync-store';
 
-export interface TransmissionGrant { userId: string; epoch: number; canTransmit: boolean; serverSchemaVersion?: number }
+export interface TransmissionGrant { userId: string; epoch: number; canTransmit: boolean; onlineVerified?: boolean; serverSchemaVersion?: number }
 export interface SyncTransport {
   apply(envelope: SyncEnvelope): Promise<Receipt>;
   pull(after: string, through: string | null): Promise<ChangePage>;
@@ -16,19 +16,19 @@ export class SyncFailure extends Error {
 export class SyncEngine {
   #running: Promise<SyncResult>|undefined;
   constructor(readonly store: LocalSyncStore, private readonly transport: SyncTransport, private readonly getGrant: ()=>TransmissionGrant, private readonly online=()=>typeof navigator==='undefined'||navigator.onLine!==false) {}
-  run(): Promise<SyncResult> {
+  run(readOnly=false): Promise<SyncResult> {
     if(this.#running) return this.#running;
-    this.#running=this.runOnce().finally(()=>{this.#running=undefined;}); return this.#running;
+    this.#running=this.runOnce(readOnly).finally(()=>{this.#running=undefined;}); return this.#running;
   }
-  private async runOnce(): Promise<SyncResult> {
+  private async runOnce(readOnly:boolean): Promise<SyncResult> {
     const grant=this.getGrant();
-    const current=()=>{const now=this.getGrant();return now.canTransmit&&now.epoch===grant.epoch&&now.userId===grant.userId&&now.userId===this.store.userId;};
+    const current=()=>{const now=this.getGrant();return (readOnly?now.onlineVerified===true:now.canTransmit)&&now.epoch===grant.epoch&&now.userId===grant.userId&&now.userId===this.store.userId;};
     if(!this.online()) return 'offline';
     if(!current()) return 'login_required';
     const work=async():Promise<SyncResult>=>{
       try {
         let state=await this.store.read();
-        if(state.meta.binding==='unbound') return 'unassociated';
+        if(state.meta.binding==='unbound'||(readOnly&&!['join','active'].includes(state.meta.binding))) return 'unassociated';
         // A persisted envelope may come from another app version. Never send changed bytes
         // under an existing operation ID/digest, or reinterpret an unsupported local record.
         for(const row of state.pending) {
@@ -47,6 +47,10 @@ export class SyncEngine {
           if(pageCount===99) return 'retry_later';
         }
         if(state.meta.binding==='join'&&through!==null) { if(through==='0') return 'unassociated'; if(!current()) return 'login_required'; await this.store.activateJoin(through); }
+        if(readOnly) {
+          state=await this.store.read();
+          return state.pending.some(row=>row.status==='conflict'||row.status==='blocked')?'conflict':state.meta.binding!=='active'?'unassociated':state.pending.some(row=>row.status==='pending')?'retry_later':'synced';
+        }
         for(const delivery of state.pending.filter((row)=>row.status==='pending').slice(0,50)) {
           if(!current()) return 'login_required';
           const pending=(await this.store.read()).pending.find((row)=>row.id===delivery.id);
