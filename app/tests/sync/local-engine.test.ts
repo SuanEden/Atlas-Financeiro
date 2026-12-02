@@ -44,6 +44,25 @@ describe('sync local + PostgreSQL embarcado, dois clientes simulados',()=>{
     await expect(store.activateAssociation(envelope.source.digest)).rejects.toThrow();
   });
 
+  it('recebe a base existente sem autorização de envio, preservando pendências e sem chamar apply',async()=>{
+    const {owner,store}=await associated();
+    const second=open(owner,'read-only-b');await second.prepareJoin();
+    const transport=port(owner);const apply=vi.fn(transport.apply);
+    const permission={...grant(owner),canTransmit:false,onlineVerified:true};
+    const engine=new SyncEngine(second,{...transport,apply},()=>permission);
+    expect(await engine.run(true)).toBe('synced');
+    const original=await store.read(),received=await second.read();
+    expect(received.meta.binding).toBe('active');
+    expect(received.confirmed).toEqual(original.confirmed);
+    const command=createTransactionCommand({accountId:received.projection.accounts[0]!.id,kind:'income',amountCents:1n,date:ctx(owner).today(),description:'Pendente sintético sem envio',realized:true},ctx(owner));
+    await second.enqueue(commandEnvelope(command.operation,received.meta.cursor));
+    expect(await engine.run(true)).toBe('retry_later');
+    expect((await second.read()).pending).toHaveLength(1);
+    expect(apply).not.toHaveBeenCalled();
+    permission.onlineVerified=false;
+    expect(await engine.run(true)).toBe('login_required');
+  });
+
   it('dois dispositivos trocam lançamentos nos dois sentidos após reconexão sem duplicar',async()=>{
     const {owner,store:first,engine:firstEngine}=await associated();
     const second=open(owner,'roundtrip-b');await second.prepareJoin();
