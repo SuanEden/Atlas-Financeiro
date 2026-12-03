@@ -1,0 +1,23 @@
+import {describe,it,expect} from 'vitest';
+import {firstCardDue,liabilityDues,liabilityPosition,appendAllocation,validateLiabilities,type Card,type Purchase,type Debt} from './liabilities';
+import type {FinancialDataset} from './models';
+const id=()=>crypto.randomUUID();
+const card:Card={id:id(),kind:'card',name:'Cartão sintético',limitCents:'100000',closingDay:25,dueDay:5};
+const purchase=(amountCents='10001'):Purchase=>({id:id(),kind:'purchase',cardId:card.id,name:'Compra sintética',amountCents,date:'2026-12-24',firstDue:'2027-01-05',installments:3});
+const debt:Debt={id:id(),kind:'debt',name:'Credor sintético',originalCents:'10000',balanceCents:'8000',chargesCents:'1000',firstDue:'2026-12-31',installments:3};
+describe('obrigações separadas do caixa',()=>{
+ it('calcula ciclo de cartão antes e no fechamento',()=>{expect(firstCardDue(card,'2026-12-24')).toBe('2027-01-05');expect(firstCardDue(card,'2026-12-25')).toBe('2027-02-05');});
+ it('agrega faturas e preserva centavos de parcelas',()=>{const d=liabilityDues([card,purchase(),purchase('2')].map(r=>r.kind==='purchase'&&r.amountCents==='2'?{...r,installments:1}:r));expect(d.map(x=>x.amountCents)).toEqual([3336n,3334n,3333n]);expect(d.reduce((s,x)=>s+x.amountCents,0n)).toBe(10003n);});
+ it('considera encargos conhecidos e limita último dia do mês',()=>{const d=liabilityDues([debt]);expect(d.map(x=>x.date)).toEqual(['2026-12-31','2027-01-31','2027-02-28']);expect(d.reduce((s,x)=>s+x.amountCents,0n)).toBe(9000n);});
+ it('vincula pagamento parcial sem criar lançamento, impede uso duplicado, detecta estorno',()=>{
+ const userId=id(),eventId=id(),accountId=id();
+ const data:FinancialDataset={accounts:[],categories:[],events:[{id:eventId,userId,accountId,kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:2000n,description:'Pagamento',competenceDate:'2026-12-03'}],settlements:[{id:id(),userId,eventId,amountCents:2000n,paymentDate:'2026-12-03',settlementDate:'2026-12-03'}],postings:[]};
+ const target=liabilityDues([debt])[0]!.id;
+ const records=appendAllocation([debt],data,'2026-12-03',{id:id(),kind:'allocation',target,eventId,amountCents:'1500'});
+ expect(liabilityPosition(records,data,'2026-12-03').totalCents).toBe(7500n);
+ expect(()=>appendAllocation(records,data,'2026-12-03',{id:id(),kind:'allocation',target:liabilityDues([debt])[1]!.id,eventId,amountCents:'600'})).toThrow();
+ data.events.push({...data.events[0]!,id:id(),reversesEventId:eventId});
+ expect(liabilityPosition(records,data,'2026-12-03').totalCents).toBe(9000n);expect(data.events.length).toBe(2);
+ });
+ it('recusa cartão inexistente e histórico duplicado',()=>{expect(()=>validateLiabilities([purchase()])).toThrow();expect(()=>validateLiabilities([card,card])).toThrow();});
+});

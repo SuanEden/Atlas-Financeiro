@@ -1,0 +1,22 @@
+import Dexie,{type EntityTable} from 'dexie';
+import {assertEntityId} from '../domain';
+import {validateLiabilities,type LiabilityRecord} from '../domain/liabilities';
+import {jsonDigest} from '../sync/protocol';
+interface Row{scope:string;records:LiabilityRecord[]}
+class DB extends Dexie{rows!:EntityTable<Row,'scope'>;constructor(){super('atlas-financeiro:liabilities:v1');this.version(1).stores({rows:'scope'});}}
+export class LiabilityStore{
+ readonly scope:string;private db=new DB();
+ constructor(readonly ownerId:string,readonly serverId:string){assertEntityId(ownerId);if(!/^[a-z0-9.-]{1,100}$/.test(serverId))throw new Error('Contexto inválido.');this.scope=serverId+':'+ownerId;}
+ async read(){return validateLiabilities((await this.db.rows.get(this.scope))?.records??[]);}
+ async update(fn:(records:LiabilityRecord[])=>LiabilityRecord[]){return this.db.transaction('rw',this.db.rows,async()=>{const next=validateLiabilities(fn(await this.read()));await this.db.rows.put({scope:this.scope,records:next});return next;});}
+ async exportBackup(){const data={format:'atlas-liabilities-local',version:1,ownerId:this.ownerId,serverId:this.serverId,records:await this.read()};return JSON.stringify({...data,integritySha256:await jsonDigest(data)},null,2);}
+ async restoreBackup(json:string){
+  if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Arquivo excede 5 MiB.');
+  const raw=JSON.parse(json) as Record<string,unknown>;
+  if(!raw||raw.format!=='atlas-liabilities-local'||raw.version!==1||raw.ownerId!==this.ownerId||raw.serverId!==this.serverId||Object.keys(raw).sort().join(',')!=='format,integritySha256,ownerId,records,serverId,version')throw new Error('Conta, servidor ou formato incompatível.');
+  const {integritySha256,...data}=raw;if(await jsonDigest(data)!==integritySha256)throw new Error('Integridade inválida.');
+  const records=validateLiabilities(raw.records);
+  return this.update(old=>{if(old.length&&JSON.stringify(old)!==JSON.stringify(records))throw new Error('Destino não está vazio nem idêntico. Nenhum dado foi substituído.');return records;});
+ }
+ close(){this.db.close();}
+}
