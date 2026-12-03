@@ -2,6 +2,7 @@ import type { BudgetSyncView } from './use-budget-sync';
 import {BudgetBackupPanel} from './BudgetBackupPanel';
 import { CategoryLibrary } from './CategoryLibrary';
 import { classificationQueue } from './classification';
+import {LiabilityPanel} from './LiabilityPanel';
 import { MonthlyBudget } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
@@ -493,6 +494,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
     </section>
+    <LiabilityPanel key={(serverId??'local')+':'+ownerId} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>
     <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>
   </section>;
 }
