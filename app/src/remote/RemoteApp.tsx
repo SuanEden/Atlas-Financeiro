@@ -4,6 +4,7 @@ import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { FinancialWorkspace } from '../App';
+import {useBudgetSync} from '../ui/use-budget-sync';
 import { useRemoteFinance } from '../ui/use-remote-finance';
 import type { RemoteController } from './controller';
 import { exportSyncBackup } from '../sync/export-backup';
@@ -77,6 +78,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   // out, or while server writes remain disabled. The engine is idempotent.
   const canRead=snapshot.session.onlineVerified;
   const canView=snapshot.session.canView;
+  const budgetSync=useBudgetSync(controller,snapshot.session.userId,snapshot.session.onlineVerified,snapshot.session.canTransmit);
   useEffect(()=>{
     if(!canView||!canRead)return;
     const sync=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)void controller.sync();};
@@ -121,9 +123,10 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
       {snapshot.session.onlineVerified && !snapshot.session.canTransmit ? <button className="text-button" disabled={snapshot.syncing} onClick={()=>void controller.verify(false)}>Verificar autorização de envio</button> : null}
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
     </div>
+    {budgetSync?.snapshot?.pending.length?<p className="form-note">Orçamentos: {budgetSync.snapshot.pending.length} alterações pendentes. Confira em Planejamento.</p>:null}
     <Conflicts controller={controller} />
   </section>;
-  return <FinancialWorkspace finance={finance} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} bankPanel={<PluggyReadPanel controller={controller} importTarget={{accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(controller.budgetPort?{budgetPort:controller.budgetPort,budgetWritable:snapshot.session.onlineVerified&&snapshot.session.canTransmit}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
+  return <FinancialWorkspace finance={finance} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} bankPanel={<PluggyReadPanel controller={controller} importTarget={{accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(budgetSync?{budgetSync}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
 }
 
 function Conflicts({controller}:{controller:RemoteController}) {

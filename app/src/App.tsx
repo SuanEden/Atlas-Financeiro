@@ -1,4 +1,4 @@
-import type { BudgetPort } from './application/budget-port';
+import type { BudgetSyncView } from './ui/use-budget-sync';
 import { resolveLibrarySelection,findLibraryMatch } from './application/category-library';
 import { OpeningScreen } from './ui/OpeningScreen';
 import {
@@ -59,7 +59,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
   return <FinancialWorkspace finance={useLocalFinance()} bankPanel={bankPanel} />;
 }
 
-export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetPort,budgetWritable=false,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetPort?:BudgetPort;budgetWritable?:boolean;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;testMode?:boolean}) {
+export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetSync,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetSync?:BudgetSyncView;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
   const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>('dashboard');
   const [reviewExpenses,setReviewExpenses]=useState(false);
@@ -203,7 +203,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
               <NexoTasksLink placement="menu" />
               <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
-            {page === 'planning' ? <PlanningView state={state} today={today} ownerId={userId} {...(budgetPort?{budgetPort,budgetWritable}:{})} {...(serverId?{serverId}:{})} onMovements={()=>setPage('movements')}/> : null}
+            {page === 'planning' ? <PlanningView state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} /> : null}
             {page === 'movements' ? <MovementsView initialReview={reviewExpenses} integration={integration} state={state} onAdd={openTransaction} onEdit={(event) => setModal({ type: 'transaction', initial: event })} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
             {page === 'accounts' ? <AccountsView state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
@@ -220,7 +220,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
                 {sessionControls ?? <div className="cloud-hub-local"><HardDrive size={20}/><div><strong>Dados armazenados neste dispositivo</strong><p>A sincronização remota não está ativa. Você ainda pode exportar e restaurar cópias locais abaixo.</p></div></div>}
               </section>
               <section className="cloud-hub-section cloud-hub-section--backup" aria-label="Backup e recuperação">
-                <BackupView sessionManagement={sessionManagement} testMode={testMode} integration={integration} {...(serverId?{serverId}:{})} {...(exportJson?{exportJson}:{})} {...(importJson?{importJson}:{})} onRecover={recover} busy={busy} readState={readState} state={state} userId={userId} today={today} />
+                <BackupView {...(budgetSync?{budgetSync}:{})} sessionManagement={sessionManagement} testMode={testMode} integration={integration} {...(serverId?{serverId}:{})} {...(exportJson?{exportJson}:{})} {...(importJson?{importJson}:{})} onRecover={recover} busy={busy} readState={readState} state={state} userId={userId} today={today} />
               </section>
             </div> : null}
           </>

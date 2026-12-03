@@ -60,3 +60,8 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 ## v0.4.9 — ciclo de viewport nos testes móveis
 - A suíte de responsividade retorna explicitamente ao Início antes de cada largura, evitando reaproveitar a página anterior ao testar 320, 360, 390 e 430 px.
 - O primeiro ciclo completo já percorreu todas as áreas até a Central de dados sem rolagem horizontal; a nova rodada cobre os quatro tamanhos de ponta a ponta.
+
+## v0.5.0 — orçamento offline e cópia recuperável
+- Cache confirmado e fila persistente em IndexedDB, isolados por conta/servidor. Edição offline após primeira consulta; uma pendência por categoria/mês. Envio em primeiro plano com sessão verificada, leitura antes de gravação, IDs idempotentes e conflitos preservados. A interface separa valores confirmados de alterações ainda pendentes.
+- Backup próprio com checksum, validação de proprietário/servidor, histórico confirmado, fila e tentativas preservadas. Recuperação somente em destino de orçamento vazio ou exatamente idêntico; não substitui a base financeira, não regrava histórico remoto. Disponível em Planejamento e Central de dados, separado do JSON do ledger. Histórico local legado continua separado e exportável.
+- Sem alteração SQL, lançamentos ou autenticação. Testes sintéticos de reabertura, dois clientes, concorrência, resposta perdida, recuperação e isolamento. Homologação física e restauração administrativa completa permanecem pendentes.

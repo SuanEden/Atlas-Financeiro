@@ -1,4 +1,5 @@
-import type { BudgetPort } from '../application/budget-port';
+import type { BudgetSyncView } from './use-budget-sync';
+import {BudgetBackupPanel} from './BudgetBackupPanel';
 import { CategoryLibrary } from './CategoryLibrary';
 import { classificationQueue } from './classification';
 import { MonthlyBudget } from './MonthlyBudget';
@@ -367,7 +368,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   </div>;
 }
 
-export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode }) {
+export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
   async function downloadBackup() {
@@ -404,6 +405,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
+        {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
       </DataAction>
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
@@ -466,7 +468,7 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export function PlanningView({state,today,onMovements,ownerId,serverId,budgetPort,budgetWritable=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetPort?:BudgetPort;budgetWritable?:boolean}) {
+export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
@@ -491,6 +493,6 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetPor
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
     </section>
-    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetPort?{budgetPort,budgetWritable}:{})} {...(serverId?{serverId}:{})}/>
+    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>
   </section>;
 }

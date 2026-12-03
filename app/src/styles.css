@@ -1976,3 +1976,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
     right:0;
   }
 }
+
+/* Budget offline controls and recovery use the same responsive surface. */
+.budget-cloud-status{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0}.budget-pending{display:grid;gap:8px;margin:14px 0}.budget-pending h3{font-size:.9rem}.budget-pending .budget-row p{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}.budget-backup{width:100%;min-width:0;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px}.budget-backup summary{cursor:pointer;font-weight:650;min-height:30px}.budget-backup .recovery-file{display:grid;gap:6px;margin:14px 0;min-width:0}.budget-backup input[type=file]{max-width:100%;min-width:0}.budget-backup .button{max-width:100%;white-space:normal}.budget-backup .recovery-confirm{display:flex;gap:8px;align-items:flex-start}.budget-backup .recovery-confirm input{flex:none}@media(max-width:420px){.budget-cloud-status button,.budget-pending .button,.budget-backup .button{width:100%;min-height:44px}.budget-backup{padding:10px}.budget-cloud-status span{overflow-wrap:anywhere}}
