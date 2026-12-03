@@ -2,6 +2,7 @@ import type { BudgetSyncView } from './use-budget-sync';
 import {BudgetBackupPanel} from './BudgetBackupPanel';
 import { CategoryLibrary } from './CategoryLibrary';
 import { classificationQueue } from './classification';
+import {GoalsPanel} from './GoalsPanel';
 import {LiabilityPanel,LiabilityBackupPanel} from './LiabilityPanel';
 import { MonthlyBudget,LocalBudgetExport } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
@@ -508,7 +509,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<section className="flow-section planning-goals" aria-labelledby="planning-goals-title"><div className="section-heading"><h2 id="planning-goals-title">Metas financeiras</h2></div><div className="compact-empty"><Target size={32}/><strong>Planeje suas conquistas</strong><p>Cadastro e acompanhamento de metas previstos para uma próxima entrega.</p></div></section>}
+    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} today={today} {...(serverId?{serverId}:{})}/>}
     </div>
   </section>;
 }

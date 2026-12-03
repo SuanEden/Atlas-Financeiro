@@ -7,7 +7,10 @@ export type Debt={id:string;kind:'debt';name:string;originalCents:string;balance
 export type Card={id:string;kind:'card';name:string;limitCents:string;closingDay:number;dueDay:number};
 export type Purchase={id:string;kind:'purchase';cardId:string;name:string;amountCents:string;date:string;firstDue:string;installments:number};
 export type Allocation={id:string;kind:'allocation';target:string;eventId:string;amountCents:string};
-export type LiabilityRecord=Debt|Card|Purchase|Allocation;
+export type Renegotiation={id:string;kind:'renegotiation';debtId:string;previousId:string|null;previousCents:string;totalCents:string;firstDue:string;installments:number;date:string;reason:string};
+export type Goal={id:string;kind:'goal';name:string;targetCents:string;due:string;date:string};
+export type GoalContribution={id:string;kind:'goal_contribution';goalId:string;amountCents:string;date:string};
+export type LiabilityRecord=Debt|Card|Purchase|Allocation|Renegotiation|Goal|GoalContribution;
 export type LiabilityDue={id:string;name:string;groupId:string;date:string;amountCents:bigint;kind:'debt'|'card'};
 const money=(v:unknown,zero=false)=>{if(typeof v!=='string'||! /^(0|[1-9]\d{0,10})$/.test(v))throw new Error('Valor inválido.');const n=BigInt(v);if(n!==0n||!zero)assertEntryAmount(n);return n;};
 function name(v:unknown):asserts v is string{if(typeof v!=='string'||!v.trim()||v.length>120)throw new Error('Informe um nome válido.');}
@@ -25,6 +28,20 @@ export function validateLiabilities(value:unknown):LiabilityRecord[]{
    case 'card':fields(r,'id,kind,name,limitCents,closingDay,dueDay');name(r.name);money(r.limitCents);day(r.closingDay);day(r.dueDay);cards.add(r.id);break;
    case 'purchase':fields(r,'id,kind,cardId,name,amountCents,date,firstDue,installments');assertEntityId(r.cardId);if(!cards.has(r.cardId))throw new Error('Cartão não encontrado.');name(r.name);assertIsoDate(r.date);assertIsoDate(r.firstDue);if(r.firstDue<r.date)throw new Error('Vencimento anterior à compra.');count(r.installments);splitInstallments(money(r.amountCents),r.installments);break;
    case 'allocation':fields(r,'id,kind,target,eventId,amountCents');assertEntityId(r.eventId);if(typeof r.target!=='string'||!liabilityDues(result).some(d=>d.id===r.target))throw new Error('Obrigação não encontrada.');money(r.amountCents);if(result.some(x=>x.kind==='allocation'&&x.eventId===r.eventId&&x.target===r.target))throw new Error('Vínculo repetido.');break;
+   case 'renegotiation':{
+    fields(r,'id,kind,debtId,previousId,previousCents,totalCents,firstDue,installments,date,reason');
+    assertEntityId(r.debtId);
+    if(!result.some(x=>x.kind==='debt'&&x.id===r.debtId))throw new Error('Dívida não encontrada.');
+    const prior=[...result].reverse().find((x):x is Renegotiation=>x.kind==='renegotiation'&&x.debtId===r.debtId);
+    if(r.previousId!==(prior?.id??null))throw new Error('Acordo anterior divergente.');
+    money(r.previousCents);const agreed=money(r.totalCents);assertIsoDate(r.firstDue);assertIsoDate(r.date);if(r.firstDue<r.date||prior&&r.date<prior.date)throw new Error('Data do acordo inválida.');
+    count(r.installments);splitInstallments(agreed,r.installments);name(r.reason);break;
+   }
+   case 'goal':fields(r,'id,kind,name,targetCents,due,date');name(r.name);money(r.targetCents);assertIsoDate(r.due);assertIsoDate(r.date);if(r.due<r.date)throw new Error('Prazo anterior ao cadastro.');break;
+   case 'goal_contribution':{
+    fields(r,'id,kind,goalId,amountCents,date');assertEntityId(r.goalId);const goal=result.find((x):x is Goal=>x.kind==='goal'&&x.id===r.goalId);
+    if(!goal)throw new Error('Meta não encontrada.');assertIsoDate(r.date);if(r.date<goal.date)throw new Error('Aporte anterior à meta.');money(r.amountCents);break;
+   }
    default:throw new Error('Tipo inválido.');
   }
   result.push(r as unknown as LiabilityRecord);
@@ -44,13 +61,14 @@ export function firstCardDue(card:Card,purchaseDate:string){
 export function liabilityDues(records:LiabilityRecord[]):LiabilityDue[]{
  const dues:LiabilityDue[]=[];
  for(const r of records){
-  if(r.kind!=='purchase'&&r.kind!=='debt')continue;
-  const total=r.kind==='debt'?BigInt(r.balanceCents)+BigInt(r.chargesCents):BigInt(r.amountCents);
+  if(r.kind!=='purchase'&&r.kind!=='debt'&&r.kind!=='renegotiation')continue;
+  const total=r.kind==='debt'?BigInt(r.balanceCents)+BigInt(r.chargesCents):r.kind==='renegotiation'?BigInt(r.totalCents):BigInt(r.amountCents);
   const installments=splitInstallments(total,r.installments);
   installments.forEach((amountCents,i)=>{
    const card=r.kind==='purchase'?records.find((c):c is Card=>c.kind==='card'&&c.id===r.cardId):undefined;
    const date=i===0?r.firstDue:dueDate(addMonths(r.firstDue.slice(0,7),i),card?.dueDay??Number(r.firstDue.slice(8)));
    if(r.kind==='debt')dues.push({id:r.id+':'+i,groupId:r.id,name:r.name,date,amountCents,kind:'debt'});
+   else if(r.kind==='renegotiation')dues.push({id:r.id+':'+i,groupId:r.debtId,name:records.find((c):c is Debt=>c.kind==='debt'&&c.id===r.debtId)?.name??'Dívida',date,amountCents,kind:'debt'});
    else{
     // Aggregate all purchases with the same card and invoice date.
     const id=r.cardId+':'+date,existing=dues.find(d=>d.id===id);
@@ -68,13 +86,25 @@ export function paymentCapacity(data:FinancialDataset,eventId:string,today:strin
 }
 export function liabilityPosition(records:LiabilityRecord[],data:FinancialDataset,today:string){
  const used=new Map<string,bigint>(),paid=new Map<string,bigint>();const invalid:string[]=[];
+ const all=liabilityDues(records),byId=new Map(all.map(d=>[d.id,d]));
+ const agreementIds=new Set(records.filter(r=>r.kind==='renegotiation').map(r=>r.id));
+ const activeAgreements=new Set<string>(),superseded=new Set<string>(),last=new Map<string,string>();
+ const isVisible=(id:string)=>!agreementIds.has(id.split(':')[0]!)||activeAgreements.has(id.split(':')[0]!);
+ const remainder=(d:LiabilityDue)=>{const p=paid.get(d.id)??0n;return superseded.has(d.id)||p>=d.amountCents?0n:d.amountCents-p;};
  for(const a of records){
+  if(a.kind==='renegotiation'){
+   const current=all.filter(d=>d.groupId===a.debtId&&isVisible(d.id)&&!superseded.has(d.id));
+   const outstanding=current.reduce((sum,d)=>sum+remainder(d),0n);
+   if((last.get(a.debtId)??null)!==a.previousId||outstanding!==BigInt(a.previousCents)||outstanding<=0n){invalid.push(a.id);continue;}
+   for(const due of current)if(remainder(due)>0n)superseded.add(due.id);
+   activeAgreements.add(a.id);last.set(a.debtId,a.id);continue;
+  }
   if(a.kind!=='allocation')continue;
-  const capacity=paymentCapacity(data,a.eventId,today),amount=BigInt(a.amountCents),prior=used.get(a.eventId)??0n;
-  if(prior+amount>capacity){invalid.push(a.id);continue;}
+  const due=byId.get(a.target),capacity=paymentCapacity(data,a.eventId,today),amount=BigInt(a.amountCents),prior=used.get(a.eventId)??0n;
+  if(!due||!isVisible(due.id)||superseded.has(due.id)||amount>remainder(due)||prior+amount>capacity){invalid.push(a.id);continue;}
   used.set(a.eventId,prior+amount);paid.set(a.target,(paid.get(a.target)??0n)+amount);
  }
- const dues=liabilityDues(records).map(d=>{const applied=paid.get(d.id)??0n;return {...d,paidCents:applied,remainingCents:d.amountCents>applied?d.amountCents-applied:0n,overpaid:applied>d.amountCents};});
+ const dues=all.filter(d=>isVisible(d.id)).map(d=>{const applied=paid.get(d.id)??0n;return {...d,paidCents:applied,remainingCents:remainder(d),overpaid:applied>d.amountCents,superseded:superseded.has(d.id)};});
  return {dues,used,invalid,totalCents:dues.reduce((s,d)=>s+d.remainingCents,0n),overdueCents:dues.filter(d=>d.date<today).reduce((s,d)=>s+d.remainingCents,0n)};
 }
 export function appendAllocation(records:LiabilityRecord[],data:FinancialDataset,today:string,allocation:Allocation){
@@ -82,4 +112,31 @@ export function appendAllocation(records:LiabilityRecord[],data:FinancialDataset
  if(!due||amount>due.remainingCents)throw new Error('Valor excede o saldo da obrigação.');
  if((p.used.get(allocation.eventId)??0n)+amount>paymentCapacity(data,allocation.eventId,today))throw new Error('Valor excede o pagamento realizado ainda não vinculado.');
  return validateLiabilities([...records,allocation]);
+}
+
+/** Replaces only the open obligations; historical installments and actual payments remain immutable. */
+export function appendRenegotiation(records:LiabilityRecord[],data:FinancialDataset,today:string,agreement:Renegotiation){
+ const position=liabilityPosition(records,data,today);
+ if(position.invalid.length)throw new Error('Revise os vínculos ou acordos divergentes antes de renegociar.');
+ if(agreement.date!==today)throw new Error('Registre o acordo com a data de hoje.');
+ const remaining=position.dues.filter(d=>d.groupId===agreement.debtId&&d.kind==='debt').reduce((sum,d)=>sum+d.remainingCents,0n);
+ if(remaining<=0n||remaining!==BigInt(agreement.previousCents))throw new Error('O saldo mudou. Confira o valor em aberto antes de confirmar.');
+ return validateLiabilities([...records,agreement]);
+}
+/** Applies an actual settled expense to the earliest future installments, atomically. */
+export function appendAdvance(records:LiabilityRecord[],data:FinancialDataset,today:string,input:{groupId:string;eventId:string;amountCents:string},makeId=()=>crypto.randomUUID()):LiabilityRecord[]{
+ let left=money(input.amountCents),next=records;
+ const position=liabilityPosition(records,data,today);
+ if(position.invalid.length)throw new Error('Revise os vínculos ou acordos divergentes antes de antecipar.');
+ const dues=position.dues.filter(d=>d.groupId===input.groupId&&d.date>today&&d.remainingCents>0n&&!records.some(r=>r.kind==='allocation'&&r.target===d.id&&r.eventId===input.eventId));
+ if(left>dues.reduce((sum,d)=>sum+d.remainingCents,0n)||left>paymentCapacity(data,input.eventId,today)-(position.used.get(input.eventId)??0n))throw new Error('Valor superior às parcelas futuras disponíveis ou ao pagamento não vinculado.');
+ for(const due of dues){if(left===0n)break;const amount=left<due.remainingCents?left:due.remainingCents;next=appendAllocation(next,data,today,{id:makeId(),kind:'allocation',target:due.id,eventId:input.eventId,amountCents:amount.toString()});left-=amount;}
+ if(left!==0n)throw new Error('Antecipação incompleta.');
+ return next;
+}
+export function goalProgress(records:LiabilityRecord[],goal:Goal,today:string){
+ const target=BigInt(goal.targetCents),saved=records.filter((r):r is GoalContribution=>r.kind==='goal_contribution'&&r.goalId===goal.id&&r.date<=today).reduce((sum,r)=>sum+BigInt(r.amountCents),0n);
+ const remaining=saved>=target?0n:target-saved;
+ const months=goal.due<today?0:Math.max(1,(Number(goal.due.slice(0,4))-Number(today.slice(0,4)))*12+Number(goal.due.slice(5,7))-Number(today.slice(5,7))+1);
+ return {saved,remaining,percent:Number((saved>=target?target:saved)*100n/target),monthly:months>0?(remaining+BigInt(months)-1n)/BigInt(months):null,overdue:goal.due<today&&remaining>0n};
 }
