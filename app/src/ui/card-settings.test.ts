@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';import {decodeSettings,currentCard} from './card-settings';
+const id='a3000000-0000-4000-8000-000000000001';const original={id,kind:'card' as const,name:'Original',limitCents:'10000',closingDay:25,dueDay:5};
+describe('configuração local de cartões',()=>{it('não altera o original',()=>{const settings=decodeSettings(JSON.stringify({[id]:{name:'Novo',limitCents:'20000',closingDay:20,dueDay:10,archived:true}}));expect(currentCard(original,settings).name).toBe('Novo');expect(original.name).toBe('Original');});it('rejeita dias inválidos',()=>expect(decodeSettings(JSON.stringify({[id]:{name:'x',limitCents:'100',closingDay:32,dueDay:1,archived:false}}))).toEqual({}));});
