@@ -49,3 +49,9 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 - Títulos, seletores de mês e editor de orçamento passam a quebrar em linhas/colunas antes de exceder 320 px. Campos e ações mantêm largura mínima zero e ocupam a coluna disponível.
 - Diagnóstico Playwright passa a registrar os elementos que ultrapassam o viewport quando uma largura móvel falha.
 - Revalidação integral de navegação móvel e PWA pendente.
+
+
+## v0.4.8 — Central de dados em celulares estreitos
+- A Central de dados limita o painel de sincronização às margens internas da seção, elimina margens laterais duplicadas e mantém abas com rolagem interna, sem ampliar a página.
+- Barra inferior e contêineres móveis passam a respeitar explicitamente a largura real do viewport.
+- Teste de responsividade verifica também os contêineres da Central de dados e das abas móveis.

@@ -14,7 +14,7 @@ async function openMoreDestination(page:Page,destination:'Contas'|'Categorias'|'
 async function expectNoMobileOverflow(page:Page,label:string){
   const metrics=await page.evaluate(()=>{
     const width=document.documentElement.clientWidth;
-    const selectors=['.topbar','.page-content','.bottom-nav','.dialog-sheet'];
+    const selectors=['.topbar','.page-content','.bottom-nav','.dialog-sheet','.cloud-hub','.cloud-hub-section','.mobile-settings-tabs'];
     const outside=[...document.querySelectorAll<HTMLElement>(selectors.join(','))].filter(element=>{
       const rect=element.getBoundingClientRect();
       return rect.left < -1 || rect.right > width+1;
