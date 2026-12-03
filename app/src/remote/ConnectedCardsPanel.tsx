@@ -3,8 +3,9 @@ import {CreditCard,RefreshCw} from 'lucide-react';
 import {formatBRL} from '../domain';
 import {formatFinancialDate} from '../ui/financial-view';
 import {connectedCards,type ConnectedCard} from '../application/connected-cards';
+import {cardActivity} from '../application/card-activity';
 import {banks} from './bank-connections';
-type Reader={readBank(resource:'accounts',id:string):Promise<unknown>};
+type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unknown>};
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
 const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
@@ -32,6 +33,21 @@ export function ConnectedCardsPanel({controller,online}:{controller:Reader;onlin
  <div className="connected-card-head"><CreditCard size={25}/><div><strong>{c.name}</strong><small>{c.bank}{c.brand?' · '+c.brand:''}{c.lastFour?' · Final '+c.lastFour:''}</small></div><span className="connected-card-tag">Banco</span></div>
  <div className="connected-card-balance"><span>Saldo em aberto informado</span><strong>{money(c.balanceCents)}</strong></div>
  <div className="connected-card-values"><span>Limite total <b>{money(c.limitCents)}</b></span><span>Limite disponível <b>{money(c.availableCents)}</b></span><span>Vencimento informado <b>{date(c.dueDate)}</b></span><span>Fechamento informado <b>{date(c.closingDate)}</b></span></div>
+ {c.limitCents!==null&&c.availableCents!==null&&c.limitCents>0n&&c.availableCents>=0n&&c.availableCents<=c.limitCents?<div><p className="form-note">Utilização do limite: {Number((c.limitCents-c.availableCents)*10000n/c.limitCents)/100}%</p><progress aria-label="Utilização do limite" max={10000} value={Number((c.limitCents-c.availableCents)*10000n/c.limitCents)} style={{width:'100%',accentColor:c.bank==='Nubank'?'#a78bfa':'var(--accent)'}}/></div>:null}
+ <CardActivity controller={controller} card={c} online={online}/>
  <p className="form-note">{c.status==='BLOCKED'?'Bloqueado · ':c.status==='CANCELLED'?'Cancelado · ':''}{c.updatedAt?'Dados bancários de '+new Date(c.updatedAt).toLocaleString('pt-BR'):'Data de atualização não informada'}</p>
  </article>)}</div></section>;
+}
+
+function CardActivity({controller,card,online}:{controller:Reader;card:ConnectedCard;online:boolean}){
+ const [data,setData]=useState<ReturnType<typeof cardActivity>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [tab,setTab]=useState<'activity'|'bills'>('activity');
+ const generation=useRef(0);
+ useEffect(()=>{generation.current++;setData(null);setBusy(false);setError(false);return()=>{generation.current++;};},[card.id,online]);
+ async function load(){if(!online||busy)return;const epoch=++generation.current;setBusy(true);setError(false);setData(null);try{const result=cardActivity(await controller.readBank('transactions',card.id),card.id);if(epoch===generation.current)setData(result);}catch{if(epoch===generation.current)setError(true);}finally{if(epoch===generation.current)setBusy(false);}}
+ return <div className="card-activity"><div className="liability-toolbar"><button type="button" className="button button--secondary" aria-pressed={tab==='activity'} onClick={()=>setTab('activity')}>Compras e movimentações</button><button type="button" className="button button--secondary" aria-pressed={tab==='bills'} onClick={()=>setTab('bills')}>Faturas</button></div>
+ {tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
+ {error?<p role="alert" className="warning-copy">Não foi possível consultar as movimentações.</p>:null}
+ {data?<><p className="form-note">Prévia da primeira página bancária. Nenhum lançamento é gravado. {data.partial?'Consulta parcial; alguns registros foram omitidos ou existem outras páginas.':''}</p>{data.rows.length===0?<p>Nenhuma movimentação válida retornada.</p>:data.rows.map(r=><div className="obligation-row" key={r.id}><span><strong>{r.description}</strong><small>{date(r.date)} · {r.category??'Sem categoria'} · {r.status??'Situação não informada'}{r.installment?' · '+r.installment:''}</small></span><b>{money(r.amountCents)}</b></div>)}</>:null}</>}
+ </div>;
 }
