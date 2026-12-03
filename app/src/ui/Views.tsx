@@ -480,7 +480,7 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView}) {
+export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const tabs=[{id:'overview',label:'Visão geral',Icon:LayoutDashboard},{id:'budget',label:'Orçamento',Icon:PieChart},{id:'debt',label:'Dívidas',Icon:CalendarDays},{id:'cards',label:'Cartões',Icon:CreditCard},{id:'goals',label:'Metas',Icon:Target}] as const;
   const [tab,setTab]=useState<(typeof tabs)[number]['id']>('overview');
@@ -513,7 +513,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/>}
+    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/>}
     </div>
   </section>;
 }

@@ -1,3 +1,4 @@
+import {banks} from './bank-connections';
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Landmark, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { CommandContext, LocalCommand } from '../application';
@@ -14,10 +15,7 @@ export type CloudBankImport = {
   canTransmit?: boolean;
 };
 type BankRow = { id?:string; name?:string; status?:string; type?:string; itemId?:string; description?:string; amount?:number; date?:string };
-const banks=[
-  {name:'Nubank',id:'71c06153-0d24-45ac-81f6-9de6f0d04282'},
-  {name:'Infinite',id:'1c91ee97-e614-494f-b41a-5e203d5fa7ee'},
-] as const;
+
 function rows(payload:unknown):BankRow[]{
   if(!payload||typeof payload!=='object'||!Array.isArray((payload as {results?:unknown}).results))
     throw new Error('O banco não retornou uma lista válida.');
