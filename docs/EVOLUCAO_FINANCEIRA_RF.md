@@ -55,3 +55,8 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 - A Central de dados limita o painel de sincronização às margens internas da seção, elimina margens laterais duplicadas e mantém abas com rolagem interna, sem ampliar a página.
 - Barra inferior e contêineres móveis passam a respeitar explicitamente a largura real do viewport.
 - Teste de responsividade verifica também os contêineres da Central de dados e das abas móveis.
+
+
+## v0.4.9 — ciclo de viewport nos testes móveis
+- A suíte de responsividade retorna explicitamente ao Início antes de cada largura, evitando reaproveitar a página anterior ao testar 320, 360, 390 e 430 px.
+- O primeiro ciclo completo já percorreu todas as áreas até a Central de dados sem rolagem horizontal; a nova rodada cobre os quatro tamanhos de ponta a ponta.

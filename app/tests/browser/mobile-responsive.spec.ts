@@ -32,6 +32,7 @@ test('todas as áreas principais se adaptam a larguras móveis sem rolagem horiz
   const nav=page.getByRole('navigation',{name:'Navegação móvel'});
   for(const width of [320,360,390,430]){
     await page.setViewportSize({width,height:844});
+    await nav.getByRole('button',{name:'Início',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Início '+width);
     await nav.getByRole('button',{name:'Extrato',exact:true}).click();
