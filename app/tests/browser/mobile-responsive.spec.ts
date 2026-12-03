@@ -8,7 +8,7 @@ async function openMoreDestination(page:Page,destination:'Contas'|'Categorias'|'
   if(destination==='Investimentos'||destination==='Planejamento'){
     await page.locator('.more-menu > button').filter({hasText:destination}).click();
   }else{
-    await page.getByRole('button',{name:destination,exact:true}).click();
+    await page.locator('.more-menu').getByRole('button',{name:destination,exact:true}).click();
   }
 }
 async function expectNoMobileOverflow(page:Page,label:string){
@@ -31,25 +31,25 @@ test('todas as áreas principais se adaptam a larguras móveis sem rolagem horiz
   const nav=page.getByRole('navigation',{name:'Navegação móvel'});
   for(const width of [320,360,390,430]){
     await page.setViewportSize({width,height:844});
-    await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Início '+width);
     await nav.getByRole('button',{name:'Extrato',exact:true}).click();
-    await expect(page.getByRole('heading',{name:'Movimentações'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Movimentações',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Movimentações '+width);
     await openMoreDestination(page,'Contas');
-    await expect(page.getByRole('heading',{name:'Contas'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Contas',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Contas '+width);
     await openMoreDestination(page,'Investimentos');
-    await expect(page.getByRole('heading',{name:'Investimentos'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Investimentos',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Investimentos '+width);
     await openMoreDestination(page,'Planejamento');
-    await expect(page.getByRole('heading',{name:'Planejamento'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Planejamento financeiro',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Planejamento '+width);
     await openMoreDestination(page,'Categorias');
-    await expect(page.getByRole('heading',{name:'Categorias'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Categorias',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Categorias '+width);
     await openMoreDestination(page,'Central de dados');
-    await expect(page.getByRole('heading',{name:'Central de dados'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Central de dados',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Central de dados '+width);
   }
 });

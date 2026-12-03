@@ -38,3 +38,8 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 ## v0.4.5 — ajuste de largura estreita
 - Corrigida a faixa horizontal de indicadores do dashboard em telas de 320 a 390 px: a extensão lateral agora acompanha exatamente o gutter de 13 px, eliminando o excedente de 3 px identificado no Playwright. Os cartões continuam deslizáveis e todos os valores permanecem acessíveis.
 - Revalidação de navegador e PWA pendente após o ajuste.
+
+
+## v0.4.6 — validação de navegação móvel
+- Seletores dos testes Playwright escopados à navegação "Mais" e aos títulos exatos das páginas, evitando ambiguidade com títulos secundários e atalhos da barra inferior.
+- A correção de 3 px do dashboard foi validada na primeira largura móvel; formulário e biblioteca passaram em 320 px. A rodada completa de navegação móvel e PWA permanece em validação.
