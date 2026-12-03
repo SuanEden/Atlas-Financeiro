@@ -51,6 +51,15 @@ describe('orçamento offline e recuperação',()=>{
   await expect(existing.restoreBackup(json)).rejects.toThrow();
   expect((await existing.read()).confirmed).toEqual([]);
  });
+ it('recupera pendências sobre histórico igual ou mais novo sem sobrescrever, bloqueia colisão',async()=>{
+  const s=open(),cat=crypto.randomUUID(),base=revision(cat,'10000'),other=revision(cat,'20000');
+  await s.receive([base]);await s.enqueue(cat,'2026-12','30000');
+  const json=await s.exportBackup(),target=open(s.ownerId,'phone');
+  await target.receive([base,other]);await target.restoreBackup(json);await target.restoreBackup(json);
+  const recovered=await target.read();expect(recovered.confirmed).toEqual([base,other]);expect(recovered.pending).toHaveLength(1);expect(budgetConflict(recovered,recovered.pending[0]!)).toBe(true);
+  const collision=open(s.ownerId,'collision');await collision.receive([base]);await collision.enqueue(cat,'2026-12','40000');
+  const before=await collision.read();await expect(collision.restoreBackup(json)).rejects.toThrow();expect(await collision.read()).toEqual(before);
+ });
  it('recusa histórico remoto truncado e preserva a fila',async()=>{
   const s=open(),cat=crypto.randomUUID();await s.receive([revision(cat,'500')]);await s.enqueue(cat,'2026-12','900');
   const before=await s.read();await expect(s.receive([])).rejects.toThrow();expect(await s.read()).toEqual(before);

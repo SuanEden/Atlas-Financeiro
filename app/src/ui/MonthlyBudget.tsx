@@ -59,7 +59,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    <label>Categoria<select aria-label="Categoria do orçamento" value={category} onChange={e=>choose(e.target.value)}><option value="">Selecione</option>{selectable.map(c=><option value={c.id} key={c.id}>{labelFor(c.id)}</option>)}</select></label>
    <label>Limite mensal (R$)<input aria-label="Limite mensal" inputMode="decimal" placeholder="0,00" value={value} onChange={e=>setValue(e.target.value)}/></label>
    <button className="button button--primary" disabled={!category||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))}>Salvar limite</button>
-   <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!port&&!!initial.error)||!!port&&(!ready||!writable||busy)} onClick={()=>void save(true)}>Remover limite</button>
+   <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))} onClick={()=>void save(true)}>Remover limite</button>
   </form>
   {error?<p className="form-error" role="alert">{error}</p>:null}
   {all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{all.map(c=>{
@@ -71,7 +71,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    </article>;
   })}</div>}
   <details className="budget-history"><summary>Histórico de limites · {history.filter(r=>r.month===month).length} alterações</summary>{history.filter(r=>r.month===month).slice().reverse().map((r,i)=><p key={i}>{labelFor(r.categoryId)} · {r.limitCents===null?'Limite removido':formatBRL(BigInt(r.limitCents))} · {new Date(r.recordedAt).toLocaleString('pt-BR')}</p>)}</details>
-  <button type="button" className="button button--secondary" onClick={exportLimits} disabled={!!initial.error}>Exportar histórico local anterior</button>
+  <button type="button" className="button button--secondary" onClick={exportLimits} disabled={!!initial.error}>{sync?'Exportar histórico local anterior':'Exportar histórico de orçamento'}</button>
   {sync?<BudgetBackupPanel sync={sync}/>:null}
  </section>;
 }

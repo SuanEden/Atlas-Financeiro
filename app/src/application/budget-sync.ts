@@ -102,8 +102,22 @@ export class BudgetStore{
  async restoreBackup(json:string){
   const copy=await this.previewBackup(json);
   return this.update(s=>{
-   if(s.confirmed!==null&&!equal(s,copy))throw new Error('Já existe uma cópia diferente neste navegador. Nenhum dado foi substituído.');
-   return copy;
+   if(s.confirmed===null)return copy;
+   // A freshly associated device may have already received the same or a newer
+   // server history. Merge only compatible pending IDs; never replace its base.
+   const remote=new Map(s.confirmed.map(r=>[r.id,r]));
+   if(copy.confirmed?.some(r=>!equal(remote.get(r.id),r)))throw new Error('O histórico da cópia não está contido no histórico local confirmado. Nenhum dado foi substituído.');
+   const pending=[...s.pending],dismissed=[...s.dismissed];
+   for(const change of [...copy.dismissed,...copy.pending]){
+    const ack=remote.get(change.id);
+    if(ack){if(!sameValue(ack,change))throw new Error('Recibo incompatível.');continue;}
+    const old=[...pending,...dismissed].find(r=>r.id===change.id);
+    if(old){if(!equal(old,change))throw new Error('Operação incompatível.');continue;}
+    if(copy.dismissed.some(r=>r.id===change.id)){dismissed.push(change);continue;}
+    if(pending.some(r=>key(r)===key(change)))throw new Error('Já existe outra pendência para esta categoria e mês. Nenhum dado foi substituído.');
+    pending.push(change);
+   }
+   return {...s,pending,dismissed};
   });
  }
  close(){this.#db.close();}
@@ -118,6 +132,7 @@ export async function syncBudgets(store:BudgetStore,port:BudgetPort,canRead:()=>
   if(!canRead()||!canSend())return;
   const current=await store.read();
   if(!current.pending.some(p=>p.id===operation.id)||budgetConflict(current,operation))continue;
+  if(!canRead()||!canSend())return;
   const result=await port.append(operation);
   if(!canRead())return;
   if(!result.some(r=>sameValue(r,operation)))throw new Error('O servidor não confirmou a operação.');
