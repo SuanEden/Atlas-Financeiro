@@ -4,6 +4,7 @@ import {formatBRL} from '../domain';
 import {formatFinancialDate} from '../ui/financial-view';
 import {connectedCards,type ConnectedCard} from '../application/connected-cards';
 import {cardActivity} from '../application/card-activity';
+import {bankTheme,cardThemeStyle,cardThemes} from '../ui/card-themes';
 import {banks} from './bank-connections';
 type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unknown>};
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
@@ -11,6 +12,7 @@ const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
 export function ConnectedCardsPanel({controller,online}:{controller:Reader;online:boolean}){
  const [results,setResults]=useState<Result[]>([]),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+ const [themes,setThemes]=useState<Record<string,string>>({});
  const generation=useRef(0);
  const refresh=useCallback(async()=>{
   if(!online||navigator.onLine===false)return;
@@ -29,24 +31,24 @@ export function ConnectedCardsPanel({controller,online}:{controller:Reader;onlin
  <p className="form-note">Identificados automaticamente nas conexões bancárias autorizadas. Os valores abaixo são informados pelo banco e não são somados às faturas manuais ou ao saldo disponível das contas.</p>
  {!online?<p className="form-note">Entre online para consultar os cartões conectados.</p>:busy?<p role="status">Consultando cartões dos bancos…</p>:loaded&&cards.length===0&&failures.length===0?<p className="compact-empty">Nenhum cartão de crédito retornado pelos bancos conectados.</p>:null}
  {failures.length>0?<p className="warning-copy" role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}. Confira a conexão em Bancos ou tente atualizar.</p>:null}
- <div className="connected-card-grid">{cards.map(c=><article className={"connected-credit-card atlas-card-tile"+(c.bank==="Nubank"?" atlas-card-nu":"")} key={c.bank+':'+c.id}>
+ <div className="connected-card-grid">{cards.map(c=><article className="connected-credit-card atlas-card-tile" style={cardThemeStyle(c.bank,themes[c.id])} key={c.bank+':'+c.id}>
  <div className="connected-card-head"><CreditCard size={25}/><div><strong>{c.name}</strong><small>{c.bank}{c.brand?' · '+c.brand:''}{c.lastFour?' · Final '+c.lastFour:''}</small></div><span className="connected-card-tag">Banco</span></div>
  <div className="connected-card-balance"><span>Saldo em aberto informado</span><strong>{money(c.balanceCents)}</strong></div>
  <div className="connected-card-values"><span>Limite total <b>{money(c.limitCents)}</b></span><span>Limite disponível <b>{money(c.availableCents)}</b></span><span>Vencimento informado <b>{date(c.dueDate)}</b></span><span>Fechamento informado <b>{date(c.closingDate)}</b></span></div>
- {c.limitCents!==null&&c.availableCents!==null&&c.limitCents>0n&&c.availableCents>=0n&&c.availableCents<=c.limitCents?<div><p className="form-note">Utilização do limite: {Number((c.limitCents-c.availableCents)*10000n/c.limitCents)/100}%</p><progress aria-label="Utilização do limite" max={10000} value={Number((c.limitCents-c.availableCents)*10000n/c.limitCents)} style={{width:'100%',accentColor:c.bank==='Nubank'?'#a78bfa':'var(--accent)'}}/></div>:null}
- <CardActivity controller={controller} card={c} online={online}/>
+ {c.limitCents!==null&&c.availableCents!==null&&c.limitCents>0n&&c.availableCents>=0n&&c.availableCents<=c.limitCents?<div><p className="form-note">Utilização do limite: {Number((c.limitCents-c.availableCents)*10000n/c.limitCents)/100}%</p><progress aria-label="Utilização do limite" max={10000} value={Number((c.limitCents-c.availableCents)*10000n/c.limitCents)} style={{width:'100%',accentColor:(cardThemes.find(t=>t.id===themes[c.id])??bankTheme(c.bank)).accent}}/></div>:null}
+ <CardActivity controller={controller} card={c} online={online} appearance={themes[c.id]??""} onAppearance={value=>setThemes(old=>({...old,[c.id]:value}))}/>
  <p className="form-note">{c.status==='BLOCKED'?'Bloqueado · ':c.status==='CANCELLED'?'Cancelado · ':''}{c.updatedAt?'Dados bancários de '+new Date(c.updatedAt).toLocaleString('pt-BR'):'Data de atualização não informada'}</p>
  </article>)}</div></section>;
 }
 
-function CardActivity({controller,card,online}:{controller:Reader;card:ConnectedCard;online:boolean}){
+function CardActivity({controller,card,online,appearance,onAppearance}:{controller:Reader;card:ConnectedCard;online:boolean;appearance:string;onAppearance:(value:string)=>void}){
  const [data,setData]=useState<ReturnType<typeof cardActivity>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [tab,setTab]=useState<'activity'|'bills'|'manage'|null>(null);
  const generation=useRef(0);
  useEffect(()=>{generation.current++;setData(null);setBusy(false);setError(false);return()=>{generation.current++;};},[card.id,online]);
  async function load(){if(!online||busy)return;const epoch=++generation.current;setBusy(true);setError(false);setData(null);try{const result=cardActivity(await controller.readBank('transactions',card.id),card.id);if(epoch===generation.current)setData(result);}catch{if(epoch===generation.current)setError(true);}finally{if(epoch===generation.current)setBusy(false);}}
  return <div className="card-activity"><div className="liability-toolbar"><button type="button" className="button button--secondary" aria-pressed={tab==='activity'} onClick={()=>setTab(tab==='activity'?null:'activity')}><ShoppingBag size={18}/>Compras e movimentações</button><button type="button" className="button button--secondary" aria-pressed={tab==='bills'} onClick={()=>setTab(tab==='bills'?null:'bills')}><Receipt size={18}/>Faturas</button><button type="button" className="button button--secondary" aria-pressed={tab==='manage'} onClick={()=>setTab(tab==='manage'?null:'manage')}><Settings size={18}/>Gerenciar</button></div>
- {tab==='manage'?<p className="form-note">Cartão conectado em modo consulta. Atualize os dados pelo botão Atualizar cartões; a conexão é administrada em Bancos.</p>:tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:tab==='activity'?<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
+ {tab==='manage'?<><label>Aparência nesta sessão<select value={appearance} onChange={e=>onAppearance(e.target.value)}><option value="">Automática</option>{cardThemes.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label><p className="form-note">Cartão conectado em modo consulta. A conexão é administrada em Bancos.</p></>:tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:tab==='activity'?<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
  {error?<p role="alert" className="warning-copy">Não foi possível consultar as movimentações.</p>:null}
  {data?<><p className="form-note">Prévia da primeira página bancária. Nenhum lançamento é gravado. {data.partial?'Consulta parcial; alguns registros foram omitidos ou existem outras páginas.':''}</p>{data.rows.length===0?<p>Nenhuma movimentação válida retornada.</p>:data.rows.map(r=><div className="obligation-row" key={r.id}><span><strong>{r.description}</strong><small>{date(r.date)} · {r.category??'Sem categoria'} · {r.status??'Situação não informada'}{r.installment?' · '+r.installment:''}</small></span><b>{money(r.amountCents)}</b></div>)}</>:null}</>:null}
  </div>;
