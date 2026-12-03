@@ -48,13 +48,14 @@ export function liabilityDues(records:LiabilityRecord[]):LiabilityDue[]{
   const total=r.kind==='debt'?BigInt(r.balanceCents)+BigInt(r.chargesCents):BigInt(r.amountCents);
   const installments=splitInstallments(total,r.installments);
   installments.forEach((amountCents,i)=>{
-   const date=dueDate(addMonths(r.firstDue.slice(0,7),i),Number(r.firstDue.slice(8)));
+   const card=r.kind==='purchase'?records.find((c):c is Card=>c.kind==='card'&&c.id===r.cardId):undefined;
+   const date=i===0?r.firstDue:dueDate(addMonths(r.firstDue.slice(0,7),i),card?.dueDay??Number(r.firstDue.slice(8)));
    if(r.kind==='debt')dues.push({id:r.id+':'+i,groupId:r.id,name:r.name,date,amountCents,kind:'debt'});
    else{
     // Aggregate all purchases with the same card and invoice date.
     const id=r.cardId+':'+date,existing=dues.find(d=>d.id===id);
     if(existing)existing.amountCents+=amountCents;
-    else dues.push({id,groupId:r.cardId,name:records.find(c=>c.kind==='card'&&c.id===r.cardId)?.name??'Cartão',date,amountCents,kind:'card'});
+    else dues.push({id,groupId:r.cardId,name:records.find((c):c is Card=>c.kind==='card'&&c.id===r.cardId)?.name??'Cartão',date,amountCents,kind:'card'});
    }
   });
  }

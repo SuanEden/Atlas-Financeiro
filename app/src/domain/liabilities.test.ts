@@ -8,6 +8,11 @@ const debt:Debt={id:id(),kind:'debt',name:'Credor sintético',originalCents:'100
 describe('obrigações separadas do caixa',()=>{
  it('calcula ciclo de cartão antes e no fechamento',()=>{expect(firstCardDue(card,'2026-12-24')).toBe('2027-01-05');expect(firstCardDue(card,'2026-12-25')).toBe('2027-02-05');});
  it('agrega faturas e preserva centavos de parcelas',()=>{const d=liabilityDues([card,purchase(),purchase('2')].map(r=>r.kind==='purchase'&&r.amountCents==='2'?{...r,installments:1}:r));expect(d.map(x=>x.amountCents)).toEqual([3336n,3334n,3333n]);expect(d.reduce((s,x)=>s+x.amountCents,0n)).toBe(10003n);});
+ it('preserva dia de vencimento do cartão após fevereiro e respeita a primeira data informada',()=>{
+ const monthCard:Card={...card,dueDay:31,closingDay:20};
+ const p:Purchase={...purchase(),date:'2027-02-01',firstDue:'2027-02-28'};
+ expect(liabilityDues([monthCard,p]).map(d=>d.date)).toEqual(['2027-02-28','2027-03-31','2027-04-30']);
+ });
  it('considera encargos conhecidos e limita último dia do mês',()=>{const d=liabilityDues([debt]);expect(d.map(x=>x.date)).toEqual(['2026-12-31','2027-01-31','2027-02-28']);expect(d.reduce((s,x)=>s+x.amountCents,0n)).toBe(9000n);});
  it('vincula pagamento parcial sem criar lançamento, impede uso duplicado, detecta estorno',()=>{
  const userId=id(),eventId=id(),accountId=id();
