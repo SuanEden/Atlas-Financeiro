@@ -2,13 +2,36 @@ import Dexie,{type EntityTable} from 'dexie';
 import {assertEntityId} from '../domain';
 import {validateLiabilities,type LiabilityRecord} from '../domain/liabilities';
 import {jsonDigest} from '../sync/protocol';
-interface Row{scope:string;records:LiabilityRecord[]}
+export interface LiabilityPort{read():Promise<LiabilityRecord[]>;append(history:LiabilityRecord[]):Promise<LiabilityRecord[]>}
+export interface LiabilitySyncState{count:number;confirmed:number;enabled:boolean;conflict:boolean;remoteCount:number|null}
+interface Row{scope:string;records:LiabilityRecord[];confirmed?:number;enabled?:boolean;remoteConflict?:LiabilityRecord[]}
+const canonical=(r:LiabilityRecord)=>JSON.stringify(Object.entries(r).sort(([a],[b])=>a.localeCompare(b)));
+export const liabilityPrefix=(prefix:LiabilityRecord[],history:LiabilityRecord[])=>prefix.length<=history.length&&prefix.every((r,i)=>canonical(r)===canonical(history[i]!));
 class DB extends Dexie{rows!:EntityTable<Row,'scope'>;constructor(){super('atlas-financeiro:liabilities:v1');this.version(1).stores({rows:'scope'});}}
 export class LiabilityStore{
  readonly scope:string;private db=new DB();
  constructor(readonly ownerId:string,readonly serverId:string){assertEntityId(ownerId);if(!/^[a-z0-9.-]{1,100}$/.test(serverId))throw new Error('Contexto inválido.');this.scope=serverId+':'+ownerId;}
  async read(){return validateLiabilities((await this.db.rows.get(this.scope))?.records??[]);}
- async update(fn:(records:LiabilityRecord[])=>LiabilityRecord[]){return this.db.transaction('rw',this.db.rows,async()=>{const next=validateLiabilities(fn(await this.read()));await this.db.rows.put({scope:this.scope,records:next});return next;});}
+ async update(fn:(records:LiabilityRecord[])=>LiabilityRecord[]){return this.db.transaction('rw',this.db.rows,async()=>{const row=await this.db.rows.get(this.scope);const before=validateLiabilities(row?.records??[]);const next=validateLiabilities(fn(before));if(!liabilityPrefix(before,next))throw new Error('O histórico existente não pode ser reescrito.');await this.db.rows.put({...row,scope:this.scope,records:next});return next;});}
+ async syncState():Promise<LiabilitySyncState>{
+  const row=await this.db.rows.get(this.scope);
+  return {count:row?.records.length??0,confirmed:row?.confirmed??0,enabled:row?.enabled??false,conflict:!!row?.remoteConflict,remoteCount:row?.remoteConflict?.length??null};
+ }
+ async enableSync(){return this.db.transaction('rw',this.db.rows,async()=>{const row=await this.db.rows.get(this.scope);await this.db.rows.put({...row,scope:this.scope,records:row?.records??[],enabled:true});});}
+ async receiveRemote(input:LiabilityRecord[]){
+  const remote=validateLiabilities(input);
+  return this.db.transaction('rw',this.db.rows,async()=>{
+   const row=await this.db.rows.get(this.scope);const local=validateLiabilities(row?.records??[]);
+   const confirmed=row?.confirmed??0;
+   if(remote.length<confirmed||(!liabilityPrefix(local,remote)&&!liabilityPrefix(remote,local))){
+    await this.db.rows.put({...row,scope:this.scope,records:local,remoteConflict:remote});return;
+   }
+   const records=remote.length>=local.length?remote:local;
+   // A device with pre-existing, unconfirmed records must opt in before sending.
+   const enabled=!!row?.enabled||local.length===0||remote.length>=local.length;
+   await this.db.rows.put({scope:this.scope,records,confirmed:remote.length,enabled});
+  });
+ }
  async exportBackup(){const data={format:'atlas-liabilities-local',version:1,ownerId:this.ownerId,serverId:this.serverId,records:await this.read()};return JSON.stringify({...data,integritySha256:await jsonDigest(data)},null,2);}
  async restoreBackup(json:string){
   if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Arquivo excede 5 MiB.');

@@ -1,3 +1,4 @@
+import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
 import { SessionPolicy, type SessionView } from '../auth/session-policy';
@@ -79,6 +80,11 @@ export class RemoteController {
     })();
     this.#verification=run;try {await run;}finally {if(this.#verification===run)this.#verification=undefined;}
   }
+  get liabilityPort():LiabilityPort|undefined{return this.auth.readLiabilities&&this.auth.appendLiabilities?this.#liabilityPort:undefined;}
+  #liabilityPort:LiabilityPort={
+   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||!this.auth.readLiabilities)throw new Error('Sessão não autorizada.');const result=await this.auth.readLiabilities();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
+   append:async(history)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendLiabilities)throw new Error('Envio não autorizado.');const result=await this.auth.appendLiabilities(history);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
+  };
   get budgetPort():BudgetPort|undefined {return this.auth.readBudgets&&this.auth.appendBudget?this.#budgetPort:undefined;}
   #budgetPort:BudgetPort={
     read:async()=>{

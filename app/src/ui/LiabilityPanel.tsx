@@ -6,7 +6,7 @@ import {LiabilityStore} from '../application/liability-store';
 import {formatFinancialDate} from './financial-view';
 import {DialogFrame} from './Forms';
 
-export function LiabilityPanel({state,today,month,ownerId,serverId,mode}:{state:LocalFinancialState;today:string;month:string;ownerId:string;serverId?:string;mode:'debt'|'cards'}){
+export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvailable=false}:{state:LocalFinancialState;today:string;month:string;ownerId:string;serverId?:string;mode:'debt'|'cards';syncAvailable?:boolean}){
  const store=useMemo(()=>new LiabilityStore(ownerId,serverId??'local'),[ownerId,serverId]);
  const [records,setRecords]=useState<LiabilityRecord[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [kind,setKind]=useState<'debt'|'card'|'purchase'>(mode==='debt'?'debt':'card');
@@ -43,8 +43,8 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode}:{state:
  });}
  async function advance(){await run(async()=>{await store.update(old=>appendAdvance(old,state,today,{groupId,eventId,amountCents:parseBRL(allocation).toString()}));});}
  return <section className="flow-section liabilities-panel" aria-labelledby="liability-title">
- <div className="section-heading"><div><p className="section-kicker">Controle de compromissos · local</p><h2 id="liability-title">{mode==='debt'?'Gerenciamento de dívidas':'Cartões e faturas'}</h2></div><div className="liability-toolbar"><button className="button button--primary" type="button" disabled={!ready||busy} onClick={()=>{setKind(mode==='debt'?'debt':'card');setError('');setName('');setAmount('');setOriginal('');setDialog('create');}}>{mode==='debt'?'Nova dívida':'Novo cartão'}</button>{mode==='cards'&&cards.length>0?<button className="button button--secondary" type="button" disabled={!ready||busy} onClick={()=>{setKind('purchase');setName('');setAmount('');setError('');selectCard(cards[0]!.id);setDialog('create');}}>Nova compra</button>:null}</div></div>
- <p className="form-note">Registros locais, ainda sem sincronização. Estes compromissos não são somados à projeção de caixa para evitar duplicidades. Vincule pagamentos já registrados.</p>
+ <div className="section-heading"><div><p className="section-kicker">Controle de compromissos</p><h2 id="liability-title">{mode==='debt'?'Gerenciamento de dívidas':'Cartões e faturas'}</h2></div><div className="liability-toolbar"><button className="button button--primary" type="button" disabled={!ready||busy} onClick={()=>{setKind(mode==='debt'?'debt':'card');setError('');setName('');setAmount('');setOriginal('');setDialog('create');}}>{mode==='debt'?'Nova dívida':'Novo cartão'}</button>{mode==='cards'&&cards.length>0?<button className="button button--secondary" type="button" disabled={!ready||busy} onClick={()=>{setKind('purchase');setName('');setAmount('');setError('');selectCard(cards[0]!.id);setDialog('create');}}>Nova compra</button>:null}</div></div>
+ <p className="form-note">{syncAvailable?'Registros locais com sincronização na nuvem quando autorizada.':'Registros locais neste dispositivo.'} Estes compromissos não são somados à projeção de caixa para evitar duplicidades. Vincule pagamentos já registrados.</p>
  <div className="forecast-grid"><div><span>Saldo em aberto cadastrado</span><strong>{formatBRL(total)}</strong></div><div><span>Vencidos</span><strong>{formatBRL(overdue)}</strong></div><div><span>Em aberto nos 6 meses selecionados</span><strong>{formatBRL(horizonTotal)}</strong></div></div>
  {position.invalid.length>0?<p role="alert" className="warning-copy">{position.invalid.length} vínculo(s) ou acordo(s) precisam de revisão. Registros incompatíveis não reduzem o saldo.</p>:null}
  {dialog==='create'?<DialogFrame wide title={kind==='debt'?'Nova dívida':kind==='card'?'Novo cartão':'Nova compra'} onClose={()=>{if(!busy){setDialog(null);setError('');}}}>

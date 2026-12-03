@@ -2017,3 +2017,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .app-shell .goal-card details{margin-top:14px;color:var(--muted);font-size:.82rem}
 .app-shell .goal-card summary{cursor:pointer}
 @media(max-width:760px){.app-shell .goal-card .button{width:100%;min-height:44px}.app-shell .goal-card .budget-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.app-shell .goal-card .budget-values span{min-width:0}}
+
+.liability-sync-panel{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:18px;min-width:0;background:var(--surface)}.liability-sync-panel .liability-toolbar>div{min-width:0;overflow-wrap:anywhere}.liability-sync-panel button{max-width:100%;white-space:normal}.liability-sync-panel .form-note{margin:5px 0}.liability-sync-panel .warning-copy{overflow-wrap:anywhere}@media(max-width:760px){.liability-sync-panel button{width:100%;min-height:44px}.liability-sync-panel{padding:12px}}

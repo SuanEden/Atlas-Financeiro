@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { validateBudgetHistory, type BudgetRevision, type BudgetChange } from '../application/budget-port';
+import {validateLiabilities,type LiabilityRecord} from '../domain/liabilities';
 import { assertEntityId } from '../domain';
 import { SyncFailure, type SyncTransport } from '../sync/engine';
 import type { ChangePage, Receipt, SyncEnvelope } from '../sync/protocol';
@@ -8,6 +9,8 @@ import { assertEnvelope } from '../sync/protocol';
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
+  readLiabilities?():Promise<LiabilityRecord[]>;
+  appendLiabilities?(history:LiabilityRecord[]):Promise<LiabilityRecord[]>;
   readBudgets?():Promise<BudgetRevision[]>;
   appendBudget?(change:BudgetChange):Promise<BudgetRevision[]>;
   verifyBankLogin?():Promise<boolean>;
@@ -58,6 +61,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return data as T;
   };
   const auth:AuthPort={
+    async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list'));},
+    async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append',{p_history:validateLiabilities(history)}));},
     async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},
     async appendBudget(change){return validateBudgetHistory(await rpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
     async verifyBankLogin() {
