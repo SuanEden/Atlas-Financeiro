@@ -33,3 +33,8 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 - Cartões de resumo, central de dados, revisão de categorias, ações de categorias, menus e formulários adaptados a toque e largura estreita. Campos editáveis usam fonte de 16 px para evitar zoom automático no Safari móvel.
 - Testes Playwright dedicados para navegação entre todas as áreas, ausência de rolagem horizontal em 320/360/390/430 px, criação de conta, importação da biblioteca e formulários no celular.
 - Sem mudança no modelo financeiro, lançamentos, regras de sincronização ou identidade visual aprovada. Resultado dos pipelines deve ser registrado após execução.
+
+
+## v0.4.5 — ajuste de largura estreita
+- Corrigida a faixa horizontal de indicadores do dashboard em telas de 320 a 390 px: a extensão lateral agora acompanha exatamente o gutter de 13 px, eliminando o excedente de 3 px identificado no Playwright. Os cartões continuam deslizáveis e todos os valores permanecem acessíveis.
+- Revalidação de navegador e PWA pendente após o ajuste.

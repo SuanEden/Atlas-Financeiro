@@ -1888,3 +1888,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   .app-shell .bottom-nav > button:not(.bottom-add) {font-size:.56rem;}
   .app-shell .bottom-nav .bottom-add {width:48px;height:48px;min-height:48px;}
 }
+
+
+/* Match the horizontal balance rail to the tighter 13px phone gutters. */
+@media(max-width:390px){
+  .app-shell .money-summary{
+    width:calc(100% + 13px);
+    margin-right:-13px;
+    padding-right:13px;
+  }
+}
