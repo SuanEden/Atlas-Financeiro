@@ -19,9 +19,10 @@ async function expectNoMobileOverflow(page:Page,label:string){
       const rect=element.getBoundingClientRect();
       return rect.left < -1 || rect.right > width+1;
     }).map(element=>element.className);
-    return {width,scrollWidth:document.documentElement.scrollWidth,outside};
+    const overflowNodes=[...document.querySelectorAll<HTMLElement>('body *')].filter(element=>{const rect=element.getBoundingClientRect();return rect.width>0&&(rect.right>width+1||rect.left < -1);}).map(element=>{const rect=element.getBoundingClientRect();return {tag:element.tagName,className:typeof element.className==='string'?element.className:'',id:element.id,right:Math.round(rect.right),left:Math.round(rect.left),width:Math.round(rect.width),parent:element.parentElement?.className??''};}).sort((a,b)=>b.right-a.right).slice(0,16);
+    return {width,scrollWidth:document.documentElement.scrollWidth,outside,overflowNodes};
   });
-  expect(metrics.scrollWidth, label+' document width').toBeLessThanOrEqual(metrics.width+1);
+  expect(metrics.scrollWidth, label+' document width; overflow nodes: '+JSON.stringify(metrics.overflowNodes)).toBeLessThanOrEqual(metrics.width+1);
   expect(metrics.outside, label+' clipped layout elements').toEqual([]);
 }
 

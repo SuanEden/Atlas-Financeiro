@@ -1898,3 +1898,45 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
     padding-right:13px;
   }
 }
+
+
+/* Planning stacks its secondary controls before shrinking financial values. */
+@media(max-width:420px){
+  .app-shell .planning-page .section-heading,
+  .app-shell .planning-page .upcoming-obligations .section-heading{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    gap:10px;
+  }
+  .app-shell .planning-page .section-heading > div{
+    flex:1 1 100%;
+    min-width:0;
+  }
+  .app-shell .planning-page .period-filter{
+    flex:0 1 170px;
+    min-width:0;
+    width:min(100%,170px);
+  }
+  .app-shell .planning-page .period-filter input{
+    width:100%;
+    min-width:0;
+  }
+  .app-shell .planning-page .budget-editor{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%;
+    min-width:0;
+    gap:10px;
+  }
+  .app-shell .planning-page .budget-editor label{
+    min-width:0;
+    width:100%;
+  }
+  .app-shell .planning-page .budget-editor input,
+  .app-shell .planning-page .budget-editor select,
+  .app-shell .planning-page .budget-editor button{
+    width:100%;
+    min-width:0;
+  }
+}

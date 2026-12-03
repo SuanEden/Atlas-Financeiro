@@ -43,3 +43,9 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 ## v0.4.6 — validação de navegação móvel
 - Seletores dos testes Playwright escopados à navegação "Mais" e aos títulos exatos das páginas, evitando ambiguidade com títulos secundários e atalhos da barra inferior.
 - A correção de 3 px do dashboard foi validada na primeira largura móvel; formulário e biblioteca passaram em 320 px. A rodada completa de navegação móvel e PWA permanece em validação.
+
+
+## v0.4.7 — Planejamento em telas estreitas
+- Títulos, seletores de mês e editor de orçamento passam a quebrar em linhas/colunas antes de exceder 320 px. Campos e ações mantêm largura mínima zero e ocupam a coluna disponível.
+- Diagnóstico Playwright passa a registrar os elementos que ultrapassam o viewport quando uma largura móvel falha.
+- Revalidação integral de navegação móvel e PWA pendente.
