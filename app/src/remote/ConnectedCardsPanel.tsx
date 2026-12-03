@@ -1,5 +1,5 @@
 import {useEffect,useState,useRef,useCallback} from 'react';
-import {CreditCard,RefreshCw} from 'lucide-react';
+import {CreditCard,RefreshCw,Receipt,ShoppingBag,Settings} from 'lucide-react';
 import {formatBRL} from '../domain';
 import {formatFinancialDate} from '../ui/financial-view';
 import {connectedCards,type ConnectedCard} from '../application/connected-cards';
@@ -29,7 +29,7 @@ export function ConnectedCardsPanel({controller,online}:{controller:Reader;onlin
  <p className="form-note">Identificados automaticamente nas conexões bancárias autorizadas. Os valores abaixo são informados pelo banco e não são somados às faturas manuais ou ao saldo disponível das contas.</p>
  {!online?<p className="form-note">Entre online para consultar os cartões conectados.</p>:busy?<p role="status">Consultando cartões dos bancos…</p>:loaded&&cards.length===0&&failures.length===0?<p className="compact-empty">Nenhum cartão de crédito retornado pelos bancos conectados.</p>:null}
  {failures.length>0?<p className="warning-copy" role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}. Confira a conexão em Bancos ou tente atualizar.</p>:null}
- <div className="connected-card-grid">{cards.map(c=><article className="connected-credit-card" key={c.bank+':'+c.id}>
+ <div className="connected-card-grid">{cards.map(c=><article className={"connected-credit-card atlas-card-tile"+(c.bank==="Nubank"?" atlas-card-nu":"")} key={c.bank+':'+c.id}>
  <div className="connected-card-head"><CreditCard size={25}/><div><strong>{c.name}</strong><small>{c.bank}{c.brand?' · '+c.brand:''}{c.lastFour?' · Final '+c.lastFour:''}</small></div><span className="connected-card-tag">Banco</span></div>
  <div className="connected-card-balance"><span>Saldo em aberto informado</span><strong>{money(c.balanceCents)}</strong></div>
  <div className="connected-card-values"><span>Limite total <b>{money(c.limitCents)}</b></span><span>Limite disponível <b>{money(c.availableCents)}</b></span><span>Vencimento informado <b>{date(c.dueDate)}</b></span><span>Fechamento informado <b>{date(c.closingDate)}</b></span></div>
@@ -41,13 +41,13 @@ export function ConnectedCardsPanel({controller,online}:{controller:Reader;onlin
 
 function CardActivity({controller,card,online}:{controller:Reader;card:ConnectedCard;online:boolean}){
  const [data,setData]=useState<ReturnType<typeof cardActivity>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
- const [tab,setTab]=useState<'activity'|'bills'>('activity');
+ const [tab,setTab]=useState<'activity'|'bills'|'manage'|null>(null);
  const generation=useRef(0);
  useEffect(()=>{generation.current++;setData(null);setBusy(false);setError(false);return()=>{generation.current++;};},[card.id,online]);
  async function load(){if(!online||busy)return;const epoch=++generation.current;setBusy(true);setError(false);setData(null);try{const result=cardActivity(await controller.readBank('transactions',card.id),card.id);if(epoch===generation.current)setData(result);}catch{if(epoch===generation.current)setError(true);}finally{if(epoch===generation.current)setBusy(false);}}
- return <div className="card-activity"><div className="liability-toolbar"><button type="button" className="button button--secondary" aria-pressed={tab==='activity'} onClick={()=>setTab('activity')}>Compras e movimentações</button><button type="button" className="button button--secondary" aria-pressed={tab==='bills'} onClick={()=>setTab('bills')}>Faturas</button></div>
- {tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
+ return <div className="card-activity"><div className="liability-toolbar"><button type="button" className="button button--secondary" aria-pressed={tab==='activity'} onClick={()=>setTab(tab==='activity'?null:'activity')}><ShoppingBag size={18}/>Compras e movimentações</button><button type="button" className="button button--secondary" aria-pressed={tab==='bills'} onClick={()=>setTab(tab==='bills'?null:'bills')}><Receipt size={18}/>Faturas</button><button type="button" className="button button--secondary" aria-pressed={tab==='manage'} onClick={()=>setTab(tab==='manage'?null:'manage')}><Settings size={18}/>Gerenciar</button></div>
+ {tab==='manage'?<p className="form-note">Cartão conectado em modo consulta. Atualize os dados pelo botão Atualizar cartões; a conexão é administrada em Bancos.</p>:tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:tab==='activity'?<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
  {error?<p role="alert" className="warning-copy">Não foi possível consultar as movimentações.</p>:null}
- {data?<><p className="form-note">Prévia da primeira página bancária. Nenhum lançamento é gravado. {data.partial?'Consulta parcial; alguns registros foram omitidos ou existem outras páginas.':''}</p>{data.rows.length===0?<p>Nenhuma movimentação válida retornada.</p>:data.rows.map(r=><div className="obligation-row" key={r.id}><span><strong>{r.description}</strong><small>{date(r.date)} · {r.category??'Sem categoria'} · {r.status??'Situação não informada'}{r.installment?' · '+r.installment:''}</small></span><b>{money(r.amountCents)}</b></div>)}</>:null}</>}
+ {data?<><p className="form-note">Prévia da primeira página bancária. Nenhum lançamento é gravado. {data.partial?'Consulta parcial; alguns registros foram omitidos ou existem outras páginas.':''}</p>{data.rows.length===0?<p>Nenhuma movimentação válida retornada.</p>:data.rows.map(r=><div className="obligation-row" key={r.id}><span><strong>{r.description}</strong><small>{date(r.date)} · {r.category??'Sem categoria'} · {r.status??'Situação não informada'}{r.installment?' · '+r.installment:''}</small></span><b>{money(r.amountCents)}</b></div>)}</>:null}</>:null}
  </div>;
 }
