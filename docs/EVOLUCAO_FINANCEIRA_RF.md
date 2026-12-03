@@ -80,3 +80,6 @@ A v0.6.0 teve 367 testes unitários aprovados e um ignorado, mas falhou no typec
 
 ## v0.7.0 — Planejamento em áreas dedicadas
 Visão geral, Orçamento, Dívidas, Cartões e Metas (indicada como futura). Navegação acessível por teclado e responsiva. Dívidas e cartões usam os mesmos registros locais e vínculos, separados na apresentação; cadastros e pagamentos em diálogos. Backups locais de compromissos e orçamentos, além do backup de orçamento sincronizado, acessíveis na Central de dados. Nenhuma alteração no ledger, armazenamento ou sincronização. Corrige escopo dos testes de indicadores e atualiza fluxos de navegador. Sincronização de compromissos, conciliação e metas ainda pendentes.
+
+## v0.7.1 — correção da publicação
+A v0.7.0 teve 369 testes unitários aprovados e um ignorado, mas não foi publicada por erros de inferência de tipos no teste de abas e seletor ambíguo do backup de orçamento após centralização. Corrige ambos sem modificar os dados financeiros ou reduzir a cobertura dos testes. Nova validação necessária.

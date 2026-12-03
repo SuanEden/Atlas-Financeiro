@@ -40,7 +40,7 @@ test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia c
  await expect(page.locator('.budget-rows')).toContainText('R$ 250,00');
  await navigate(page,'Central de dados');
  await page.locator('.data-action--export > summary').click();
- await page.locator('.budget-backup > summary').click();
+ await page.locator('.budget-backup > summary').filter({hasText:/^Backup de orçamentos$/}).click();
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'Baixar backup de orçamentos',exact:true}).click();
  const file=JSON.parse(readFileSync((await (await download).path())!,'utf8'));

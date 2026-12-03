@@ -12,7 +12,7 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await expect(view.locator('.upcoming-obligations .compact-empty')).toBeVisible();
   await expect(view.locator('#planning-panel-overview .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  for(const [tab,heading] of [['Orçamento','Orçamento mensal'],['Dívidas','Gerenciamento de dívidas'],['Cartões','Cartões e faturas'],['Metas','Metas financeiras']]){
+  for(const [tab,heading] of [['Orçamento','Orçamento mensal'],['Dívidas','Gerenciamento de dívidas'],['Cartões','Cartões e faturas'],['Metas','Metas financeiras']] as const){
     await view.getByRole('tab',{name:tab,exact:true}).click();
     await expect(view.getByRole('tabpanel').getByRole('heading',{name:heading,exact:true})).toBeVisible();
     await expect(view.getByRole('tab',{name:tab,exact:true})).toHaveAttribute('aria-selected','true');
