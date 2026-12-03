@@ -44,7 +44,7 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
   const id=crypto.randomUUID(),label=name.trim();let row:LiabilityRecord;
   if(kind==='debt')row={id,kind,name:label,originalCents:parseBRL(original).toString(),balanceCents:parseBRL(amount).toString(),chargesCents:parseBRL(charges).toString(),firstDue,installments:Number(installments)};
   else if(kind==='card')row={id,kind,name:label,limitCents:parseBRL(amount).toString(),closingDay:Number(closing),dueDay:Number(due)};
-  else {if(!cards.some(c=>c.id===cardId))throw Error('Cartão arquivado ou inexistente.');row={id,kind,cardId,name:label,amountCents:parseBRL(amount).toString(),date:purchaseDate,firstDue,installments:Number(installments)};}
+  else {const card=cards.find(c=>c.id===cardId);if(!card)throw Error('Cartão arquivado ou inexistente.');const originalCard=records.find((r):r is Card=>r.kind==='card'&&r.id===cardId);if(!originalCard)throw Error('Cartão original não encontrado.');row={id,kind,cardId,name:label,amountCents:parseBRL(amount).toString(),date:purchaseDate,firstDue,installments:Number(installments),...(card.dueDay!==originalCard.dueDay?{dueDay:card.dueDay}:{})};}
   await store.update(old=>[...old,row]);setName('');setAmount('');setOriginal('');
  });}
  async function link(){await run(async()=>{const cents=parseBRL(allocation).toString();await store.update(old=>appendAllocation(old,state,today,{id:crypto.randomUUID(),kind:'allocation',target,eventId,amountCents:cents}));setTarget('');setEventId('');setAllocation('');});}

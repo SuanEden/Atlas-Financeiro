@@ -5,7 +5,7 @@ import type {FinancialDataset} from './models';
 
 export type Debt={id:string;kind:'debt';name:string;originalCents:string;balanceCents:string;chargesCents:string;firstDue:string;installments:number};
 export type Card={id:string;kind:'card';name:string;limitCents:string;closingDay:number;dueDay:number};
-export type Purchase={id:string;kind:'purchase';cardId:string;name:string;amountCents:string;date:string;firstDue:string;installments:number};
+export type Purchase={id:string;kind:'purchase';cardId:string;name:string;amountCents:string;date:string;firstDue:string;installments:number;dueDay?:number};
 export type Allocation={id:string;kind:'allocation';target:string;eventId:string;amountCents:string};
 export type Renegotiation={id:string;kind:'renegotiation';debtId:string;previousId:string|null;previousCents:string;totalCents:string;firstDue:string;installments:number;date:string;reason:string};
 export type Goal={id:string;kind:'goal';name:string;targetCents:string;due:string;date:string};
@@ -26,7 +26,7 @@ export function validateLiabilities(value:unknown):LiabilityRecord[]{
   switch(r.kind){
    case 'debt':fields(r,'id,kind,name,originalCents,balanceCents,chargesCents,firstDue,installments');name(r.name);money(r.originalCents);const balance=money(r.balanceCents);const charges=money(r.chargesCents,true);assertIsoDate(r.firstDue);count(r.installments);assertEntryAmount(balance+charges);splitInstallments(balance+charges,r.installments);break;
    case 'card':fields(r,'id,kind,name,limitCents,closingDay,dueDay');name(r.name);money(r.limitCents);day(r.closingDay);day(r.dueDay);cards.add(r.id);break;
-   case 'purchase':fields(r,'id,kind,cardId,name,amountCents,date,firstDue,installments');assertEntityId(r.cardId);if(!cards.has(r.cardId))throw new Error('Cartão não encontrado.');name(r.name);assertIsoDate(r.date);assertIsoDate(r.firstDue);if(r.firstDue<r.date)throw new Error('Vencimento anterior à compra.');count(r.installments);splitInstallments(money(r.amountCents),r.installments);break;
+   case 'purchase':fields(r,'id,kind,cardId,name,amountCents,date,firstDue,installments'+(Object.hasOwn(r,'dueDay')?',dueDay':''));if(Object.hasOwn(r,'dueDay'))day(r.dueDay);assertEntityId(r.cardId);if(!cards.has(r.cardId))throw new Error('Cartão não encontrado.');name(r.name);assertIsoDate(r.date);assertIsoDate(r.firstDue);if(r.firstDue<r.date)throw new Error('Vencimento anterior à compra.');count(r.installments);splitInstallments(money(r.amountCents),r.installments);break;
    case 'allocation':fields(r,'id,kind,target,eventId,amountCents');assertEntityId(r.eventId);if(typeof r.target!=='string'||!liabilityDues(result).some(d=>d.id===r.target))throw new Error('Obrigação não encontrada.');money(r.amountCents);if(result.some(x=>x.kind==='allocation'&&x.eventId===r.eventId&&x.target===r.target))throw new Error('Vínculo repetido.');break;
    case 'renegotiation':{
     fields(r,'id,kind,debtId,previousId,previousCents,totalCents,firstDue,installments,date,reason');
@@ -66,7 +66,7 @@ export function liabilityDues(records:LiabilityRecord[]):LiabilityDue[]{
   const installments=splitInstallments(total,r.installments);
   installments.forEach((amountCents,i)=>{
    const card=r.kind==='purchase'?records.find((c):c is Card=>c.kind==='card'&&c.id===r.cardId):undefined;
-   const date=i===0?r.firstDue:dueDate(addMonths(r.firstDue.slice(0,7),i),card?.dueDay??Number(r.firstDue.slice(8)));
+   const date=i===0?r.firstDue:dueDate(addMonths(r.firstDue.slice(0,7),i),(r.kind==='purchase'?r.dueDay:undefined)??card?.dueDay??Number(r.firstDue.slice(8)));
    if(r.kind==='debt')dues.push({id:r.id+':'+i,groupId:r.id,name:r.name,date,amountCents,kind:'debt'});
    else if(r.kind==='renegotiation')dues.push({id:r.id+':'+i,groupId:r.debtId,name:records.find((c):c is Debt=>c.kind==='debt'&&c.id===r.debtId)?.name??'Dívida',date,amountCents,kind:'debt'});
    else{
