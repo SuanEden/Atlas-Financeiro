@@ -83,3 +83,6 @@ Visão geral, Orçamento, Dívidas, Cartões e Metas (indicada como futura). Nav
 
 ## v0.7.1 — correção da publicação
 A v0.7.0 teve 369 testes unitários aprovados e um ignorado, mas não foi publicada por erros de inferência de tipos no teste de abas e seletor ambíguo do backup de orçamento após centralização. Corrige ambos sem modificar os dados financeiros ou reduzir a cobertura dos testes. Nova validação necessária.
+
+## v0.7.2 — abertura com lamparina
+Animação original aprovada pelo usuário, baseada na lamparina bíblica em pixel art. GIF otimizado para abertura (96 × 60, seis quadros, 4384 bytes), substitui a arte compartilhada anteriormente. Mantém pré-carregamento local, preferência por movimento reduzido e liberação imediata após carregamento. Sem alterações financeiras ou de autenticação.

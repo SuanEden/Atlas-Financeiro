@@ -2,8 +2,8 @@
 .atlas-opening-inner{width:min(100%,340px);display:grid;justify-items:center;gap:12px}
 .atlas-opening-brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-.04em}
 .atlas-opening-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#c5ff43;color:#17200e;font-weight:900}
-.atlas-opening-art{width:100%;height:clamp(110px,30vh,176px);display:grid;place-items:center;background:radial-gradient(ellipse,rgba(161,208,55,.12),transparent 68%)}
-.atlas-opening-art img{width:min(320px,88vw);max-height:100%;object-fit:contain;image-rendering:pixelated}
+.atlas-opening-art{width:100%;height:clamp(110px,30vh,176px);display:grid;place-items:center;background:none}
+.atlas-opening-art img{width:auto;height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated;border-radius:14px}
 .atlas-opening strong{font-size:15px;letter-spacing:-.02em}
 .atlas-opening p{font-size:13px;line-height:1.5;color:#a7aea1;margin:0}
 .atlas-opening-track{width:132px;height:3px;background:#303a24;border-radius:99px;overflow:hidden;margin-top:8px}
