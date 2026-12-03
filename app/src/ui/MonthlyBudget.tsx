@@ -1,7 +1,6 @@
 import {useState} from 'react';
 import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
 import {budgetConflict,type BudgetSyncView} from './use-budget-sync';
-import {BudgetBackupPanel} from './BudgetBackupPanel';
 import {financialMonthPeriod} from './financial-view';
 
 type Revision={categoryId:string;month:string;limitCents:string|null;recordedAt:string};
@@ -44,9 +43,6 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    localStorage.setItem(storageKey,JSON.stringify(next));setHistory(next);if(clear)setValue('');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o orçamento local.');}
  }
- function exportLimits(){
-  try{const data=load(storageKey);const url=URL.createObjectURL(new Blob([JSON.stringify({format:'atlas-budget-v2',localHistory:data,cloudHistory:undefined},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='atlas-orcamentos-locais.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setError('Não foi possível exportar os limites locais.');}
- }
  return <section className="flow-section monthly-budget" aria-labelledby="budget-title">
   <div className="section-heading"><div><p className="section-kicker">Planejamento · {sync?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><label className="period-filter">Mês <input aria-label="Mês do orçamento" type="month" value={month} onChange={e=>{setMonth(e.target.value||today.slice(0,7));setCategory('');setValue('');}}/></label></div>
   <p className="form-note">{sync?'Limites confirmados ficam disponíveis offline após a primeira consulta. Alterações locais aguardam confirmação da nuvem; conflitos exigem revisão.':'Limites são salvos apenas neste navegador, separados dos lançamentos.'} Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
@@ -71,7 +67,15 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    </article>;
   })}</div>}
   <details className="budget-history"><summary>Histórico de limites · {history.filter(r=>r.month===month).length} alterações</summary>{history.filter(r=>r.month===month).slice().reverse().map((r,i)=><p key={i}>{labelFor(r.categoryId)} · {r.limitCents===null?'Limite removido':formatBRL(BigInt(r.limitCents))} · {new Date(r.recordedAt).toLocaleString('pt-BR')}</p>)}</details>
-  <button type="button" className="button button--secondary" onClick={exportLimits} disabled={!!initial.error}>{sync?'Exportar histórico local anterior':'Exportar histórico de orçamento'}</button>
-  {sync?<BudgetBackupPanel sync={sync}/>:null}
+  <p className="form-note">Exportação e recuperação disponíveis na Central de dados.</p>
  </section>;
+}
+
+export function LocalBudgetExport({ownerId,serverId,legacy}:{ownerId:string;serverId?:string;legacy:boolean}){
+ const [error,setError]=useState('');
+ function exportLimits(){
+  setError('');
+  try{const key='atlas:budget-draft:v1:'+encodeURIComponent(serverId??'local')+':'+ownerId;const data=load(key);const url=URL.createObjectURL(new Blob([JSON.stringify({format:'atlas-budget-v2',localHistory:data},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='atlas-orcamentos-locais.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setError('Não foi possível exportar os limites locais.');}
+ }
+ return <details className="budget-backup"><summary>{legacy?'Histórico local anterior de orçamento':'Orçamentos locais'}</summary><p className="form-note">Exporta o histórico local em JSON. Não substitui a cópia de orçamento sincronizada.</p><button type="button" className="button button--secondary" onClick={exportLimits}>Exportar histórico local</button>{error?<p role="alert" className="form-error">{error}</p>:null}</details>;
 }

@@ -77,3 +77,6 @@ Módulo em Planejamento, inicialmente local e explicitamente separado do ledger.
 
 ## v0.6.1 — correção de tipos e vencimentos
 A v0.6.0 teve 367 testes unitários aprovados e um ignorado, mas falhou no typecheck da busca pelo nome do cartão. Corrige a discriminação de tipo, preserva o dia de vencimento dos cartões após meses curtos, respeita o primeiro vencimento informado e testa persistência/backup, isolamento e recusa de substituição. CI final pendente.
+
+## v0.7.0 — Planejamento em áreas dedicadas
+Visão geral, Orçamento, Dívidas, Cartões e Metas (indicada como futura). Navegação acessível por teclado e responsiva. Dívidas e cartões usam os mesmos registros locais e vínculos, separados na apresentação; cadastros e pagamentos em diálogos. Backups locais de compromissos e orçamentos, além do backup de orçamento sincronizado, acessíveis na Central de dados. Nenhuma alteração no ledger, armazenamento ou sincronização. Corrige escopo dos testes de indicadores e atualiza fluxos de navegador. Sincronização de compromissos, conciliação e metas ainda pendentes.

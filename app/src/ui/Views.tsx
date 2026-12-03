@@ -2,8 +2,8 @@ import type { BudgetSyncView } from './use-budget-sync';
 import {BudgetBackupPanel} from './BudgetBackupPanel';
 import { CategoryLibrary } from './CategoryLibrary';
 import { classificationQueue } from './classification';
-import {LiabilityPanel} from './LiabilityPanel';
-import { MonthlyBudget } from './MonthlyBudget';
+import {LiabilityPanel,LiabilityBackupPanel} from './LiabilityPanel';
+import { MonthlyBudget,LocalBudgetExport } from './MonthlyBudget';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
 import { FinanceCharts } from './FinanceCharts';
@@ -23,6 +23,11 @@ import {
   RefreshCcw,
   ShieldCheck,
   WalletCards,
+  LayoutDashboard,
+  Target,
+  CreditCard,
+  CalendarDays,
+  PieChart,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
@@ -407,6 +412,8 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
         {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
+        <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
+        <LiabilityBackupPanel key={(serverId??'local')+':'+userId} ownerId={userId} {...(serverId?{serverId}:{})}/>
       </DataAction>
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
@@ -471,12 +478,20 @@ export type { Page };
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
 export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView}) {
   const [month,setMonth]=useState(today.slice(0,7));
+  const tabs=[{id:'overview',label:'Visão geral',Icon:LayoutDashboard},{id:'budget',label:'Orçamento',Icon:PieChart},{id:'debt',label:'Dívidas',Icon:CalendarDays},{id:'cards',label:'Cartões',Icon:CreditCard},{id:'goals',label:'Metas',Icon:Target}] as const;
+  const [tab,setTab]=useState<(typeof tabs)[number]['id']>('overview');
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
   const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
   return <section className="page-content planning-page" aria-label="Planejamento financeiro">
     <PageHeading title="Planejamento financeiro" subtitle="Organize suas previsões e acompanhe os compromissos dos próximos seis meses." />
-    <section className="flow-section" aria-labelledby="planning-summary-title">
+    <div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento" onKeyDown={event=>{
+      const index=tabs.findIndex(item=>item.id===tab);
+      const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+      if(next>=0){event.preventDefault();const id=tabs[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
+    }}>{tabs.map(({id,label,Icon})=><button key={id} type="button" id={'planning-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
+    <div role="tabpanel" id={'planning-panel-'+tab} aria-labelledby={'planning-tab-'+tab} className="planning-tab-panel">
+    {tab==='overview'?<section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <label className="period-filter">Mês inicial <input aria-label="Mês inicial do planejamento" type="month" value={month} onChange={event=>setMonth(event.target.value||today.slice(0,7))}/></label>
       </div>
@@ -493,8 +508,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    </section>
-    <LiabilityPanel key={(serverId??'local')+':'+ownerId} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>
-    <MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>
+    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<section className="flow-section planning-goals" aria-labelledby="planning-goals-title"><div className="section-heading"><h2 id="planning-goals-title">Metas financeiras</h2></div><div className="compact-empty"><Target size={32}/><strong>Planeje suas conquistas</strong><p>Cadastro e acompanhamento de metas previstos para uma próxima entrega.</p></div></section>}
+    </div>
   </section>;
 }

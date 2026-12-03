@@ -1981,3 +1981,30 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .budget-cloud-status{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0}.budget-pending{display:grid;gap:8px;margin:14px 0}.budget-pending h3{font-size:.9rem}.budget-pending .budget-row p{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}.budget-backup{width:100%;min-width:0;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px}.budget-backup summary{cursor:pointer;font-weight:650;min-height:30px}.budget-backup .recovery-file{display:grid;gap:6px;margin:14px 0;min-width:0}.budget-backup input[type=file]{max-width:100%;min-width:0}.budget-backup .button{max-width:100%;white-space:normal}.budget-backup .recovery-confirm{display:flex;gap:8px;align-items:flex-start}.budget-backup .recovery-confirm input{flex:none}@media(max-width:420px){.budget-cloud-status button,.budget-pending .button,.budget-backup .button{width:100%;min-height:44px}.budget-backup{padding:10px}.budget-cloud-status span{overflow-wrap:anywhere}}
 
 .liabilities-panel{margin-top:24px;min-width:0}.liability-action{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}.liability-action>summary{cursor:pointer;font-weight:650;min-height:32px;overflow-wrap:anywhere}.liability-action .budget-row{margin-top:10px}.liability-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px;align-items:end;min-width:0}.liability-form label{display:grid;gap:6px;min-width:0;font-size:.8rem;color:var(--muted)}.liability-form input,.liability-form select{box-sizing:border-box;min-width:0;width:100%;max-width:100%;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit}.liability-form .button,.liability-action .button{max-width:100%;white-space:normal}.liability-due{min-width:0}.liability-due span{min-width:0;overflow-wrap:anywhere}.liability-action input[type=file]{max-width:100%;min-width:0}@media(max-width:760px){.liability-form{grid-template-columns:minmax(0,1fr)}.liability-form input,.liability-form select{min-height:44px;font-size:16px}.liability-form .button,.liability-action .button{width:100%;min-height:44px}.liability-action{padding:10px}}
+
+/* Planning workspace: one focused panel, shared desktop/mobile navigation. */
+.app-shell .planning-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:5px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:0 0 24px;min-width:0}
+.app-shell .planning-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:46px;padding:10px 8px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:.85rem;font-weight:650;cursor:pointer}
+.app-shell .planning-tabs button svg{flex:none}
+.app-shell .planning-tabs button[aria-selected=true]{background:var(--accent-soft);border-color:var(--line);color:var(--accent-dark)}
+.app-shell .planning-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.app-shell .planning-tab-panel{min-width:0}
+.app-shell .planning-tab-panel>.flow-section{margin-top:0}
+.app-shell .liability-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;min-width:0}
+.app-shell .liability-action h3{font-size:1rem;margin:0 0 12px}
+.app-shell .liability-action .liability-toolbar h3{margin:0}
+.app-shell .liability-action .liability-toolbar{margin-bottom:12px}
+.app-shell .dialog-sheet .liability-form{padding:18px;margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-shell .liability-form .dialog-actions,.app-shell .liability-form>.form-error{grid-column:1/-1}
+.app-shell .planning-goals .compact-empty{display:grid;justify-items:center;gap:10px;padding:42px 16px;text-align:center}
+.app-shell .planning-goals .compact-empty svg{color:var(--accent-dark)}
+@media(max-width:760px){
+ .app-shell .planning-tabs{gap:3px;padding:4px;margin-bottom:18px}
+ .app-shell .planning-tabs button{flex-direction:column;gap:5px;font-size:.68rem;padding:8px 2px;min-height:58px;white-space:nowrap}
+ .app-shell .planning-tabs button svg{width:18px;height:18px}
+ .app-shell .liability-toolbar{width:100%}
+ .app-shell .liability-toolbar .button{flex:1 1 110px;min-height:44px}
+ .app-shell .dialog-sheet .liability-form{grid-template-columns:minmax(0,1fr);padding:16px}
+ .app-shell .dialog-sheet .liability-form input,.app-shell .dialog-sheet .liability-form select{font-size:16px}
+}
+@media(max-width:360px){.app-shell .planning-tabs button{font-size:.62rem;letter-spacing:-.025em}}
