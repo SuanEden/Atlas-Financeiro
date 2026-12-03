@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { RemoteApp } from '../src/remote/RemoteApp';
 import { RemoteController } from '../src/remote/controller';
 import { SyncFailure, type SyncTransport } from '../src/sync/engine';
+import type {BudgetRevision,BudgetChange} from '../src/application/budget-port';
 import type { AuthPort } from '../src/auth/supabase-adapter';
 import { jsonDigest, type ChangeBatch, type SyncEnvelope } from '../src/sync/protocol';
 import type { LocalFinancialState } from '../src/domain';
@@ -27,7 +28,21 @@ const transport:SyncTransport={
     return {protocolVersion:1,userId:owner,after,through:end,cursor:end,batches:rows.filter((row)=>BigInt(row.revision)>BigInt(after)&&BigInt(row.revision)<=BigInt(end))};
   },
 };
+const budgetEnabled=new URLSearchParams(location.search).get('budget')==='1';
+const budgets=():BudgetRevision[]=>JSON.parse(localStorage.getItem('synthetic-remote-budgets')??'[]');
 const auth:AuthPort={
+  ...(budgetEnabled?{
+    async readBudgets(){if(localStorage.getItem('synthetic-offline'))throw new Error('Offline');return budgets();},
+    async appendBudget(change:BudgetChange){
+      if(localStorage.getItem('synthetic-offline'))throw new Error('Offline');
+      const rows=budgets(),same=rows.find(r=>r.id===change.id);
+      if(same)return rows;
+      const previous=[...rows].reverse().find(r=>r.categoryId===change.categoryId&&r.month===change.month);
+      if((previous?.id??null)!==change.previousId)throw new Error('Conflict');
+      rows.push({id:change.id,categoryId:change.categoryId,month:change.month,limitCents:change.limitCents,recordedAt:new Date().toISOString()});
+      localStorage.setItem('synthetic-remote-budgets',JSON.stringify(rows));return rows;
+    }
+  }:{}),
   async verify() {
     if(localStorage.getItem('synthetic-offline'))throw new SyncFailure('offline','SYNTHETIC_OFFLINE');
     if(!localStorage.getItem('synthetic-signed-in'))throw new SyncFailure('login_required','SYNTHETIC_NO_SESSION');

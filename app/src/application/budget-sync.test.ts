@@ -3,7 +3,7 @@ import {describe,it,expect,afterEach,vi} from 'vitest';
 import {BudgetStore,budgetConflict,syncBudgets} from './budget-sync';
 import type {BudgetRevision,BudgetPort} from './budget-port';
 const stores:BudgetStore[]=[];
-const open=(owner=crypto.randomUUID(),device='default')=>{const s=new BudgetStore(owner,'synthetic-test',device);stores.push(s);return s;};
+const open=(owner:string=crypto.randomUUID(),device='default')=>{const s=new BudgetStore(owner,'synthetic-test',device);stores.push(s);return s;};
 afterEach(()=>stores.splice(0).forEach(s=>s.close()));
 const revision=(categoryId:string,limitCents:string):BudgetRevision=>({id:crypto.randomUUID(),categoryId,month:'2026-12',limitCents,recordedAt:'2026-12-03T12:00:00.000Z'});
 function remote(initial:BudgetRevision[]=[]):BudgetPort{

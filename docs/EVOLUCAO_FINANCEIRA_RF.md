@@ -68,3 +68,6 @@ Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, 
 
 ## v0.5.1 — recuperação compatível e correção da interface
 A recuperação aceita também histórico confirmado local que contenha integralmente a história da cópia (por exemplo, dispositivo recém-associado já atualizado pela nuvem). Acrescenta pendências por ID, reconhece recibos já existentes, preserva conflitos e recusa colisões; nunca substitui a base ou uma pendência diferente. Corrige o estado do botão Remover limite e reforça a autorização imediatamente antes de transmitir.
+
+## v0.5.2 — homologação de orçamento offline
+A v0.5.1 teve 362 testes unitários aprovados e um ignorado, mas falhou no typecheck de um auxiliar de teste por inferência de tipo de UUID. Corrige a anotação e acrescenta teste Playwright desktop/mobile com servidor sintético: fila offline, recarga, reconexão e exportação da cópia confirmada. Resultados finais devem ser verificados no CI.

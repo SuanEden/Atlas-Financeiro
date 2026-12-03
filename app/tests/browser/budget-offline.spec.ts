@@ -1,0 +1,50 @@
+import {expect,test,type Page} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+async function navigate(page:Page,name:'Categorias'|'Planejamento'|'Central de dados'){
+ const mobile=(page.viewportSize()?.width??1280)<761;
+ if(mobile){
+  await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
+  await page.locator('.more-menu > button').filter({hasText:name}).click();
+ }else await page.getByRole('button',{name,exact:true}).click();
+}
+test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia confirmada',async({page})=>{
+ await page.route('**/src/main.tsx',route=>route.fulfill({contentType:'application/javascript',body:"import '/tests/auth-browser-entry.tsx';"}));
+ await page.goto('/?budget=1');
+ await page.getByRole('button',{name:'Entrar com Google',exact:true}).click();
+ await page.getByRole('checkbox',{name:/Conferi a conta/}).check();
+ await page.getByRole('button',{name:'Iniciar uma base vazia'}).click();
+ await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+ await navigate(page,'Categorias');
+ await page.getByRole('button',{name:'Nova categoria',exact:true}).click();
+ await page.getByRole('dialog').getByLabel('Nome',{exact:true}).fill('Mercado sintético');
+ await page.getByRole('dialog').getByRole('button',{name:'Criar categoria',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await navigate(page,'Planejamento');
+ await expect(page.getByText('Histórico local recebido',{exact:true})).toBeVisible();
+ await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).expireAndDisconnect();});
+ await expect(page.getByText('Cópia local · offline',{exact:true})).toBeVisible();
+ await page.getByLabel('Categoria do orçamento').selectOption({label:'Mercado sintético'});
+ await page.getByLabel('Limite mensal',{exact:true}).fill('250,00');
+ await page.getByRole('button',{name:'Salvar limite',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Alterações aguardando confirmação'})).toBeVisible();
+ await expect(page.locator('.budget-pending')).toContainText('R$ 250,00');
+ expect(await page.evaluate(()=>localStorage.getItem('synthetic-remote-budgets'))).toBeNull();
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+ await navigate(page,'Planejamento');
+ await expect(page.locator('.budget-pending')).toContainText('R$ 250,00');
+ await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).reconnect();});
+ await expect(page.locator('.budget-pending')).toHaveCount(0);
+ await expect(page.locator('.budget-rows')).toContainText('R$ 250,00');
+ await navigate(page,'Central de dados');
+ await page.locator('.data-action--export > summary').click();
+ await page.locator('.budget-backup > summary').click();
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Baixar backup de orçamentos',exact:true}).click();
+ const file=JSON.parse(readFileSync((await (await download).path())!,'utf8'));
+ expect(file.format).toBe('atlas-budget-sync-backup');
+ expect(file.snapshot.confirmed).toHaveLength(1);
+ expect(file.snapshot.confirmed[0].limitCents).toBe('25000');
+ expect(file.snapshot.pending).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
