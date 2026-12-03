@@ -25,3 +25,11 @@ RF-05/RF-06, implementação parcial: filtros de conta/categoria, fila de despes
 
 ## v0.4.3 — Central de categorias
 Biblioteca selecionável com criação de pais e filhos, reuso de equivalentes, busca, indicadores e atalho para revisão. Ativação das migrações V4 existentes no servidor oficial após ensaio transacional de edição, replay e pull revertido. Nenhum lançamento alterado. Edição e arquivamento exigem a autorização online existente; homologação de dois dispositivos ainda pendente. Reclassificação financeira em lote permanece pendente: não usar estornos para mudar categorias.
+
+
+## v0.4.4 — experiência móvel integral
+- Ajuste do cabeçalho e da identificação de versão para larguras de 320 a 760 px, preservando o acesso à versão e o botão de aparência.
+- Biblioteca de categorias organizada em grupos expansíveis; subcategoria selecionada marca visualmente sua categoria superior. Pais e descendentes podem ser desmarcados sem perder outras seleções.
+- Cartões de resumo, central de dados, revisão de categorias, ações de categorias, menus e formulários adaptados a toque e largura estreita. Campos editáveis usam fonte de 16 px para evitar zoom automático no Safari móvel.
+- Testes Playwright dedicados para navegação entre todas as áreas, ausência de rolagem horizontal em 320/360/390/430 px, criação de conta, importação da biblioteca e formulários no celular.
+- Sem mudança no modelo financeiro, lançamentos, regras de sincronização ou identidade visual aprovada. Resultado dos pipelines deve ser registrado após execução.

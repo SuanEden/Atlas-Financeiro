@@ -32,3 +32,17 @@ export function resolveLibrarySelection(keys:readonly string[]):CategoryTemplate
  for(const t of categoryLibrary)if(selected.has(t.key)&&t.parentKey)selected.add(t.parentKey);
  return categoryLibrary.filter(t=>selected.has(t.key));
 }
+
+export function toggleLibrarySelection(keys:readonly string[],key:string):string[]{
+ const target=categoryLibrary.find(template=>template.key===key);
+ if(!target)throw new Error('Categoria sugerida inválida.');
+ const selected=new Set(keys);
+ if(selected.has(key)){
+  selected.delete(key);
+  if(!target.parentKey)for(const child of categoryLibrary)if(child.parentKey===key)selected.delete(child.key);
+ }else{
+  selected.add(key);
+  if(target.parentKey)selected.add(target.parentKey);
+ }
+ return categoryLibrary.filter(template=>selected.has(template.key)).map(template=>template.key);
+}

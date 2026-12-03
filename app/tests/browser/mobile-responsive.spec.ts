@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function openMore(page:Page){
+  await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
+}
+async function openMoreDestination(page:Page,destination:'Contas'|'Categorias'|'Central de dados'|'Investimentos'|'Planejamento'){
+  await openMore(page);
+  if(destination==='Investimentos'||destination==='Planejamento'){
+    await page.locator('.more-menu > button').filter({hasText:destination}).click();
+  }else{
+    await page.getByRole('button',{name:destination,exact:true}).click();
+  }
+}
+async function expectNoMobileOverflow(page:Page,label:string){
+  const metrics=await page.evaluate(()=>{
+    const width=document.documentElement.clientWidth;
+    const selectors=['.topbar','.page-content','.bottom-nav','.dialog-sheet'];
+    const outside=[...document.querySelectorAll<HTMLElement>(selectors.join(','))].filter(element=>{
+      const rect=element.getBoundingClientRect();
+      return rect.left < -1 || rect.right > width+1;
+    }).map(element=>element.className);
+    return {width,scrollWidth:document.documentElement.scrollWidth,outside};
+  });
+  expect(metrics.scrollWidth, label+' document width').toBeLessThanOrEqual(metrics.width+1);
+  expect(metrics.outside, label+' clipped layout elements').toEqual([]);
+}
+
+test('todas as áreas principais se adaptam a larguras móveis sem rolagem horizontal',async({page},testInfo)=>{
+  test.skip(testInfo.project.name!=='mobile-edge','Somente interface móvel');
+  await page.goto('/');
+  const nav=page.getByRole('navigation',{name:'Navegação móvel'});
+  for(const width of [320,360,390,430]){
+    await page.setViewportSize({width,height:844});
+    await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Início '+width);
+    await nav.getByRole('button',{name:'Extrato',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Movimentações'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Movimentações '+width);
+    await openMoreDestination(page,'Contas');
+    await expect(page.getByRole('heading',{name:'Contas'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Contas '+width);
+    await openMoreDestination(page,'Investimentos');
+    await expect(page.getByRole('heading',{name:'Investimentos'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Investimentos '+width);
+    await openMoreDestination(page,'Planejamento');
+    await expect(page.getByRole('heading',{name:'Planejamento'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Planejamento '+width);
+    await openMoreDestination(page,'Categorias');
+    await expect(page.getByRole('heading',{name:'Categorias'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Categorias '+width);
+    await openMoreDestination(page,'Central de dados');
+    await expect(page.getByRole('heading',{name:'Central de dados'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Central de dados '+width);
+  }
+});
+
+test('formulários e biblioteca de categorias continuam utilizáveis em 320 px',async({page},testInfo)=>{
+  test.skip(testInfo.project.name!=='mobile-edge','Somente interface móvel');
+  await page.goto('/');
+  await page.setViewportSize({width:320,height:844});
+  await openMoreDestination(page,'Contas');
+  await page.getByRole('button',{name:'Nova conta'}).click();
+  const accountDialog=page.getByRole('dialog');
+  await expect(accountDialog).toBeVisible();
+  const accountBounds=await accountDialog.boundingBox();
+  expect(accountBounds?.x).toBeGreaterThanOrEqual(-1);
+  expect(accountBounds?.width).toBeLessThanOrEqual(320);
+  await accountDialog.getByLabel('Nome da conta').fill('Conta móvel');
+  await accountDialog.getByRole('button',{name:'Criar conta'}).click();
+  await expect(accountDialog).toHaveCount(0);
+
+  await openMoreDestination(page,'Categorias');
+  await page.locator('.category-library > summary').click();
+  const group=page.locator('.category-library-group').filter({hasText:'Alimentação'});
+  await group.locator('summary').click();
+  await group.getByLabel('Mercado').check();
+  await expect(group.getByLabel('Alimentação')).toBeChecked();
+  await page.getByRole('button',{name:'Adicionar selecionadas'}).click();
+  await expect(page.locator('.category-list')).toContainText('Alimentação');
+  await expect(page.locator('.category-list')).toContainText('Mercado');
+  const actionHeights=await page.locator('.category-list .entity-action').evaluateAll(elements=>elements.map(element=>element.getBoundingClientRect().height));
+  expect(actionHeights.length).toBeGreaterThan(0);
+  expect(actionHeights.every(height=>height>=44)).toBe(true);
+  await expectNoMobileOverflow(page,'Biblioteca de categorias');
+
+  await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Novo lançamento'}).click();
+  const transactionDialog=page.getByRole('dialog');
+  await expect(transactionDialog).toBeVisible();
+  const transactionBounds=await transactionDialog.boundingBox();
+  expect(transactionBounds?.x).toBeGreaterThanOrEqual(-1);
+  expect(transactionBounds?.width).toBeLessThanOrEqual(320);
+  const inputFont=await transactionDialog.getByLabel('Valor em reais').evaluate(element=>getComputedStyle(element).fontSize);
+  expect(Number.parseFloat(inputFont)).toBeGreaterThanOrEqual(16);
+  await expectNoMobileOverflow(page,'Formulário de lançamento');
+  await page.keyboard.press('Escape');
+  await expect(transactionDialog).toHaveCount(0);
+});
