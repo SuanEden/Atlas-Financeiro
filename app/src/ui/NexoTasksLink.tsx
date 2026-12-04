@@ -29,8 +29,8 @@ export function NexoTasksLink({ placement }: { placement: keyof typeof appearanc
   return (
     <a className={appearance.linkClass} href={nexoTasksUrl} target="_blank" rel="noopener noreferrer"
       aria-label="Nexo Tasks, abre em nova aba">
-      <span><ListTodo size={appearance.iconSize} aria-hidden="true" /></span>
-      <span>Nexo Tasks</span>
+      <span className={placement==='quickAction'?'quick-action-icon':placement==='menu'?'more-menu-icon':undefined}><ListTodo size={appearance.iconSize} aria-hidden="true" /></span>
+      <span className="nexo-link-copy">{placement==='menu'?<><strong>Nexo Tasks</strong><small>Organize suas tarefas e projetos</small></>:<>Nexo Tasks</>}</span>
       <ArrowUpRight className={appearance.arrowClass} size={appearance.arrowSize} aria-hidden="true" />
     </a>
   );

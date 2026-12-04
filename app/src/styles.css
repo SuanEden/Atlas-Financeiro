@@ -2110,3 +2110,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 /* The static entry and React access shell share the identical Midnight stylesheet. */
 #atlas-initial-opening[hidden],#atlas-initial-opening [hidden]{display:none!important}
 #atlas-initial-opening .brand-mark{display:grid;place-items:center}
+
+/* Mobile Nexo shortcut: integrate the external link with the existing action cards. */
+.app-shell[data-theme] .more-menu>.more-menu-tool{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 17px;min-height:68px;border:1px solid var(--line);border-radius:17px;background:var(--surface);color:var(--ink);box-shadow:var(--atlas-shadow)}
+.more-menu-tool .nexo-link-copy{display:grid;gap:4px;min-width:0}
+.more-menu-tool .nexo-link-copy strong{font-size:.9rem}.more-menu-tool .nexo-link-copy small{font-size:.77rem;color:var(--muted)}.more-menu-tool>svg:last-child{color:var(--muted)}
+@media(max-width:760px){
+ .app-shell .dashboard-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell[data-theme] .dashboard-quick-actions>.dashboard-mobile-tool{display:flex;position:relative;flex-direction:column;justify-content:center;align-items:center;gap:8px;min-width:0;min-height:76px;padding:12px 4px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:.67rem;font-weight:690;line-height:1.2;text-align:center}
+ .app-shell[data-theme] .dashboard-quick-actions>.dashboard-mobile-tool>.quick-action-external{position:absolute;top:9px;right:9px;margin:0;width:12px;height:12px;color:var(--muted)}
+ .app-shell[data-theme] .dashboard-quick-actions>.dashboard-mobile-tool:active,.app-shell[data-theme] .more-menu>.more-menu-tool:active{background:var(--accent-soft);border-color:var(--accent)}
+ .app-shell[data-theme] .more-menu>.more-menu-tool{min-height:58px;padding:12px 14px}
+}

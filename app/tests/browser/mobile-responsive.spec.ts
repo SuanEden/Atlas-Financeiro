@@ -97,3 +97,24 @@ test('formulários e biblioteca de categorias continuam utilizáveis em 320 px',
   await page.keyboard.press('Escape');
   await expect(transactionDialog).toHaveCount(0);
 });
+
+test('Nexo mobile usa cartão integrado e mantém destino externo',async({page},testInfo)=>{
+ test.skip(testInfo.project.name!=='mobile-edge','Somente interface móvel');
+ await page.goto('/');
+ for(const width of [320,390,430]){
+  await page.setViewportSize({width,height:844});
+  await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Início',exact:true}).click();
+  const link=page.locator('.dashboard-mobile-tool');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('target','_blank');
+  await expect(link).toHaveAttribute('href',/^https:\/\/script\.google\.com\//);
+  const bounds=await link.boundingBox();
+  expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  await expectNoMobileOverflow(page,'Nexo '+width);
+  await openMore(page);
+  const menuLink=page.locator('.more-menu-tool');
+  await expect(menuLink).toBeVisible();
+  await expect(menuLink).toHaveAttribute('href',/^https:\/\/script\.google\.com\//);
+  await expectNoMobileOverflow(page,'Nexo menu '+width);
+ }
+});
