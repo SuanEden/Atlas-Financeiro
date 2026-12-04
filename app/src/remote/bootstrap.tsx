@@ -19,7 +19,7 @@ function createRuntime() {
       const ownerId=getOrCreateLocalOwnerId();const store=createLocalFinancialStore(ownerId);
       try {return {ownerId,state:await store.readLocalState()};}finally {store.close();}
     },
-  });
+  },'default',()=>Date.now(),true);
   void controller.start(authReturn);
   return controller;
 }

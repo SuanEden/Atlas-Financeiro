@@ -28,7 +28,7 @@ export class RemoteController {
   #handlingCallback=false;
   #recovering=false;
   readonly #unsubscribeAuth:()=>void;
-  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now()) {
+  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false) {
     this.policy=new SessionPolicy(serverId,storage,now);
     this.#snapshot={session:this.policy.snapshot,loading:true,dataRevision:0,notice:'',syncing:false,store:undefined};
     this.#unsubscribeAuth=auth.onChange((userId)=>{
@@ -52,9 +52,33 @@ export class RemoteController {
         if(authReturn.kind==='error') {this.policy.lock();this.publish({notice:'O retorno do Google não pôde ser validado. Entre novamente.'});return;}
         if(authReturn.kind==='code') {this.#handlingCallback=true;try{await this.auth.callback(authReturn.code);await this.verify(true);}finally{this.#handlingCallback=false;}}
         else await this.verify(false);
+        if(this.autoReceiveExisting)await this.receiveExistingOnAccess();
       } catch {this.policy.expire();this.publish({notice:'Não foi possível confirmar o login. Seus registros locais foram preservados.'});}
       finally {await this.openStore();this.publish({loading:false});}
     })();return this.#initialize;
+  }
+  private async receiveExistingOnAccess():Promise<void> {
+    const session=this.policy.snapshot,store=this.#store;
+    if(!session.onlineVerified||session.blocked||session.canView||!store||!this.#engine)return;
+    const current=()=>this.policy.snapshot.onlineVerified&&this.policy.snapshot.epoch===session.epoch&&this.#store===store;
+    try{
+      const state=await store.read();
+      if(!current()||state.pending.length||!['unbound','join'].includes(state.meta.binding))return;
+      // Probe the authenticated owner's existing feed before changing local binding.
+      // A zero revision is not an existing base. No bootstrap or write is issued.
+      const page=await this.transport.pull(state.meta.cursor,null);
+      if(!current()||page.through==='0')return;
+      await store.prepareJoin();
+      if(!current())return;
+      const result=await this.#engine.run(true);
+      if(!current())return;
+      const received=await store.read();
+      if(!current())return;
+      if(received.meta.binding==='active'&&result==='synced'){
+        this.policy.markAssociated(session.userId);
+        this.publish({dataRevision:this.#snapshot.dataRevision+1,notice:'Base existente recebida com segurança.'});
+      }else this.publish({notice:'Não foi possível concluir a leitura da base existente. Confira as opções de recuperação.'});
+    }catch{if(current())this.publish({notice:'Não foi possível conferir a base existente. Nenhum envio foi realizado.'});}
   }
   async login() {this.publish({notice:'Abrindo acesso Google…'});try {await this.auth.login();}catch{this.publish({notice:'Não foi possível abrir o Google. Confira a conexão e tente novamente.'});}}
   async verify(interactive=false):Promise<void> {
