@@ -1,3 +1,4 @@
+import {CompleteBackupPanel} from './CompleteBackupPanel';
 import {AssetPositionsPanel} from './AssetPositionsPanel';
 import {BankReconciliationBackupPanel} from './BankReconciliationBackupPanel';
 import {PlanningInsights,InvestmentInsights} from './FinancialInsights';
@@ -385,6 +386,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
 export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
+  async function financialBackupJson(){const saved=localStorage.getItem('atlas:pluggy-mappings:v1:'+userId);return exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
   async function downloadBackup() {
     setFailure(undefined);
     try {
@@ -419,6 +421,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
+        {!testMode?<CompleteBackupPanel key={'package:'+(serverId??'local')+':'+userId} ownerId={userId} serverId={serverId??'local'} today={today} finance={financialBackupJson} readState={readState} disabled={busy} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>:null}
         {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
         <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
         {liabilitySync?<LiabilitySyncPanel sync={liabilitySync}/>:null}
