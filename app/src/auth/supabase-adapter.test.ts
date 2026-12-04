@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { adapterFromClient, mapRemoteError, readRemoteConfig } from './supabase-adapter';
 import { consumeAuthReturn } from './callback';
 import type { SyncEnvelope } from '../sync/protocol';
+import {emptyPlan} from '../planning/model';
 
 function sdk() {
   const user={id:crypto.randomUUID(),is_anonymous:false,identities:[{provider:'google'}]};
@@ -37,6 +38,15 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
     f.rpc.mockResolvedValueOnce({data:[card],error:null} as never);
     expect(await f.auth.appendLiabilities!([card as never])).toEqual([card]);
     expect(f.rpc).toHaveBeenLastCalledWith('liability_append_v2',{p_history:[card]});
+  });
+  it('valida identidade e usa compare-and-swap para planejamento pessoal',async()=>{
+    const f=sdk(),document=emptyPlan(f.user.id);
+    f.rpc.mockResolvedValueOnce({data:{revision:0,document:null},error:null} as never);
+    expect(await f.auth.readPlanning!()).toEqual({revision:0,document:null});
+    expect(f.rpc).toHaveBeenLastCalledWith('planning_read',{});
+    f.rpc.mockResolvedValueOnce({data:{revision:1,document,applied:true},error:null} as never);
+    expect(await f.auth.writePlanning!(0,document)).toEqual({revision:1,document,applied:true});
+    expect(f.rpc).toHaveBeenLastCalledWith('planning_compare_swap',{p_expected_revision:0,p_document:document});
   });
   it('usa RPCs versionados para ler e anexar snapshots auxiliares',async()=>{
     const f=sdk(),snapshot={revision:'1',operationId:crypto.randomUUID(),payload:[],recordedAt:'2026-12-04T12:00:00.000Z'};

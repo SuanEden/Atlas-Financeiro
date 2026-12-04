@@ -17,6 +17,13 @@ export function RecoveryPanel({ onRecover, busy }: { onRecover: (json: string) =
       if (file.size > MAX_I2_BACKUP_BYTES) throw new Error('O arquivo excede o limite de 10 MiB.');
       const text = await file.text();
       if (request !== reading.current) return;
+      // Detect independent planning formats before financial validation.
+      let candidate:unknown;
+      try { candidate=JSON.parse(text); } catch { /* financial validator reports malformed JSON */ }
+      if(candidate && typeof candidate==='object' && (
+        ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
+        ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')
+      )) throw new Error('Este arquivo contém planejamento pessoal. Use Mais → Plano pessoal → Importar cópia JSON.');
       const validated = validateI2Backup(text);
       setJson(text); setPreview(validated);
     } catch (reason) { if (request === reading.current) setError(reason instanceof Error ? reason.message : 'Arquivo inválido.'); }
