@@ -1,0 +1,33 @@
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {sqlTestServer} from './sql-test-server';
+let server:Awaited<ReturnType<typeof sqlTestServer>>;
+beforeAll(async()=>{server=await sqlTestServer();},30000);afterAll(async()=>{await server?.close();});
+async function append(owner:string,module:string,expected:string,operation:string,payload:unknown){return server.asUser(owner,async()=>server.db.query<{result:unknown}>('select api.auxiliary_snapshot_append($1,$2::bigint,$3::uuid,$4::jsonb) as result',[module,expected,operation,JSON.stringify(payload)]));}
+describe('snapshots auxiliares privados e versionados',()=>{
+ it('isola por proprietário, usa compare-and-swap e aceita replay idempotente',async()=>{
+  const owner=await server.user(),other=await server.user(),op=crypto.randomUUID();
+  const first=await append(owner,'asset_positions','0',op,[]);
+  expect((first.rows[0]!.result as {revision:string}).revision).toBe('1');
+  const retry=await append(owner,'asset_positions','0',op,[]);
+  expect((retry.rows[0]!.result as {revision:string}).revision).toBe('1');
+  await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[])).rejects.toThrow(/AUXILIARY_REVISION_CONFLICT/);
+  const hidden=await server.asUser(other,()=>server.db.query<{result:unknown}>("select api.auxiliary_snapshot_list('asset_positions') as result"));
+  expect(hidden.rows[0]?.result).toBeNull();
+  const own=await server.asUser(owner,()=>server.db.query<{result:{revision:string;payload:unknown}}> ("select api.auxiliary_snapshot_list('asset_positions') as result"));
+  expect(own.rows[0]?.result).toMatchObject({revision:'1',payload:[]});
+ });
+ it('recusa módulo, estrutura ou payload incompatíveis',async()=>{
+  const owner=await server.user();
+  await expect(append(owner,'unknown','0',crypto.randomUUID(),[])).rejects.toThrow();
+  await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{id:'not-a-uuid'}])).rejects.toThrow();
+  await expect(append(owner,'card_payment_links','0',crypto.randomUUID(),[{paymentId:'p'}])).rejects.toThrow();
+ });
+ it('mantém histórico append-only e nega escrita a conta sem autorização',async()=>{
+  const owner=await server.user(),denied=await server.user(false),op=crypto.randomUUID();
+  await append(owner,'card_payment_links','0',op,[]);
+  await expect(server.asUser(owner,()=>server.db.exec("update atlas_private.auxiliary_snapshots set payload='[]'::jsonb where user_id='"+owner+"'"))).rejects.toThrow();
+  await expect(server.asUser(owner,()=>server.db.exec("delete from atlas_private.auxiliary_snapshots where user_id='"+owner+"'"))).rejects.toThrow();
+  await expect(append(denied,'asset_positions','0',crypto.randomUUID(),[])).rejects.toThrow();
+  await server.db.exec('set role anon');try{await expect(server.db.query("select api.auxiliary_snapshot_list('asset_positions')")).rejects.toThrow(/permission denied/);}finally{await server.db.exec('reset role');}
+ });
+});
