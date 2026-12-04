@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {
  syncAuxiliarySnapshot,enableAuxiliarySnapshotSync,resolveAuxiliarySnapshotConflict,
- type AuxiliarySnapshotPort,type AuxiliarySnapshotAdapter,
+ type AuxiliarySnapshotPort,type AuxiliarySnapshotAdapter,type AuxiliarySnapshot,type AuxiliarySnapshotModule,
 } from './auxiliary-snapshot';
 type Row={id:string;value:string};
 const validate=(value:unknown):Row[]=>{
@@ -9,18 +9,20 @@ const validate=(value:unknown):Row[]=>{
  return value as Row[];
 };
 function setup(initial:Row[]=[]){
- const map=new Map<string,string>([['local',JSON.stringify(initial)]]),storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)},removeItem:(k:string)=>map.delete(k)} as Storage;
+ const map=new Map<string,string>([['local',JSON.stringify(initial)]]),storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)},removeItem:(k:string)=>{map.delete(k);}} as unknown as Storage;
  const adapter:AuxiliarySnapshotAdapter<Row[]>={empty:[],readLocal:()=>validate(JSON.parse(storage.getItem('local')??'[]')),writeLocal:rows=>storage.setItem('local',JSON.stringify(rows)),validate,identity:r=>r.id};
- let remote:{revision:string;operationId:string;payload:Row[];recordedAt:string}|null=null;
- const port:AuxiliarySnapshotPort={read:vi.fn(async()=>remote),append:vi.fn(async(_module,expected,operationId,payload)=>{
+ let remote:AuxiliarySnapshot|null=null;
+ const read=vi.fn(async()=>remote);
+ const append=vi.fn(async(_module:AuxiliarySnapshotModule,expected:string,operationId:string,payload:unknown):Promise<AuxiliarySnapshot>=>{
   if(remote?.operationId===operationId){if(JSON.stringify(remote.payload)!==JSON.stringify(payload))throw new Error('OPERATION_REUSED');return remote;}
   if(BigInt(remote?.revision??'0')!==BigInt(expected))throw new Error('AUXILIARY_REVISION_CONFLICT');
-  remote={revision:String(BigInt(expected)+1n),operationId,payload:validate(payload),recordedAt:'2026-12-04T12:00:00.000Z'};return remote;
- })};
+  const next:AuxiliarySnapshot={revision:String(BigInt(expected)+1n),operationId,payload:validate(payload),recordedAt:'2026-12-04T12:00:00.000Z'};remote=next;return next;
+ });
+ const port:AuxiliarySnapshotPort={read,append};
  return {storage,adapter,port,map,getRemote:()=>remote,setRemote:(r:typeof remote)=>{remote=r;}};
 }
 const args=(s:ReturnType<typeof setup>)=>({storage:s.storage,ownerId:'owner',serverId:'server',module:'asset_positions' as const,adapter:s.adapter,port:s.port,canRead:()=>true,canSend:()=>true});
-const snapshot=(revision:string,payload:Row[])=>({revision,operationId:'op-'+revision,payload,recordedAt:'2026-12-04T12:00:00.000Z'});
+const snapshot=(revision:string,payload:Row[]):AuxiliarySnapshot=>({revision,operationId:'op-'+revision,payload,recordedAt:'2026-12-04T12:00:00.000Z'});
 afterEach(()=>vi.restoreAllMocks());
 describe('sincronização de snapshots auxiliares',()=>{
  it('preserva dados locais preexistentes até a ativação explícita',async()=>{

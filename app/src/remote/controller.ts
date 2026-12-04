@@ -118,6 +118,23 @@ export class RemoteController {
    append:async(history)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendLiabilities)throw new Error('Envio não autorizado.');const result=await this.auth.appendLiabilities(history);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
   };
   get budgetPort():BudgetPort|undefined {return this.auth.readBudgets&&this.auth.appendBudget?this.#budgetPort:undefined;}
+  get auxiliarySnapshotPort():AuxiliarySnapshotPort|undefined{return this.auth.readAuxiliarySnapshot&&this.auth.appendAuxiliarySnapshot?this.#auxiliarySnapshotPort:undefined;}
+  #auxiliarySnapshotPort:AuxiliarySnapshotPort={
+   read:async(module:AuxiliarySnapshotModule)=>{
+    const session=this.policy.snapshot;
+    if(!session.onlineVerified||!session.canView||!this.auth.readAuxiliarySnapshot)throw new Error('Sessão não autorizada para consultar snapshots auxiliares.');
+    const result=await this.auth.readAuxiliarySnapshot(module);
+    if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou durante a consulta.');
+    return result;
+   },
+   append:async(module,expectedRevision,operationId,payload)=>{
+    const session=this.policy.snapshot;
+    if(!session.onlineVerified||!session.canTransmit||!this.auth.appendAuxiliarySnapshot)throw new Error('Envio auxiliar não autorizado.');
+    const result=await this.auth.appendAuxiliarySnapshot(module,expectedRevision,operationId,payload);
+    if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou durante o envio.');
+    return result;
+   }
+  };
   #budgetPort:BudgetPort={
     read:async()=>{
       const session=this.policy.snapshot;
