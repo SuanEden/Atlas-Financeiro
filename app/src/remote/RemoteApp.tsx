@@ -3,7 +3,7 @@ import {AccessShell} from '../ui/AccessShell';
 import {ConnectedCardsPanel} from './ConnectedCardsPanel';
 import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FinancialWorkspace } from '../App';
 import {useLiabilitySync} from '../ui/use-liability-sync';
 import {useBudgetSync} from '../ui/use-budget-sync';
@@ -42,6 +42,11 @@ function AccessGate({controller}:{controller:RemoteController}) {
   const [preview,setPreview]=useState<Awaited<ReturnType<RemoteController['previewLocalSource']>>>();
   const [confirmed,setConfirmed]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [redirecting,setRedirecting]=useState(false);
+  const [loginTimedOut,setLoginTimedOut]=useState(false);
+  const loginAttempt=useRef(false);
+  useEffect(()=>{if(!redirecting)return;const timer=window.setTimeout(()=>{loginAttempt.current=false;setRedirecting(false);setLoginTimedOut(true);},10000);return()=>window.clearTimeout(timer);},[redirecting]);
+  async function enterGoogle(){if(loginAttempt.current)return;loginAttempt.current=true;setRedirecting(true);setLoginTimedOut(false);setFailure('');try{await controller.login();if(controller.getSnapshot().notice){loginAttempt.current=false;setRedirecting(false);}}catch{loginAttempt.current=false;setRedirecting(false);setFailure('Não foi possível abrir o Google. Tente novamente.');}}
   const [failure,setFailure]=useState('');
   const [dark]=useState(()=>localStorage.getItem('atlas-financeiro:theme:v2')!=='light');
   const canAssociate=snapshot.session.onlineVerified&&snapshot.session.canTransmit;
@@ -51,9 +56,9 @@ function AccessGate({controller}:{controller:RemoteController}) {
     finally {setBusy(false);}
   }
   return <div data-theme={dark?'dark':'light'}><AccessShell>
-    <p role="status">{snapshot.session.message}</p><p>{snapshot.notice}</p>
+    <p role="status">{snapshot.session.message}</p>{redirecting?<p role="status" className="atlas-login-progress">Abrindo acesso Google…</p>:null}{!redirecting&&!loginTimedOut&&snapshot.notice?<p role="status">{snapshot.notice}</p>:null}{loginTimedOut?<p role="alert">O Google demorou a responder. Tente novamente. Seus dados permanecem preservados.</p>:null}
     {failure?<p role="alert">{failure}</p>:null}
-    {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy} onClick={()=>void run(()=>controller.login())}>Entrar com Google</button>:null}
+    {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy||redirecting} aria-busy={redirecting} onClick={()=>void enterGoogle()}>{redirecting?"Abrindo Google…":loginTimedOut?"Tentar novamente":"Entrar com Google"}</button>:null}
     {snapshot.session.onlineVerified?<button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>:null}
     {snapshot.session.onlineVerified&&!snapshot.session.canTransmit?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
     {canAssociate?<section className="association-panel" aria-label="Associação inicial">
@@ -65,8 +70,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
       {preview?<div><p>{preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações locais. A origem será preservada. Feche abas antigas de I2 antes de copiar.</p><button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.associateLocal(preview.digest))}>Confirmar cópia da base conferida</button></div>:null}
       <button className="text-button" disabled={busy||snapshot.syncing} onClick={()=>void run(()=>controller.sync())}>Retomar associação pendente</button>
     </section>:null}
-    <details open={snapshot.session.onlineVerified||undefined}><summary>Opções de acesso e recuperação</summary>{snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}<p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p></details>
-    <p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p>
+    <details className="atlas-access-recovery" open={snapshot.session.onlineVerified||undefined}><summary>Opções de acesso e recuperação</summary>{snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}<p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p><p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p></details>
   </AccessShell></div>;
 }
 

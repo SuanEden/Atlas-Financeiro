@@ -80,7 +80,7 @@ export class RemoteController {
       }else this.publish({notice:'Não foi possível concluir a leitura da base existente. Confira as opções de recuperação.'});
     }catch{if(current())this.publish({notice:'Não foi possível conferir a base existente. Nenhum envio foi realizado.'});}
   }
-  async login() {this.publish({notice:'Abrindo acesso Google…'});try {await this.auth.login();}catch{this.publish({notice:'Não foi possível abrir o Google. Confira a conexão e tente novamente.'});}}
+  async login() {this.publish({notice:''});try {await this.auth.login();}catch{this.publish({notice:'Não foi possível abrir o Google. Confira a conexão e tente novamente.'});}}
   async verify(interactive=false):Promise<void> {
     const generation=++this.#generation;
     this.policy.expire();this.publish({});
