@@ -2136,3 +2136,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .bill-payment-row{flex-wrap:wrap;gap:8px}.bill-payment-row>span{min-width:0;overflow-wrap:anywhere}
 
 .asset-positions{display:grid;gap:12px;min-width:0;max-width:100%;box-sizing:border-box}.asset-positions .liability-toolbar{flex-wrap:wrap}.asset-positions .bank-import-match{min-width:0;overflow-wrap:anywhere}.asset-positions .forecast-grid{min-width:0}
+
+.auxiliary-sync-controls{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--surface-subtle,rgba(127,145,170,.08));min-width:0}.auxiliary-sync-copy{min-width:0}.auxiliary-sync-copy>p{margin:5px 0}.auxiliary-sync-copy small{display:block;color:var(--muted);line-height:1.45}.auxiliary-sync-actions{display:flex;flex-wrap:wrap;gap:8px}.auxiliary-sync-actions .button{max-width:100%}@media(max-width:600px){.auxiliary-sync-actions .button{flex:1 1 100%}}
