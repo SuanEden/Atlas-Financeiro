@@ -1,3 +1,4 @@
+import {bankImportChangedEvent,readApprovedBankLinks,runApprovedBankImports} from './approved-bank-imports';
 import {syncBankReconciliations} from './bank-reconciliation';
 import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
 import { WorkspaceLoadingShell } from '../ui/WorkspaceLoading';
@@ -98,6 +99,32 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
    run();const timer=window.setInterval(run,60000);window.addEventListener('online',run);document.addEventListener('visibilitychange',run);
    return()=>{window.clearInterval(timer);window.removeEventListener('online',run);document.removeEventListener('visibilitychange',run);};
   },[controller,canView,canRead,bankPort,finance.userId,snapshot.session.canTransmit]);
+  const [automaticBankStatus,setAutomaticBankStatus]=useState('');
+  const autoBankRunning=useRef(false);
+  useEffect(()=>{
+   if(!canView||!canRead||!bankPort||!snapshot.session.canTransmit)return;
+   let active=true;
+   const owner=finance.userId,scope=controller.serverId;
+   const canRun=()=>{const s=controller.getSnapshot().session;return active&&s.userId===owner&&s.canView&&s.onlineVerified&&s.canTransmit&&navigator.onLine!==false&&document.visibilityState==='visible';};
+   const run=async()=>{
+    if(!canRun()||autoBankRunning.current)return;
+    autoBankRunning.current=true;
+    try{
+     if(!readApprovedBankLinks(localStorage,owner,scope).length){if(active)setAutomaticBankStatus('');return;}
+     const work=async()=>{
+      if(!canRun())return;
+      const result=await syncBankReconciliations(localStorage,owner,scope,bankPort,canRun,canRun);
+      if(result.pending||!canRun())return;
+      const n=await runApprovedBankImports(localStorage,owner,scope,{readPage:(id,after,from,continuation)=>controller.readBank('transactions',id,after,from,continuation),readState:finance.readState,execute:finance.execute,context:finance.context},canRun);
+      if(active)setAutomaticBankStatus(n?n+' movimentação(ões) importada(s) automaticamente.':'Consulta automática concluída; possíveis duplicidades exigem conferência.');
+     };
+     if(navigator.locks)await navigator.locks.request('atlas-bank-auto:'+scope+':'+owner,work);else await work();
+    }catch{if(active)setAutomaticBankStatus('Importação automática pausada por segurança. Confira a conexão e os vínculos em Bancos.');}
+    finally{autoBankRunning.current=false;}
+   };
+   const trigger=()=>void run();trigger();const timer=window.setInterval(trigger,10*60*1000);window.addEventListener('online',trigger);window.addEventListener(bankImportChangedEvent,trigger);document.addEventListener('visibilitychange',trigger);
+   return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',trigger);window.removeEventListener(bankImportChangedEvent,trigger);document.removeEventListener('visibilitychange',trigger);};
+  },[controller,canView,canRead,bankPort,snapshot.session.canTransmit,finance.userId,finance.readState,finance.execute,finance.context]);
   const liabilitySync=useLiabilitySync(controller,snapshot.session.userId,snapshot.session.onlineVerified,snapshot.session.canTransmit);
   const budgetSync=useBudgetSync(controller,snapshot.session.userId,snapshot.session.onlineVerified,snapshot.session.canTransmit);
   useEffect(()=>{
@@ -146,6 +173,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
     </div>
     {budgetSync?.snapshot?.pending.length?<p className="form-note">Orçamentos: {budgetSync.snapshot.pending.length} alterações pendentes. Confira em Planejamento.</p>:null}
+    {automaticBankStatus?<p className="form-note" role="status">{automaticBankStatus}</p>:null}
     {bankLinkStatus?<p className="form-note">Conciliação bancária: {bankLinkStatus.total} vínculo(s) · {bankLinkStatus.pending} pendente(s) na nuvem.</p>:null}
     {bankLinkError?<p className="form-note" role="status">Não foi possível confirmar os vínculos bancários na nuvem. Os registros locais foram preservados.</p>:null}
     <Conflicts controller={controller} />

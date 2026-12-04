@@ -1,3 +1,4 @@
+import {readApprovedBankLinks,setApprovedBankLink,removeApprovedBankLink,bankImportChangedEvent,type ApprovedBankLink} from './approved-bank-imports';
 import {filterReconciledCandidates,reconcileExistingBankEvent} from './bank-reconciliation';
 import {banks} from './bank-connections';
 import { useState } from 'react';
@@ -39,6 +40,8 @@ function thirtyDaysAgo(today:string):string{
 const money=(amount:number)=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Review={preview:BankImportPreview;preflight:BankImportPreflight;link:BankLink;accountName:string;period:string;linked:number};
 export function PluggyReadPanel({controller,importTarget}:{controller:BankReader;importTarget?:CloudBankImport}){
+  const [autoLinks,setAutoLinks]=useState<ApprovedBankLink[]>(()=>{try{return importTarget?readApprovedBankLinks(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local'):[];}catch{return [];}});
+  const [autoConsent,setAutoConsent]=useState(false);
   const [item,setItem]=useState<{id:string;name:string;status:string}|null>(null);
   const [accounts,setAccounts]=useState<BankRow[]>([]);
   const [selected,setSelected]=useState('');
@@ -54,7 +57,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
   const [notice,setNotice]=useState('');
 
   function invalidate(){
-    setDistinct([]);setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
+    setAutoConsent(false);setDistinct([]);setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
   }
   async function run(kind:NonNullable<typeof busy>,operation:()=>Promise<void>){
     if(busy)return;
@@ -136,12 +139,29 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
       if(importTarget.syncReconciliations){try{const status=await importTarget.syncReconciliations();setNotice(status.pending?'Vínculo salvo. Envio à nuvem pendente.':'Vínculo confirmado na nuvem, sem alterar o saldo.');}catch{setNotice('Vínculo salvo localmente. A nuvem não confirmou o envio; confira antes de importar em outro dispositivo.');}}
     });
   }
+  async function activateAutomatic(){
+    if(!importTarget?.canWrite||!importTarget.canTransmit||!item||!selected||!mapping||!autoConsent||busy)return;
+    await run('commit',async()=>{
+      const current=await importTarget.readState();
+      if(!current.accounts.some(a=>a.id===mapping&&a.userId===importTarget.context.userId&&a.kind!=='investment'))throw new Error('Selecione uma conta de caixa válida.');
+      if(!accounts.some(a=>a.id===selected&&a.type==='BANK'&&a.currencyCode==='BRL'))throw new Error('Conta bancária inválida.');
+      const owner=importTarget.context.userId,scope=importTarget.reconciliationScope??'local';
+      setApprovedBankLink(localStorage,owner,scope,{itemId:item.id,pluggyAccountId:selected,atlasAccountId:mapping,activatedOn:importTarget.context.today(),strictDateCutoff:true});
+      setAutoLinks(readApprovedBankLinks(localStorage,owner,scope));setAutoConsent(false);window.dispatchEvent(new Event(bankImportChangedEvent));
+      setNotice('Importação automática autorizada para os próximos dias. O saldo inicial e os lançamentos anteriores foram preservados.');
+    });
+  }
+  function deactivateAutomatic(id:string){
+    if(!importTarget||busy)return;
+    try{const owner=importTarget.context.userId,scope=importTarget.reconciliationScope??'local';removeApprovedBankLink(localStorage,owner,scope,id);setAutoLinks(readApprovedBankLinks(localStorage,owner,scope));window.dispatchEvent(new Event(bankImportChangedEvent));setNotice('Importação automática desativada. O histórico permanece salvo.');}catch(e){setError(e instanceof Error?e.message:'Não foi possível desativar.');}
+  }
   const selectedBankAccount=accounts.find(a=>a.id===selected);
   return <section className="sync-panel bank-import-workspace" aria-label="Importação bancária Pluggy">
     <div className="bank-import-heading"><div><p className="section-kicker">Integração bancária</p><h2>Bancos conectados</h2><p>Consulte, confira e importe movimentações com segurança. A consulta não altera seus lançamentos.</p></div><Landmark size={27} aria-hidden="true" /></div>
     <div className="bank-import-steps" aria-label="Etapas da importação">
       <span className={item?'is-done':''}>1. Banco</span><span className={selected?'is-done':''}>2. Conta</span><span className={review?'is-done':''}>3. Conferência</span><span>4. Importação</span>
     </div>
+    {importTarget&&autoLinks.length>0?<section className="bank-import-match-review"><h3>Importação automática autorizada neste navegador</h3>{autoLinks.map(link=><div className="bank-import-match" key={link.pluggyAccountId}><strong>{banks.find(b=>b.id===link.itemId)?.name} · {importTarget.accounts.find(a=>a.id===link.atlasAccountId)?.name??'Conta indisponível'}</strong><small>Somente movimentações após {link.activatedOn}</small><button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>deactivateAutomatic(link.pluggyAccountId)}>Desativar importação automática</button></div>)}</section>:null}
     <h3>Escolha o banco</h3>
     <div className="bank-import-banks">{banks.map(bank=><button key={bank.id} type="button" className={'bank-import-bank'+(item?.id===bank.id?' is-selected':'')} disabled={!!busy} aria-pressed={item?.id===bank.id} onClick={()=>chooseBank(bank)}><span className="bank-import-bank-mark">{bank.name==='Nubank'?'nu':'∞'}</span><span><strong>{bank.name}</strong><small>{item?.id===bank.id?'Conexão '+item.status:'Consultar conexão'}</small></span><ArrowRight size={17} aria-hidden="true"/></button>)}</div>
     {item?<div className="bank-import-section">
@@ -158,6 +178,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
         <div className="bank-import-form-fields"><label>Conta de destino no Atlas<select aria-label="Conta de destino no Atlas" value={mapping} onChange={e=>{setMapping(e.target.value);invalidate();}}><option value="">Escolha a conta correspondente</option>{importTarget.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label>Data inicial<input aria-label="Data inicial da importação bancária" type="date" value={fromDate} max={importTarget.context.today()} onChange={e=>{setFromDate(e.target.value);invalidate();}}/></label></div>
         <p className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Confira se o período não está incluído no saldo inicial da conta. O Atlas separa possíveis duplicidades manuais para conferência; identificadores bancários já registrados não são importados novamente.</p>
+        {importTarget.syncReconciliations?<section className="bank-import-match-review"><h4>Importação automática</h4><p className="form-note">Autorize somente após conferir o saldo atual. Serão importadas movimentações confirmadas a partir de amanhã, enquanto o Atlas estiver aberto, com acesso online e envio liberado. Possíveis duplicidades ficam para conferência manual.</p><label className="bank-import-consent"><input type="checkbox" checked={autoConsent} disabled={!!busy||!mapping||!importTarget.canTransmit} onChange={e=>setAutoConsent(e.target.checked)}/> Autorizo a importação automática nesta conta</label><button type="button" className="button button--secondary" disabled={!!busy||!mapping||!autoConsent||!importTarget.canWrite||!importTarget.canTransmit} onClick={()=>void activateAutomatic()}>Ativar importação automática</button></section>:null}
         <button type="button" className="button button--secondary" disabled={!!busy||!mapping||!fromDate} onClick={()=>void analyze()}><RefreshCw size={16} aria-hidden="true"/> Conferir importação completa</button>
         {busy==='review'?<p role="status"><LoaderCircle size={16} className="bank-import-loading"/> {progress||'Consultando extrato completo…'}</p>:null}
         {review?<div className="bank-import-review" role="region" aria-label="Conferência da importação">

@@ -9,6 +9,7 @@ export interface BankLink {
   activatedOn:string;
   /** Bank snapshot timestamp, when available; avoids missing same-day movements. */
   activatedAt?:string;
+  strictDateCutoff?:boolean;
 }
 export interface ImportSource {
   readPage:(accountId:string,after?:string,dateFrom?:string,continuation?:string)=>Promise<unknown>;
@@ -23,7 +24,7 @@ export interface ImportSource {
  * An unknown/manual origin keeps the conservative date-only cutoff.
  */
 export function withRecoveredOpeningBaseline(link:BankLink,state:LocalFinancialState):BankLink {
-  if(link.activatedAt||!state.accounts.some(a=>a.id===link.atlasAccountId))return link;
+  if(link.strictDateCutoff||link.activatedAt||!state.accounts.some(a=>a.id===link.atlasAccountId))return link;
   const day=Date.parse(link.activatedOn+'T00:00:00.000Z');
   if(!Number.isFinite(day))return link;
   for(const operation of state.outbox){

@@ -1,0 +1,22 @@
+import {expect,it} from 'vitest';
+import {banks} from './bank-connections';
+import {readApprovedBankLinks,setApprovedBankLink,removeApprovedBankLink,runApprovedBankImports} from './approved-bank-imports';
+import type {LocalFinancialState} from '../domain';
+it('requires approval, excludes activation day, and stops when revoked',async()=>{
+ const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',external='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+ const values=new Map<string,string>();const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}} as Storage;
+ const link={itemId:banks[0]!.id,pluggyAccountId:external,atlasAccountId:account,activatedOn:'2026-12-01',strictDateCutoff:true as const};
+ const state:LocalFinancialState={accounts:[{id:account,userId:owner,name:'Banco',kind:'digital',availability:'free'}],events:[],categories:[],postings:[],settlements:[],outbox:[]};
+ let writes=0;
+ const row=(id:string,date:string)=>({id,accountId:external,date,description:'PIX',amount:-10,currencyCode:'BRL',status:'POSTED'});
+ const source={readPage:async()=>({results:[row('same','2026-12-01'),row('next','2026-12-02'),row('future','2026-12-04')],next:null}),readState:async()=>state,execute:async(command:import('../application').LocalCommand)=>{writes++;state.events.push(...command.aggregate.events||[]);},context:{userId:owner,today:()=> '2026-12-03',now:()=>new Date().toISOString(),nextId:()=>crypto.randomUUID()}};
+ expect(await runApprovedBankImports(storage,owner,'test',source,()=>true)).toBe(0);
+ setApprovedBankLink(storage,owner,'test',link);
+ expect(()=>setApprovedBankLink(storage,owner,'test',link)).toThrow();
+ expect(readApprovedBankLinks(storage,owner,'test')).toHaveLength(1);
+ expect(await runApprovedBankImports(storage,owner,'test',source,()=>true)).toBe(1);
+ expect(writes).toBe(1);
+ expect(await runApprovedBankImports(storage,owner,'test',source,()=>true)).toBe(0);
+ removeApprovedBankLink(storage,owner,'test',external);
+ expect(await runApprovedBankImports(storage,owner,'test',source,()=>true)).toBe(0);
+});
