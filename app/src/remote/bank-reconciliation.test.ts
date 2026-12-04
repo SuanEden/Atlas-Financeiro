@@ -1,0 +1,15 @@
+import {expect,it} from 'vitest';
+import {reconcileExistingBankEvent,filterReconciledCandidates} from './bank-reconciliation';
+import type {LocalFinancialState} from '../domain';
+import type {BankImportCandidate} from '../application';
+it('links one confirmed fully settled event without posting money and rejects reuse',async()=>{
+ const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',accountId='account',eventId='event';
+ const values=new Map<string,string>();const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}} as Storage;
+ const candidate:BankImportCandidate={externalKey:'pluggy:item:account:tx',accountId:'account',date:'2026-12-01',description:'PIX',amountCents:1000n,kind:'expense'};
+ const state:LocalFinancialState={accounts:[],categories:[],events:[{id:eventId,userId:owner,accountId,kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:1000n,description:'PIX manual',competenceDate:candidate.date}],settlements:[{id:'settlement',userId:owner,eventId,amountCents:1000n,paymentDate:candidate.date,settlementDate:candidate.date}],postings:[],outbox:[]};
+ await reconcileExistingBankEvent(storage,owner,'test',candidate,accountId,eventId,state);
+ expect(await filterReconciledCandidates(storage,owner,'test',[candidate],state,accountId)).toEqual({remaining:[],linked:1});
+ expect(state.events).toHaveLength(1);expect(state.outbox).toHaveLength(0);
+ await expect(reconcileExistingBankEvent(storage,owner,'test',{...candidate,externalKey:'pluggy:item:account:other'},accountId,eventId,state)).rejects.toThrow(/já vinculado/);
+ await expect(filterReconciledCandidates(storage,owner,'test',[{...candidate,amountCents:1001n}],state,accountId)).rejects.toThrow(/diverge/);
+});
