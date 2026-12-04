@@ -10,7 +10,7 @@ test('abertura exibe GIF da lamparina antes do carregamento e libera a interface
     const image=opening.locator('img');
     await expect(image).toHaveAttribute('src',/^data:image\/gif;base64,R0lGOD/);
     await expect(image).toBeVisible();
-    expect(await image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===96&&img.naturalHeight===60)).toBe(true);
+    expect(await image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===960&&img.naturalHeight===600)).toBe(true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(image).toBeHidden();
     await page.emulateMedia({reducedMotion:'no-preference'});

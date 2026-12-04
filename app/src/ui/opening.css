@@ -32,3 +32,5 @@ html[data-atlas-opening-theme="light"] .atlas-opening p{color:#aebba5}
 html[data-atlas-opening-theme="light"] .atlas-opening-track{background:#354332}
 @media(max-width:480px){.atlas-opening{padding:16px}.atlas-opening-inner{padding:24px 18px;border-radius:22px}}
 @media(prefers-reduced-motion:reduce){.atlas-opening-art{display:none}.atlas-opening-track span{animation:none;width:100%}}
+
+.atlas-opening-art img{image-rendering:auto;width:224px;height:140px;max-width:100%;object-fit:contain}
