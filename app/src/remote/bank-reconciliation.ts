@@ -1,5 +1,5 @@
 import {bankImportEventId,type BankImportCandidate} from '../application';
-import type {LocalFinancialState} from '../domain';
+import {assertEntityId,assertIsoDate,type LocalFinancialState} from '../domain';
 import {possibleManualMatches} from './bank-auto-import';
 
 export interface BankReconciliation {bankId:string;eventId:string;accountId:string;date:string;amountCents:string;kind:'income'|'expense'}
@@ -7,6 +7,14 @@ const key=(owner:string,scope:string)=>'atlas:bank-reconciliation:v1:'+scope+':'
 export function readBankReconciliations(storage:Storage,owner:string,scope:string):BankReconciliation[]{
  const raw=storage.getItem(key(owner,scope));if(!raw)return [];
  const rows:unknown=JSON.parse(raw);if(!Array.isArray(rows))throw new Error('Registro local de conciliação inválido.');
+ const bankIds=new Set<string>(),eventIds=new Set<string>();
+ for(const value of rows){
+  if(!value||typeof value!=='object')throw new Error('Vínculo inválido.');
+  const row=value as BankReconciliation;
+  assertEntityId(row.bankId);assertIsoDate(row.date);
+  if(typeof row.eventId!=='string'||!row.eventId||typeof row.accountId!=='string'||!row.accountId||typeof row.amountCents!=='string'||!/^[1-9][0-9]{0,10}$/.test(row.amountCents)||!['income','expense'].includes(row.kind)||bankIds.has(row.bankId)||eventIds.has(row.eventId))throw new Error('Histórico de conciliação inválido.');
+  bankIds.add(row.bankId);eventIds.add(row.eventId);
+ }
  return rows as BankReconciliation[];
 }
 export async function reconcileExistingBankEvent(storage:Storage,owner:string,scope:string,candidate:BankImportCandidate,accountId:string,eventId:string,state:LocalFinancialState):Promise<void>{

@@ -32,6 +32,7 @@ test('exportação I2 é recuperada em perfil novo com IDs, histórico e pendên
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('atlas-financeiro:local-owner:v1'))).toMatch(/^[0-9a-f-]{36}$/);
   const before = await page.evaluate(async () => {
     const path = '/tests/browser-harness.ts';
     return (await import(/* @vite-ignore */ path) as typeof import('../browser-harness')).seedRecoveryFixture();
@@ -48,6 +49,7 @@ test('exportação I2 é recuperada em perfil novo com IDs, histórico e pendên
     target.on('console', (message) => { if (['error', 'warning'].includes(message.type())) errors.push(message.text()); });
     await target.goto('/');
     await expect(target.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+    await expect.poll(()=>target.evaluate(()=>localStorage.getItem('atlas-financeiro:local-owner:v1'))).toMatch(/^[0-9a-f-]{36}$/);
     const freshOwner = await target.evaluate(() => localStorage.getItem('atlas-financeiro:local-owner:v1'));
     expect(freshOwner).not.toBe(sourceOwner);
     await backupView(target);
@@ -80,6 +82,7 @@ test('exportação I2 é recuperada em perfil novo com IDs, histórico e pendên
 test('arquivo inválido e destino ocupado são recusados sem alterar dados', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('atlas-financeiro:local-owner:v1'))).toMatch(/^[0-9a-f-]{36}$/);
   await page.evaluate(async () => {
     const path = '/tests/browser-harness.ts';
     await (await import(/* @vite-ignore */ path) as typeof import('../browser-harness')).seedRecoveryFixture();
