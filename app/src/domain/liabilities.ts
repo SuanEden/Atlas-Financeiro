@@ -6,11 +6,12 @@ import type {FinancialDataset} from './models';
 export type Debt={id:string;kind:'debt';name:string;originalCents:string;balanceCents:string;chargesCents:string;firstDue:string;installments:number};
 export type Card={id:string;kind:'card';name:string;limitCents:string;closingDay:number;dueDay:number};
 export type Purchase={id:string;kind:'purchase';cardId:string;name:string;amountCents:string;date:string;firstDue:string;installments:number;dueDay?:number};
+export type CardSettingsRecord={id:string;kind:'card_settings';cardId:string;name:string;limitCents:string;closingDay:number;dueDay:number;archived:boolean};
 export type Allocation={id:string;kind:'allocation';target:string;eventId:string;amountCents:string};
 export type Renegotiation={id:string;kind:'renegotiation';debtId:string;previousId:string|null;previousCents:string;totalCents:string;firstDue:string;installments:number;date:string;reason:string};
 export type Goal={id:string;kind:'goal';name:string;targetCents:string;due:string;date:string};
 export type GoalContribution={id:string;kind:'goal_contribution';goalId:string;amountCents:string;date:string};
-export type LiabilityRecord=Debt|Card|Purchase|Allocation|Renegotiation|Goal|GoalContribution;
+export type LiabilityRecord=Debt|Card|Purchase|CardSettingsRecord|Allocation|Renegotiation|Goal|GoalContribution;
 export type LiabilityDue={id:string;name:string;groupId:string;date:string;amountCents:bigint;kind:'debt'|'card'};
 const money=(v:unknown,zero=false)=>{if(typeof v!=='string'||! /^(0|[1-9]\d{0,10})$/.test(v))throw new Error('Valor inválido.');const n=BigInt(v);if(n!==0n||!zero)assertEntryAmount(n);return n;};
 function name(v:unknown):asserts v is string{if(typeof v!=='string'||!v.trim()||v.length>120)throw new Error('Informe um nome válido.');}
@@ -26,6 +27,7 @@ export function validateLiabilities(value:unknown):LiabilityRecord[]{
   switch(r.kind){
    case 'debt':fields(r,'id,kind,name,originalCents,balanceCents,chargesCents,firstDue,installments');name(r.name);money(r.originalCents);const balance=money(r.balanceCents);const charges=money(r.chargesCents,true);assertIsoDate(r.firstDue);count(r.installments);assertEntryAmount(balance+charges);splitInstallments(balance+charges,r.installments);break;
    case 'card':fields(r,'id,kind,name,limitCents,closingDay,dueDay');name(r.name);money(r.limitCents);day(r.closingDay);day(r.dueDay);cards.add(r.id);break;
+   case 'card_settings':fields(r,'id,kind,cardId,name,limitCents,closingDay,dueDay,archived');assertEntityId(r.cardId);if(!cards.has(r.cardId))throw new Error('Cartão não encontrado.');name(r.name);money(r.limitCents);day(r.closingDay);day(r.dueDay);if(typeof r.archived!=='boolean')throw new Error('Estado de arquivamento inválido.');break;
    case 'purchase':fields(r,'id,kind,cardId,name,amountCents,date,firstDue,installments'+(Object.hasOwn(r,'dueDay')?',dueDay':''));if(Object.hasOwn(r,'dueDay'))day(r.dueDay);assertEntityId(r.cardId);if(!cards.has(r.cardId))throw new Error('Cartão não encontrado.');name(r.name);assertIsoDate(r.date);assertIsoDate(r.firstDue);if(r.firstDue<r.date)throw new Error('Vencimento anterior à compra.');count(r.installments);splitInstallments(money(r.amountCents),r.installments);break;
    case 'allocation':fields(r,'id,kind,target,eventId,amountCents');assertEntityId(r.eventId);if(typeof r.target!=='string'||!liabilityDues(result).some(d=>d.id===r.target))throw new Error('Obrigação não encontrada.');money(r.amountCents);if(result.some(x=>x.kind==='allocation'&&x.eventId===r.eventId&&x.target===r.target))throw new Error('Vínculo repetido.');break;
    case 'renegotiation':{
@@ -73,7 +75,7 @@ export function liabilityDues(records:LiabilityRecord[]):LiabilityDue[]{
     // Aggregate all purchases with the same card and invoice date.
     const id=r.cardId+':'+date,existing=dues.find(d=>d.id===id);
     if(existing)existing.amountCents+=amountCents;
-    else dues.push({id,groupId:r.cardId,name:records.find((c):c is Card=>c.kind==='card'&&c.id===r.cardId)?.name??'Cartão',date,amountCents,kind:'card'});
+    else {const settings=[...records].reverse().find((x):x is CardSettingsRecord=>x.kind==='card_settings'&&x.cardId===r.cardId);dues.push({id,groupId:r.cardId,name:settings?.name??card?.name??'Cartão',date,amountCents,kind:'card'});}
    }
   });
  }
