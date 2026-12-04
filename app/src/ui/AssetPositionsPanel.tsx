@@ -1,10 +1,12 @@
+import {AuxiliarySyncControls} from './AuxiliarySyncControls';
+import type {AuxiliarySnapshotSyncView} from './use-auxiliary-sync';
 import {useEffect,useState} from 'react';
 import {formatBRL,isEntitySelectable,type LocalFinancialState} from '../domain';
 import {assetMetrics,parseAssetDecimal,formatAssetDecimal,readAssetPositions,saveAssetPosition,removeAssetPosition,type AssetPosition} from '../domain/asset-positions';
 import {DialogFrame} from './Forms';
 import {formatFinancialDate} from './financial-view';
 const empty=(today:string)=>({id:'',accountId:'',symbol:'',quantity:'',cost:'',price:'',date:today});
-export function AssetPositionsPanel({state,today,ownerId,serverId='local'}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string}){
+export function AssetPositionsPanel({state,today,ownerId,serverId='local',sync}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;sync?:AuxiliarySnapshotSyncView}){
  const accounts=state.accounts.filter(a=>a.kind==='investment'&&isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
  const [rows,setRows]=useState<AssetPosition[]>([]),[error,setError]=useState(''),[ready,setReady]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const [draft,setDraft]=useState(()=>empty(today));
@@ -14,6 +16,7 @@ export function AssetPositionsPanel({state,today,ownerId,serverId='local'}:{stat
  async function mutate(action:()=>AssetPosition[]){setBusy(true);setError('');try{const run=()=>{setRows(action());window.dispatchEvent(new Event('atlas:asset-positions-changed'));};if(navigator.locks)await navigator.locks.request('atlas-assets:'+serverId+':'+ownerId,run);else run();setOpen(false);}catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar.');}finally{setBusy(false);}}
  function save(){if(!ready||busy)return;void mutate(()=>{if(!accounts.some(a=>a.id===draft.accountId)||draft.date>today)throw new Error('Selecione uma conta de investimento e uma data de cotação válida.');return saveAssetPosition(localStorage,ownerId,serverId,{id:draft.id||crypto.randomUUID(),accountId:draft.accountId,symbol:draft.symbol.trim().toLocaleUpperCase('pt-BR'),quantityMicros:parseAssetDecimal(draft.quantity).toString(),costPriceMicros:parseAssetDecimal(draft.cost).toString(),marketPriceMicros:parseAssetDecimal(draft.price).toString(),quoteDate:draft.date});});}
  return <section className="flow-section asset-positions" aria-label="Carteira por ativo"><div className="section-heading insight-heading"><div><p className="section-kicker">Posições declaradas</p><h2>Carteira por ativo</h2></div><button type="button" className="button button--primary" disabled={!ready||!accounts.length||busy} onClick={()=>{setDraft({...empty(today),accountId:accounts[0]!.id});setError('');setOpen(true);}}>Adicionar ativo</button></div>
+ {sync?<AuxiliarySyncControls sync={sync} label="Sincronização da carteira" description="A carteira só é enviada à nuvem depois da sua autorização. Alterações entre dispositivos são conciliadas por revisão, sem alterar os saldos financeiros."/>:null}
  <p className="form-note">Informe a quantidade, o preço médio de aquisição e a cotação manual em reais. A variação é não realizada, sem proventos, tributos ou taxas. Os valores são locais e informativos, não são somados aos saldos das contas nem criam lançamentos.</p>
  <div className="forecast-grid"><div><span>Custo declarado</span><strong>{formatBRL(total.cost)}</strong></div><div><span>Valor de mercado declarado</span><strong>{formatBRL(total.value)}</strong></div><div><span>Variação não realizada</span><strong>{formatBRL(total.gain)}</strong></div></div>
  {!accounts.length?<p>Cadastre uma conta de investimento para registrar ativos.</p>:rows.length===0?<p>Nenhuma posição cadastrada.</p>:null}

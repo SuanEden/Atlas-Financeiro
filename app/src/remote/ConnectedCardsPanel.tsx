@@ -1,3 +1,5 @@
+import {AuxiliarySyncControls} from '../ui/AuxiliarySyncControls';
+import type {AuxiliarySnapshotSyncView} from '../ui/use-auxiliary-sync';
 import {loadConnectedBills,suggestConnectedBillPayment,readConfirmedBillPayments,confirmBillPayment,removeBillPaymentLink,type ConfirmedBillPayment,type Payment} from '../application/connected-bills';
 import type {FinancialDataset} from '../domain';
 import {useEffect,useState,useRef,useCallback} from 'react';
@@ -15,7 +17,7 @@ type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unkn
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
 const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
-export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,financialData}:{controller:Reader;online:boolean;scope:string;debtOnly?:boolean;financialData?:FinancialDataset}){
+export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,financialData,paymentSync}:{controller:Reader;online:boolean;scope:string;debtOnly?:boolean;financialData?:FinancialDataset;paymentSync?:AuxiliarySnapshotSyncView}){
  const [results,setResults]=useState<Result[]>([]),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
  const {themes,choose,error:appearanceError}=useCardAppearance(scope,'connected');
  const generation=useRef(0);
@@ -34,6 +36,7 @@ export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,fina
  const failures=results.filter(result=>result.error||result.partial);
  if(debtOnly)return <section className="liability-action connected-debt-panel" aria-label="Saldos de cartões conectados"><div className="section-heading"><div><p className="section-kicker">Open Finance · somente leitura</p><h3>Saldos bancários dos cartões</h3></div><button type="button" className="button button--secondary" disabled={busy||!online} onClick={()=>void refresh()}><RefreshCw size={16}/>Atualizar</button></div><p className="form-note">Valores informados pelos bancos, não necessariamente faturas fechadas. Não são somados aos compromissos manuais para evitar duplicidades. Pagamentos e vencimentos dependem da confirmação bancária.</p>{!online?<p>Entre online para consultar.</p>:busy?<p role="status">Consultando cartões…</p>:loaded&&cards.length===0?<p>Nenhum cartão retornado.</p>:null}{failures.length>0?<p role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}.</p>:null}{cards.map(c=><div className="obligation-row liability-due" key={c.bank+':'+c.id}><span><strong><CreditCard size={16}/> {c.bank} · {c.name}{c.lastFour?' · Final '+c.lastFour:''}</strong><small>Saldo informado pelo banco · Vencimento: {date(c.dueDate)}</small></span><b>{money(c.balanceCents)}</b></div>)}</section>;
  return <section className="connected-cards" aria-label="Cartões conectados ao banco"><div className="section-heading"><div><p className="section-kicker">Open Finance · Pluggy</p><h3>Cartões conectados</h3></div><button type="button" className="button button--secondary" disabled={busy||!online} onClick={()=>void refresh()}><RefreshCw size={16}/>Atualizar cartões</button></div>
+ {paymentSync?<AuxiliarySyncControls sync={paymentSync} label="Sincronização das conferências de faturas" description="As correspondências confirmadas só são enviadas à nuvem após autorização. A sincronização não quita faturas nem altera lançamentos ou saldos."/>:null}
  <p className="form-note">Identificados automaticamente nas conexões bancárias autorizadas. Os valores abaixo são informados pelo banco e não são somados às faturas manuais ou ao saldo disponível das contas.</p>
  {!online?<p className="form-note">Entre online para consultar os cartões conectados.</p>:busy?<p role="status">Consultando cartões dos bancos…</p>:loaded&&cards.length===0&&failures.length===0?<p className="compact-empty">Nenhum cartão de crédito retornado pelos bancos conectados.</p>:null}
  {failures.length>0?<p className="warning-copy" role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}. Confira a conexão em Bancos ou tente atualizar.</p>:null}

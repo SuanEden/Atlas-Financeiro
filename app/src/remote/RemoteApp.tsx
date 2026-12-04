@@ -1,3 +1,7 @@
+import {readAssetPositions,writeAssetPositionsSnapshot,validateAssetPositions,type AssetPosition} from '../domain/asset-positions';
+import {readConfirmedBillPayments,writeConfirmedBillPaymentsSnapshot,validateConfirmedBillPayments,type ConfirmedBillPayment} from '../application/connected-bills';
+import type {AuxiliarySnapshotAdapter} from '../application/auxiliary-snapshot';
+import {useAuxiliarySnapshotSync} from '../ui/use-auxiliary-sync';
 import {bankImportChangedEvent,readApprovedBankLinks,runApprovedBankImports} from './approved-bank-imports';
 import {syncBankReconciliations} from './bank-reconciliation';
 import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
@@ -6,7 +10,7 @@ import {AccessShell} from '../ui/AccessShell';
 import {ConnectedCardsPanel} from './ConnectedCardsPanel';
 import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { FinancialWorkspace } from '../App';
 import {useLiabilitySync} from '../ui/use-liability-sync';
 import {useBudgetSync} from '../ui/use-budget-sync';
@@ -80,6 +84,19 @@ function AccessGate({controller}:{controller:RemoteController}) {
 function RemoteWorkspace({controller}:{controller:RemoteController}) {
   const finance=useRemoteFinance(controller);
   const snapshot=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
+  const assetAdapter=useMemo<AuxiliarySnapshotAdapter<AssetPosition[]>>(()=>({
+   empty:[],readLocal:()=>readAssetPositions(localStorage,finance.userId,controller.serverId),
+   writeLocal:rows=>{writeAssetPositionsSnapshot(localStorage,finance.userId,controller.serverId,rows);window.dispatchEvent(new Event('atlas:asset-positions-changed'));},
+   validate:validateAssetPositions,identity:row=>row.id,
+  }),[finance.userId,controller.serverId]);
+  const paymentScope=controller.serverId+':'+finance.userId;
+  const paymentAdapter=useMemo<AuxiliarySnapshotAdapter<ConfirmedBillPayment[]>>(()=>({
+   empty:[],readLocal:()=>readConfirmedBillPayments(localStorage,paymentScope),
+   writeLocal:rows=>{writeConfirmedBillPaymentsSnapshot(localStorage,paymentScope,rows);window.dispatchEvent(new Event('atlas:card-payment-links-changed'));},
+   validate:validateConfirmedBillPayments,identity:row=>row.cardId+':'+row.paymentId,
+  }),[paymentScope]);
+  const assetSync=useAuxiliarySnapshotSync(controller,finance.userId,controller.serverId,'asset_positions',assetAdapter,'atlas:asset-positions-changed');
+  const paymentSync=useAuxiliarySnapshotSync(controller,finance.userId,controller.serverId,'card_payment_links',paymentAdapter,'atlas:card-payment-links-changed');
   // Foreground-only synchronization. Never run while closed, offline, signed
   // out, or while server writes remain disabled. The engine is idempotent.
   const canRead=snapshot.session.onlineVerified;
@@ -178,7 +195,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
     {bankLinkError?<p className="form-note" role="status">Não foi possível confirmar os vínculos bancários na nuvem. Os registros locais foram preservados.</p>:null}
     <Conflicts controller={controller} />
   </section>;
-  return <FinancialWorkspace finance={finance} syncing={snapshot.syncing} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} connectedDebtPanel={<ConnectedCardsPanel debtOnly controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} connectedCardsPanel={<ConnectedCardsPanel financialData={finance.state} controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} bankPanel={<PluggyReadPanel controller={controller} importTarget={{reconciliationScope:controller.serverId,...(bankPort?{syncReconciliations:syncLinks}:{}),accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
+  return <FinancialWorkspace finance={finance} {...(assetSync?{assetSync}:{})} syncing={snapshot.syncing} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} connectedDebtPanel={<ConnectedCardsPanel debtOnly controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} connectedCardsPanel={<ConnectedCardsPanel financialData={finance.state} controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId} {...(paymentSync?{paymentSync}:{})}/>} bankPanel={<PluggyReadPanel controller={controller} importTarget={{reconciliationScope:controller.serverId,...(bankPort?{syncReconciliations:syncLinks}:{}),accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
 }
 
 function Conflicts({controller}:{controller:RemoteController}) {
