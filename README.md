@@ -1,8 +1,11 @@
 # Atlas Financeiro
 
-**Checkpoint posterior, 28/10/2026:** [recuperação JSON I3 implementada localmente, limites e pendências](docs/ENTREGA_RECUPERACAO_I3_CHAT.md). Arquivamento/P03, revisão de navegador e sincronização física permanecem abertos; escrita remota bloqueada. Os marcos seguintes são históricos.
+**Estado verificado em 04/12/2026 — v0.11.32:** a `main` contém sincronização versionada de posições de investimento e vínculos de pagamentos de cartões (commit `7d5aa6e`). Os workflows mais recentes de validação, testes de navegador/PWA e publicação do GitHub Pages passaram. Isso não comprova ainda homologação em aparelhos físicos, recuperação I4 completa ou uso real da integração bancária.
 
-**Retomada de 28/10/2026:** [fonte recuperada e estado externo](docs/RETOMADA_2026_10_28.md), [compatibilidade corrigida, testes e pendências](docs/COMPATIBILIDADE_I3.md). Check final: 252 aprovados/1 ignorado, 24 navegador/3 PWA; runner SQL com 30 aprovados juntos. Login anterior comprovado, envio financeiro bloqueado. Recuperação total I3, arquivamento suportado e uso entre aparelhos físicos ainda pendentes; I3 incompleto.
+**Pendências que permanecem:** restauração completa I4; homologação PC/Android com offline/reconexão e recuperação em segundo dispositivo; consolidação das funcionalidades ainda úteis dos PRs antigos de planejamento e hardening; edição/arquivamento de cartões com sincronização versionada; validação funcional da área Nexos; homologação da integração Pluggy em ambiente isolado; revisão dos alertas de segurança do Supabase. O banco de produção contém dados financeiros reais e está com escrita habilitada: não usar como ambiente de teste nem aplicar migrações experimentais.
+
+**Histórico:** os checkpoints datados de 28/10/2026 e anteriores abaixo registram o estado daquele momento e não substituem este checkpoint atual. Consulte [estado atual](docs/ESTADO_ATUAL.md), [roadmap](docs/ROADMAP.md) e [limites da recuperação](docs/ENTREGA_RECUPERACAO_I3_CHAT.md).
+
 
 Aplicação pessoal de gestão financeira com prioridade para celular Android, interface em português brasileiro, valores em BRL e datas financeiras no fuso `America/Fortaleza`.
 

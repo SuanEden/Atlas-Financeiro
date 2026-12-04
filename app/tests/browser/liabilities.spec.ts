@@ -39,3 +39,58 @@ test('dívidas consolidam faturas manuais e cartões preservam compras',async({p
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 300,00');
 });
+
+
+test('configurações de cartão entram no histórico, arquivam e preservam vencimentos das novas compras',async({page})=>{
+ await page.goto('/');
+ const mobile=(page.viewportSize()?.width??1280)<761;
+ const navigate=async()=>{if(mobile){await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();await page.locator('.more-menu > button').filter({hasText:'Planejamento'}).click();}else await page.getByRole('button',{name:'Planejamento',exact:true}).click();};
+ await navigate();
+ await page.getByRole('tab',{name:'Cartões',exact:true}).click();
+ const panel=page.getByRole('tabpanel');
+ await panel.getByRole('button',{name:'Novo cartão',exact:true}).click();
+ const create=page.getByRole('dialog');
+ await create.getByLabel('Nome do compromisso').fill('Cartão editável');
+ await create.getByLabel('Valor do compromisso').fill('1000,00');
+ await create.getByRole('button',{name:'Cadastrar compromisso'}).click();
+ await expect(create).toHaveCount(0);
+
+ await panel.getByRole('button',{name:'Gerenciar',exact:true}).click();
+ const settings=page.getByRole('dialog');
+ await settings.getByLabel('Nome do cartão').fill('Cartão atualizado');
+ await settings.getByLabel('Limite (R$)').fill('1500,00');
+ await settings.getByLabel('Dia de fechamento').fill('18');
+ await settings.getByLabel('Dia de vencimento').fill('10');
+ await settings.getByRole('button',{name:'Salvar alterações'}).click();
+ await expect(settings.getByLabel('Nome do cartão')).toHaveValue('Cartão atualizado');
+ await expect(settings.getByLabel('Limite (R$)')).toHaveValue('1500,00');
+
+ await settings.getByRole('button',{name:'Arquivar cartão'}).click();
+ await expect(settings.getByRole('button',{name:'Reativar cartão'})).toBeVisible();
+ await settings.getByRole('button',{name:'Concluir'}).click();
+ await expect(settings).toHaveCount(0);
+ await expect(panel.getByRole('button',{name:'Nova compra',exact:true})).toHaveCount(0);
+ await panel.getByRole('button',{name:'Gerenciar',exact:true}).click();
+ const reactivation=page.getByRole('dialog');
+ await reactivation.getByRole('button',{name:'Reativar cartão'}).click();
+ await expect(reactivation.getByRole('button',{name:'Arquivar cartão'})).toBeVisible();
+ await reactivation.getByRole('button',{name:'Concluir'}).click();
+ await expect(reactivation).toHaveCount(0);
+
+ await panel.getByRole('button',{name:'Nova compra',exact:true}).click();
+ const purchase=page.getByRole('dialog');
+ await purchase.getByLabel('Cartão da compra').selectOption({label:'Cartão atualizado'});
+ await purchase.getByLabel('Nome do compromisso').fill('Compra com novo vencimento');
+ await purchase.getByLabel('Valor do compromisso').fill('300,00');
+ await purchase.getByLabel('Número de parcelas').fill('3');
+ await purchase.getByRole('button',{name:'Cadastrar compromisso'}).click();
+ await expect(purchase).toHaveCount(0);
+ await expect(panel.getByText('10/02/2027')).toBeVisible();
+ await expect(panel.getByText('10/03/2027')).toBeVisible();
+
+ await page.reload();await navigate();
+ await page.getByRole('tab',{name:'Cartões',exact:true}).click();
+ await expect(panel.getByText('Cartão atualizado',{exact:true})).toBeVisible();
+ await expect(panel.getByText('18 / 10',{exact:false})).toBeVisible();
+ await expect(panel.getByText('10/02/2027')).toBeVisible();
+});

@@ -29,6 +29,15 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
     expect(f.client.auth.getUser).toHaveBeenCalledOnce();expect(f.rpc).toHaveBeenCalledWith('i3_readiness',{});
     f.user.identities=[];await expect(f.auth.verify()).rejects.toMatchObject({reason:'access_denied'});
   });
+  it('usa endpoints versionados para o histórico de obrigações e cartões',async()=>{
+    const f=sdk(),card={id:'a3000000-0000-4000-8000-000000000001',kind:'card',name:'Cartão sintético',limitCents:'100000',closingDay:20,dueDay:5};
+    f.rpc.mockResolvedValueOnce({data:[card],error:null} as never);
+    expect(await f.auth.readLiabilities!()).toEqual([card]);
+    expect(f.rpc).toHaveBeenLastCalledWith('liability_list_v2',{});
+    f.rpc.mockResolvedValueOnce({data:[card],error:null} as never);
+    expect(await f.auth.appendLiabilities!([card as never])).toEqual([card]);
+    expect(f.rpc).toHaveBeenLastCalledWith('liability_append_v2',{p_history:[card]});
+  });
   it('usa RPCs versionados para ler e anexar snapshots auxiliares',async()=>{
     const f=sdk(),snapshot={revision:'1',operationId:crypto.randomUUID(),payload:[],recordedAt:'2026-12-04T12:00:00.000Z'};
     f.rpc.mockResolvedValueOnce({data:snapshot,error:null} as never);
