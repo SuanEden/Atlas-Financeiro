@@ -303,3 +303,19 @@ describe('automatic Pluggy bank imports',()=>{
     expect(committed).toBe(0);
   });
 });
+it('holds possible manual duplicates for review and imports only explicitly distinct movements',async()=>{
+ const {classifyBankImportCandidates,commitBankImportPreview}=await import('./bank-auto-import');
+ const {previewPluggyImport}=await import('../application');
+ const candidates=previewPluggyImport(itemId,[row('manual-match','2026-11-03'),{...row('new','2026-11-03'),amount:-22}]);
+ const state:LocalFinancialState={accounts:[{id:atlasAccountId,userId,name:'Nubank',kind:'digital',availability:'free'}],events:[{id:crypto.randomUUID(),userId,kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:1999n,accountId:atlasAccountId,description:'Compra manual',competenceDate:'2026-11-03'}],categories:[],settlements:[],postings:[],outbox:[]};
+ const link={itemId,pluggyAccountId:accountId,atlasAccountId,activatedOn:'2026-11-01'};
+ const source={readPage:async()=>({results:[],next:null}),readState:async()=>state,execute:async(command:import('../application').LocalCommand)=>{state.events.push(...command.aggregate.events||[]);},context:{userId,nextId:()=>crypto.randomUUID(),now:()=>new Date().toISOString(),today:()=> '2026-11-04'}};
+ const review=await classifyBankImportCandidates(candidates,state,atlasAccountId,userId);
+ expect(review.newCount).toBe(1);
+ expect(review.possibleDuplicates?.[0]?.matches[0]?.description).toBe('Compra manual');
+ expect(await commitBankImportPreview(link,candidates,source)).toBe(1);
+ expect(await commitBankImportPreview(link,candidates,source)).toBe(0);
+ expect(await commitBankImportPreview(link,candidates,source,new Set([candidates[0]!.externalKey]))).toBe(1);
+ expect(await commitBankImportPreview(link,candidates,source,new Set([candidates[0]!.externalKey]))).toBe(0);
+ expect(state.events).toHaveLength(3);
+});

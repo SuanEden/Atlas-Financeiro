@@ -2122,3 +2122,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
  .app-shell[data-theme] .dashboard-quick-actions>.dashboard-mobile-tool:active,.app-shell[data-theme] .more-menu>.more-menu-tool:active{background:var(--accent-soft);border-color:var(--accent)}
  .app-shell[data-theme] .more-menu>.more-menu-tool{min-height:58px;padding:12px 14px}
 }
+
+.bank-import-match-review{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--subtle);overflow-wrap:anywhere}.bank-import-match-review h4,.bank-import-match-review p{margin:0}.bank-import-match{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.bank-import-match small{color:var(--muted)}

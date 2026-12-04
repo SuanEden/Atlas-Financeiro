@@ -44,13 +44,14 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
   const [fromDate,setFromDate]=useState(()=>thirtyDaysAgo(importTarget?.context.today()??new Date().toISOString().slice(0,10)));
   const [review,setReview]=useState<Review|null>(null);
   const [confirmed,setConfirmed]=useState(false);
+  const [distinct,setDistinct]=useState<string[]>([]);
   const [busy,setBusy]=useState<'bank'|'account'|'review'|'commit'|null>(null);
   const [progress,setProgress]=useState('');
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
 
   function invalidate(){
-    setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
+    setDistinct([]);setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
   }
   async function run(kind:NonNullable<typeof busy>,operation:()=>Promise<void>){
     if(busy)return;
@@ -104,11 +105,14 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
       const now=await importTarget.readState();
       if(!now.accounts.some(a=>a.id===review.link.atlasAccountId))
         throw new Error('A conta de destino foi removida; refaça a conferência.');
+      const fresh=await classifyBankImportCandidates(review.preview.candidates,now,review.link.atlasAccountId,importTarget.context.userId);
+      const signature=(p:BankImportPreflight)=>JSON.stringify((p.possibleDuplicates??[]).map(x=>[x.candidate.externalKey,x.matches.map(m=>m.id).sort()]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+      if(signature(fresh)!==signature(review.preflight)||fresh.newCount!==review.preflight.newCount||fresh.existingInDestination!==review.preflight.existingInDestination||fresh.existingInOtherAccount!==review.preflight.existingInOtherAccount){setReview({...review,preflight:fresh});setDistinct([]);throw new Error('A base mudou desde a conferência. Revise novamente antes de importar.');}
       const count=await commitBankImportPreview(review.link,review.preview.candidates,{
         readPage:(id,after,from,continuation)=>controller.readBank('transactions',id,after,from,continuation),
         readState:importTarget.readState,execute:importTarget.execute,context:importTarget.context,
-      });
-      setReview(null);setConfirmed(false);
+      },new Set(distinct));
+      setDistinct([]);setReview(null);setConfirmed(false);
       setNotice(count
         ? count+' movimentação(ões) salva(s) na base local do Atlas. Confira a aba Movimentações e o status da nuvem. Enquanto o envio estiver pausado, mantenha uma cópia de segurança.'
         : 'Nenhuma nova movimentação foi gravada. Todas as transações elegíveis já constam na base ou o registro não pôde ser realizado. Confira o histórico da conta.' );
@@ -135,7 +139,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
         <p>Banco: <strong>{item?.name}</strong> · Origem: <strong>{selectedBankAccount?.name||'Conta selecionada'}</strong></p>
         <div className="bank-import-form-fields"><label>Conta de destino no Atlas<select aria-label="Conta de destino no Atlas" value={mapping} onChange={e=>{setMapping(e.target.value);invalidate();}}><option value="">Escolha a conta correspondente</option>{importTarget.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label>Data inicial<input aria-label="Data inicial da importação bancária" type="date" value={fromDate} max={importTarget.context.today()} onChange={e=>{setFromDate(e.target.value);invalidate();}}/></label></div>
-        <p className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Confira se o período não está incluído no saldo inicial da conta. Transações lançadas manualmente podem ser duplicadas; IDs já importados do banco não.</p>
+        <p className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Confira se o período não está incluído no saldo inicial da conta. O Atlas separa possíveis duplicidades manuais para conferência; identificadores bancários já registrados não são importados novamente.</p>
         <button type="button" className="button button--secondary" disabled={!!busy||!mapping||!fromDate} onClick={()=>void analyze()}><RefreshCw size={16} aria-hidden="true"/> Conferir importação completa</button>
         {busy==='review'?<p role="status"><LoaderCircle size={16} className="bank-import-loading"/> {progress||'Consultando extrato completo…'}</p>:null}
         {review?<div className="bank-import-review" role="region" aria-label="Conferência da importação">
@@ -144,9 +148,10 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
           <p>Destino: <strong>{review.accountName}</strong> · Desde: <strong>{review.period}</strong>. Isso ainda não registrou movimentações.</p>
           <p className="bank-import-preflight">Das {review.preview.candidates.length} movimentações elegíveis: <strong>{review.preflight.newCount} novas</strong>, {review.preflight.existingInDestination} já importadas nesta conta e {review.preflight.existingInOtherAccount} já importadas em outra conta.</p>
           {review.preflight.existingInOtherAccount>0?<p role="alert" className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Algumas movimentações já estão vinculadas a {review.preflight.otherAccountNames.join(', ')}. O Atlas não as duplicará nesta conta. Confira em Movimentações antes de qualquer ajuste.</p>:null}
-          {review.preflight.newCount===0?<p role="status"><CheckCircle2 size={17} aria-hidden="true"/> Não há lançamentos novos neste extrato. Você pode conferir os registros já importados em Movimentações, na conta de destino e no período selecionado.</p>:null}
+          {review.preflight.possibleDuplicates?.length?<section className="bank-import-match-review"><h4>Possíveis duplicidades · {review.preflight.possibleDuplicates.length}</h4><p>Mesmo valor, conta, direção e data de um lançamento manual ou previsto. Por segurança, ficam fora da importação até você confirmar que são movimentações distintas.</p>{review.preflight.possibleDuplicates.map(row=><div className="bank-import-match" key={row.candidate.externalKey}><strong>{row.candidate.description} · {money(Number(row.candidate.amountCents)/100)}</strong><small>{row.candidate.date} · Extrato bancário</small>{row.matches.map(match=><small key={match.id}>Atlas: {match.description} · {match.date} · {match.status==='planned'?'Previsto':'Confirmado'}</small>)}<label className="bank-import-consent"><input type="checkbox" disabled={!!busy} checked={distinct.includes(row.candidate.externalKey)} onChange={e=>{setConfirmed(false);setDistinct(old=>e.target.checked?[...old,row.candidate.externalKey]:old.filter(k=>k!==row.candidate.externalKey));}}/> São movimentações diferentes; incluir na importação</label></div>)}</section>:null}
+          {review.preflight.newCount===0&&distinct.length===0&&!review.preflight.possibleDuplicates?.length?<p role="status"><CheckCircle2 size={17} aria-hidden="true"/> Não há lançamentos novos neste extrato. Você pode conferir os registros já importados em Movimentações, na conta de destino e no período selecionado.</p>:null}
           <label className="bank-import-consent"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Conferi a conta, a data e o saldo inicial. Autorizo gravar essas movimentações na minha base local.</label>
-          <button type="button" className="button button--primary" disabled={!confirmed||!importTarget.canWrite||!!busy||review.preflight.newCount===0} onClick={()=>void commit()}>{busy==='commit'?'Gravando…':'Importar '+review.preflight.newCount+' nova(s) movimentação(ões)'}</button>
+          <button type="button" className="button button--primary" disabled={!confirmed||!importTarget.canWrite||!!busy||review.preflight.newCount+distinct.length===0} onClick={()=>void commit()}>{busy==='commit'?'Gravando…':'Importar '+(review.preflight.newCount+distinct.length)+' nova(s) movimentação(ões)'}</button>
           {!importTarget.canWrite?<p role="alert">A sessão precisa estar verificada e a base local associada para importar.</p>:importTarget.canTransmit===false?<p className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> O envio à nuvem está pausado. A importação será salva neste navegador como pendência de sincronização. Confira o saldo inicial e mantenha um backup; não importe o mesmo período em outro dispositivo até sincronizar.</p>:null}
         </div>:null}
       </div>:<p>Este ambiente permite apenas consulta. A importação exige uma base financeira associada.</p>}

@@ -129,12 +129,21 @@ export async function previewLinkedBankAccount(link:BankLink,source:ImportSource
   }
   throw new Error('Extrato muito extenso (mais de 30 páginas). Escolha um período mais recente; nenhum lançamento foi gravado.');
 }
-/** Preflight categorization reads the actual financial ledger before asking the user to import. */
+/** Conservative matches: never assert that similar movements are the same payment. */
+export function possibleManualMatches(candidate:BankImportCandidate,state:LocalFinancialState,destinationAccountId:string,ownerId:string){
+  const reversed=new Set(state.events.filter(e=>e.userId===ownerId).flatMap(e=>[e.reversesEventId,e.replacesEventId].filter(Boolean)));
+  return state.events.filter(e=>e.userId===ownerId&&e.source==='manual'&&e.status!=='cancelled'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.accountId===destinationAccountId&&e.kind===candidate.kind&&e.amountCents===candidate.amountCents&&(
+    e.competenceDate===candidate.date||e.dueDate===candidate.date||state.settlements.some(t=>t.userId===ownerId&&t.eventId===e.id&&(t.paymentDate===candidate.date||t.settlementDate===candidate.date))
+  ));
+}
+export interface BankImportReviewMatch {candidate:BankImportCandidate;matches:Array<{id:string;description:string;date:string;status:string}>}
+ /** Preflight categorization reads the actual financial ledger before asking the user to import. */
 export interface BankImportPreflight {
   newCount:number;
   existingInDestination:number;
   existingInOtherAccount:number;
   otherAccountNames:string[];
+  possibleDuplicates?:BankImportReviewMatch[];
 }
 export async function classifyBankImportCandidates(
   candidates:readonly BankImportCandidate[],state:LocalFinancialState,
@@ -142,25 +151,34 @@ export async function classifyBankImportCandidates(
 ):Promise<BankImportPreflight>{
   const events=new Map(state.events.map(event=>[event.id,event]));
   const otherAccountIds=new Set<string>();
+  const possibleDuplicates:BankImportReviewMatch[]=[];
   let newCount=0,existingInDestination=0,existingInOtherAccount=0;
   for(const candidate of candidates){
     const id=await bankImportEventId(ownerId,candidate.externalKey);
     const existing=events.get(id);
-    if(!existing){newCount++;continue;}
+    if(!existing){
+      const matches=possibleManualMatches(candidate,state,destinationAccountId,ownerId);
+      if(matches.length){possibleDuplicates.push({candidate,matches:matches.map(e=>({id:e.id,description:e.description,date:e.competenceDate,status:e.status}))});continue;}
+      newCount++;continue;
+    }
     if(existing.accountId===destinationAccountId){existingInDestination++;continue;}
     existingInOtherAccount++;
     otherAccountIds.add(existing.accountId);
   }
   return {
-    newCount,existingInDestination,existingInOtherAccount,
+    newCount,existingInDestination,existingInOtherAccount,...(possibleDuplicates.length?{possibleDuplicates}:{}),
     otherAccountNames:[...otherAccountIds].map(id=>state.accounts.find(account=>account.id===id)?.name||'Conta não identificada'),
   };
 }
 /** Run only after a complete validated preview and explicit user approval. */
-export async function commitBankImportPreview(link:BankLink,candidates:BankImportCandidate[],source:ImportSource):Promise<number>{
+export async function commitBankImportPreview(link:BankLink,candidates:BankImportCandidate[],source:ImportSource,approvedDistinct:ReadonlySet<string>=new Set()):Promise<number>{
   let count=0;
   for(const candidate of candidates){
     const current=await source.readState();
+    const id=await bankImportEventId(source.context.userId,candidate.externalKey);
+    const existing=current.events.find(e=>e.id===id);
+    if(existing&&existing.accountId!==link.atlasAccountId)continue;
+    if(!existing&&possibleManualMatches(candidate,current,link.atlasAccountId,source.context.userId).length&&!approvedDistinct.has(candidate.externalKey))continue;
     const prepared=await prepareUniqueBankImportCommand(
       candidate,{pluggyAccountId:link.pluggyAccountId,atlasAccountId:link.atlasAccountId},current,source.context,
     );
