@@ -96,8 +96,8 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   useEffect(()=>{
    if(!canView||!canRead||!bankPort)return;
    const run=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)void syncLinks().catch(()=>{});};
-   run();const timer=window.setInterval(run,60000);window.addEventListener('online',run);document.addEventListener('visibilitychange',run);
-   return()=>{window.clearInterval(timer);window.removeEventListener('online',run);document.removeEventListener('visibilitychange',run);};
+   run();const timer=window.setInterval(run,60000);window.addEventListener('online',run);window.addEventListener('atlas:bank-reconciliation-restored',run);document.addEventListener('visibilitychange',run);
+   return()=>{window.clearInterval(timer);window.removeEventListener('online',run);window.removeEventListener('atlas:bank-reconciliation-restored',run);document.removeEventListener('visibilitychange',run);};
   },[controller,canView,canRead,bankPort,finance.userId,snapshot.session.canTransmit]);
   const [automaticBankStatus,setAutomaticBankStatus]=useState('');
   const autoBankRunning=useRef(false);

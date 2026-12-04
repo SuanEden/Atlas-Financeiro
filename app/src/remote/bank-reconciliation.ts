@@ -1,3 +1,4 @@
+import {jsonDigest} from '../sync/protocol';
 import {bankImportEventId,type BankImportCandidate} from '../application';
 import {assertEntityId,assertIsoDate,type LocalFinancialState} from '../domain';
 import {possibleManualMatches} from './bank-auto-import';
@@ -69,6 +70,37 @@ export async function syncBankReconciliations(storage:Storage,owner:string,scope
   }
   const current=readBankReconciliations(storage,owner,scope);
   return {total:current.length,pending:current.filter(x=>!remote.some(y=>equal(x,y))).length};
+ };
+ return typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('atlas-bank-reconciliation:'+scope+':'+owner,run):run();
+}
+
+/** Auxiliary backup is owner/server scoped; restoring never grants automatic import consent. */
+export async function exportBankReconciliationBackup(storage:Storage,owner:string,scope:string){
+ const data={format:'atlas-bank-reconciliation',version:1,ownerId:owner,serverId:scope,rows:readBankReconciliations(storage,owner,scope)};
+ return JSON.stringify({...data,integritySha256:await jsonDigest(data)},null,2);
+}
+export async function validateBankReconciliationBackup(json:string,owner:string,scope:string){
+ if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Arquivo excede 5 MiB.');
+ const raw=JSON.parse(json) as Record<string,unknown>;
+ if(!raw||Object.keys(raw).sort().join(',')!=='format,integritySha256,ownerId,rows,serverId,version'||raw.format!=='atlas-bank-reconciliation'||raw.version!==1||raw.ownerId!==owner||raw.serverId!==scope)throw new Error('Conta, servidor ou formato incompatível.');
+ const {integritySha256,...data}=raw;
+ if(await jsonDigest(data)!==integritySha256)throw new Error('Integridade do arquivo inválida.');
+ const rows=validateBankReconciliations(raw.rows);
+ for(const row of rows){assertEntityId(row.eventId);assertEntityId(row.accountId);}
+ return rows;
+}
+export async function restoreBankReconciliationBackup(storage:Storage,owner:string,scope:string,json:string,readState:()=>Promise<LocalFinancialState>){
+ const rows=await validateBankReconciliationBackup(json,owner,scope);
+ const run=async()=>{
+  const state=await readState();
+  for(const row of rows){
+   const event=state.events.find(e=>e.id===row.eventId&&e.userId===owner);
+   if(!event||event.accountId!==row.accountId||event.kind!==row.kind||event.source!=='manual'||event.status!=='confirmed'||event.reversesEventId||event.recurrenceJson||event.amountCents.toString()!==row.amountCents||state.events.some(e=>e.id===row.bankId||e.reversesEventId===event.id||e.replacesEventId===event.id))throw new Error('Um vínculo não corresponde à base financeira ativa. Nenhum dado foi alterado.');
+   const settlements=state.settlements.filter(s=>s.eventId===event.id&&s.userId===owner);
+   if(settlements.reduce((a,s)=>a+s.amountCents,0n)!==event.amountCents||!(event.competenceDate===row.date||event.dueDate===row.date||settlements.some(s=>s.paymentDate===row.date||s.settlementDate===row.date)))throw new Error('Liquidação ou data incompatível com o vínculo. Nenhum dado foi alterado.');
+  }
+  const local=readBankReconciliations(storage,owner,scope),merged=mergeBankReconciliations(local,rows);
+  storage.setItem(key(owner,scope),JSON.stringify(merged));return merged.length-local.length;
  };
  return typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('atlas-bank-reconciliation:'+scope+':'+owner,run):run();
 }

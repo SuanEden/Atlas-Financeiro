@@ -1,3 +1,4 @@
+import {BankReconciliationBackupPanel} from './BankReconciliationBackupPanel';
 import {PlanningInsights,InvestmentInsights} from './FinancialInsights';
 import type {LiabilitySyncView} from './use-liability-sync';
 import {LiabilitySyncPanel} from './LiabilitySyncPanel';
@@ -420,6 +421,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
         {liabilitySync?<LiabilitySyncPanel sync={liabilitySync}/>:null}
         <LiabilityBackupPanel key={(serverId??'local')+':'+userId} ownerId={userId} {...(serverId?{serverId}:{})}/>
+        {integration&&serverId&&!testMode?<BankReconciliationBackupPanel key={serverId+':'+userId} ownerId={userId} serverId={serverId} readState={readState} disabled={busy}/>:null}
       </DataAction>
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>

@@ -30,3 +30,20 @@ it('merges compatible devices, detects conflicting links and respects paused tra
  expect(await syncBankReconciliations(storage,owner,'test',port,()=>true,()=>true)).toEqual({total:2,pending:0});
  expect(sent).toBe(1);
 });
+
+it('backs up and restores only matching owner, server and settled events, refusing tampering',async()=>{
+ const {exportBankReconciliationBackup,restoreBankReconciliationBackup,validateBankReconciliationBackup,readBankReconciliations}=await import('./bank-reconciliation');
+ const owner=crypto.randomUUID(),accountId=crypto.randomUUID(),eventId=crypto.randomUUID(),bankId=crypto.randomUUID(),date='2026-12-01';
+ const row={bankId,eventId,accountId,date,amountCents:'1234',kind:'expense' as const};
+ const key='atlas:bank-reconciliation:v1:test:'+owner;
+ const source=new Map([[key,JSON.stringify([row])]]),target=new Map<string,string>();
+ const storage=(m:Map<string,string>)=>({getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v)}} as Storage);
+ const state:LocalFinancialState={accounts:[],categories:[],events:[{id:eventId,userId:owner,accountId,kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:1234n,description:'PIX',competenceDate:date}],settlements:[{id:crypto.randomUUID(),userId:owner,eventId,amountCents:1234n,paymentDate:date,settlementDate:date}],postings:[],outbox:[]};
+ const json=await exportBankReconciliationBackup(storage(source),owner,'test');
+ await expect(validateBankReconciliationBackup(json,owner,'other')).rejects.toThrow(/incompatível/);
+ await expect(validateBankReconciliationBackup(json.replace('1234','1235'),owner,'test')).rejects.toThrow(/Integridade/);
+ expect(await restoreBankReconciliationBackup(storage(target),owner,'test',json,async()=>state)).toBe(1);
+ expect(await restoreBankReconciliationBackup(storage(target),owner,'test',json,async()=>state)).toBe(0);
+ expect(readBankReconciliations(storage(target),owner,'test')).toEqual([row]);
+ expect(state.events).toHaveLength(1);
+});

@@ -10,7 +10,7 @@ const stat=(label:string,value:bigint|string|null)=><div><span>{label}</span><st
 function useCommitments(ownerId:string,serverId:string){
  const store=useMemo(()=>new LiabilityStore(ownerId,serverId),[ownerId,serverId]);
  const [records,setRecords]=useState<LiabilityRecord[]|null>(null),[error,setError]=useState(false);
- useEffect(()=>{setRecords(null);setError(false);const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError(true)});return()=>{sub.unsubscribe();store.close();};},[store]);
+ useEffect(()=>{setRecords(null);setError(false);const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError(true)});return()=>{sub.unsubscribe();};},[store]);
  return {records,error};
 }
 export function PlanningInsights({state,today,ownerId,serverId='local',onMovements}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void}){
