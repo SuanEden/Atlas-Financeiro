@@ -1,3 +1,4 @@
+import {validateAuxiliarySnapshotResponse,type AuxiliarySnapshotModule,type AuxiliarySnapshot,type AuxiliarySnapshotPort} from '../application/auxiliary-snapshot';
 import {validateBankReconciliations,type BankReconciliation} from '../remote/bank-reconciliation';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { validateBudgetHistory, type BudgetRevision, type BudgetChange } from '../application/budget-port';
@@ -16,6 +17,8 @@ export interface AuthPort {
   appendLiabilities?(history:LiabilityRecord[]):Promise<LiabilityRecord[]>;
   readBudgets?():Promise<BudgetRevision[]>;
   appendBudget?(change:BudgetChange):Promise<BudgetRevision[]>;
+  readAuxiliarySnapshot?(module:AuxiliarySnapshotModule):Promise<AuxiliarySnapshot|null>;
+  appendAuxiliarySnapshot?(module:AuxiliarySnapshotModule,expectedRevision:string,operationId:string,payload:unknown):Promise<AuxiliarySnapshot>;
   verifyBankLogin?():Promise<boolean>;
   login():Promise<void>;
   logout():Promise<void>;
@@ -70,6 +73,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append',{p_history:validateLiabilities(history)}));},
     async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},
     async appendBudget(change){return validateBudgetHistory(await rpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
+    async readAuxiliarySnapshot(module){const result=validateAuxiliarySnapshotResponse(await rpc<unknown>('auxiliary_snapshot_list',{p_module:module}));return result;},
+    async appendAuxiliarySnapshot(module,expectedRevision,operationId,payload){const result=validateAuxiliarySnapshotResponse(await rpc<unknown>('auxiliary_snapshot_append',{p_module:module,p_expected_revision:expectedRevision,p_operation_id:operationId,p_payload:payload}));if(!result)throw new Error('A nuvem não confirmou o snapshot.');return result;},
     async verifyBankLogin() {
       const {data,error}=await client.auth.getUser();
       const isGoogle=!error && Boolean(data.user && !data.user.is_anonymous && data.user.identities?.some(identity=>identity.provider==='google'));

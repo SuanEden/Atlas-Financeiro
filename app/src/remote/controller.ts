@@ -1,3 +1,4 @@
+import type {AuxiliarySnapshotModule,AuxiliarySnapshotPort} from '../application/auxiliary-snapshot';
 import type {BankReconciliationPort} from './bank-reconciliation';
 import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
