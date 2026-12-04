@@ -140,3 +140,33 @@ export function goalProgress(records:LiabilityRecord[],goal:Goal,today:string){
  const months=goal.due<today?0:Math.max(1,(Number(goal.due.slice(0,4))-Number(today.slice(0,4)))*12+Number(goal.due.slice(5,7))-Number(today.slice(5,7))+1);
  return {saved,remaining,percent:Number((saved>=target?target:saved)*100n/target),monthly:months>0?(remaining+BigInt(months)-1n)/BigInt(months):null,overdue:goal.due<today&&remaining>0n};
 }
+
+/** Suggestions are never allocations. Only settled, unused cash capacity can be proposed. */
+export function suggestInvoicePayments(records:LiabilityRecord[],data:FinancialDataset,today:string,ownerId:string){
+ const position=liabilityPosition(records,data,today);
+ if(position.invalid.length)return [];
+ const suggestions:Array<{target:string;eventId:string;amountCents:bigint;description:string;date:string}>=[];
+ const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const cards=records.filter((r):r is Card=>r.kind==='card');
+ for(const due of position.dues){
+  if(due.kind!=='card'||due.remainingCents<=0n||due.superseded)continue;
+  const card=cards.find(c=>c.id===due.groupId);
+  if(!card)continue;
+  const cardName=normalize(card.name);
+  for(const e of data.events){
+   if(e.userId!==ownerId||e.kind!=='expense'||e.status!=='confirmed')continue;
+   if(records.some(r=>r.kind==='allocation'&&r.target===due.id&&r.eventId===e.id))continue;
+   const available=paymentCapacity(data,e.id,today)-(position.used.get(e.id)??0n);
+   if(available<=0n||available!==due.remainingCents)continue;
+   const label=normalize(e.description);
+   if(!/\b(fatura|cartao)\b/.test(label))continue;
+   if(cardName.length<3||!(' '+label+' ').includes(' '+cardName+' '))continue;
+   const dates=data.settlements.filter(s=>s.eventId===e.id&&s.userId===ownerId&&s.settlementDate<=today).map(s=>s.paymentDate);
+   const date=dates.find(date=>Math.abs(Date.parse(date)-Date.parse(due.date))<=7*86400000);
+   if(!date)continue;
+   suggestions.push({target:due.id,eventId:e.id,amountCents:available,description:e.description,date});
+  }
+ }
+ // Ambiguous equal-value payments require manual choice rather than a recommendation.
+ return suggestions.filter(s=>suggestions.filter(x=>x.target===s.target).length===1&&suggestions.filter(x=>x.eventId===s.eventId).length===1);
+}

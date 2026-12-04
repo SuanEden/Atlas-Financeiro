@@ -2124,3 +2124,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 
 .bank-import-match-review{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--subtle);overflow-wrap:anywhere}.bank-import-match-review h4,.bank-import-match-review p{margin:0}.bank-import-match{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.bank-import-match small{color:var(--muted)}
+
+.invoice-payment-suggestions{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-block:12px}.invoice-payment-suggestions h4,.invoice-payment-suggestions p{margin:0}.liability-pay-inline{flex-shrink:0;min-height:36px}@media(max-width:480px){.liability-due:has(.liability-pay-inline){flex-wrap:wrap}.liability-pay-inline{margin-left:auto}.invoice-payment-suggestions .obligation-row{flex-wrap:wrap}}

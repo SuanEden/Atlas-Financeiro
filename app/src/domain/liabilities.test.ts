@@ -26,3 +26,20 @@ describe('obrigações separadas do caixa',()=>{
  });
  it('recusa cartão inexistente e histórico duplicado',()=>{expect(()=>validateLiabilities([purchase()])).toThrow();expect(()=>validateLiabilities([card,card])).toThrow();});
 });
+
+it('suggests only unambiguous settled invoice payments and never writes an allocation',async()=>{
+ const {suggestInvoicePayments}=await import('./liabilities');
+ const userId=id(),accountId=id(),eventId=id();
+ const c:Card={...card,name:'Nubank'};
+ const records=[c,{...purchase('10000'),installments:1}];
+ const data:FinancialDataset={accounts:[],categories:[],events:[{id:eventId,userId,accountId,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',amountCents:10000n,description:'Pagamento fatura Nubank',competenceDate:'2027-01-05'}],settlements:[{id:id(),userId,eventId,amountCents:10000n,paymentDate:'2027-01-05',settlementDate:'2027-01-05'}],postings:[]};
+ const suggestions=suggestInvoicePayments(records,data,'2027-01-05',userId);
+ expect(suggestions).toHaveLength(1);
+ expect(liabilityPosition(records,data,'2027-01-05').totalCents).toBe(10000n);
+ const paid=appendAllocation(records,data,'2027-01-05',{id:id(),kind:'allocation',target:suggestions[0]!.target,eventId,amountCents:'10000'});
+ expect(liabilityPosition(paid,data,'2027-01-05').totalCents).toBe(0n);
+ expect(suggestInvoicePayments(paid,data,'2027-01-05',userId)).toEqual([]);
+ expect(data.events).toHaveLength(1);
+ data.events[0]!.description='PIX supermercado';
+ expect(suggestInvoicePayments(records,data,'2027-01-05',userId)).toEqual([]);
+});
