@@ -149,7 +149,7 @@ export function suggestInvoicePayments(records:LiabilityRecord[],data:FinancialD
  if(position.invalid.length)return [];
  const suggestions:Array<{target:string;eventId:string;amountCents:bigint;description:string;date:string}>=[];
  const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
- const cards=records.filter((r):r is Card=>r.kind==='card');
+ const cards=records.filter((r):r is Card=>r.kind==='card').map(card=>{const settings=[...records].reverse().find((r):r is CardSettingsRecord=>r.kind==='card_settings'&&r.cardId===card.id);return settings?{...card,name:settings.name}:card;});
  for(const due of position.dues){
   if(due.kind!=='card'||due.remainingCents<=0n||due.superseded)continue;
   const card=cards.find(c=>c.id===due.groupId);
