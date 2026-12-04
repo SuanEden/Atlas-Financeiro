@@ -39,7 +39,7 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
   });
   it('login usa somente Google e callback exato; falha de signout ainda limpa sessão local',async()=>{
     const f=sdk();await f.auth.login();
-    expect(f.client.auth.signInWithOAuth).toHaveBeenCalledWith({provider:'google',options:{redirectTo:'http://127.0.0.1:5173/auth/callback'}});
+    expect(f.client.auth.signInWithOAuth).toHaveBeenCalledWith({provider:'google',options:{redirectTo:'http://127.0.0.1:5173/auth/callback',queryParams:{prompt:'select_account'}}});
     f.client.auth.signOut.mockRejectedValue(new Error('Synthetic offline'));await expect(f.auth.logout()).rejects.toThrow();expect(f.clear).toHaveBeenCalledOnce();
     expect(f.client.auth.signOut).toHaveBeenCalledWith({scope:'local'});
   });

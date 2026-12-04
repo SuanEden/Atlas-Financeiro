@@ -1,5 +1,5 @@
 import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
-import { OpeningScreen } from '../ui/OpeningScreen';
+import {AccessShell} from '../ui/AccessShell';
 import {ConnectedCardsPanel} from './ConnectedCardsPanel';
 import { PluggyReadPanel } from './PluggyReadPanel';
 import { SyncRecoveryPanel } from '../ui/SyncRecoveryPanel';
@@ -32,7 +32,7 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     window.addEventListener('storage',storage);
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
-  if(snapshot.loading)return <OpeningScreen message="Conferindo acesso seguro…" />;
+  if(snapshot.loading)return <AccessShell busy/>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
 }
@@ -50,8 +50,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     try {await action();}catch{setFailure('Não foi possível concluir. Os dados e a origem foram preservados. Confira a sessão e tente novamente.');}
     finally {setBusy(false);}
   }
-  return <main className="app-shell access-page" data-theme={dark?'dark':'light'}><section className="access-card">
-    <span className="brand-mark" aria-hidden="true">A</span><h1>Atlas Financeiro</h1>
+  return <div data-theme={dark?'dark':'light'}><AccessShell>
     <p role="status">{snapshot.session.message}</p><p>{snapshot.notice}</p>
     {failure?<p role="alert">{failure}</p>:null}
     {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy} onClick={()=>void run(()=>controller.login())}>Entrar com Google</button>:null}
@@ -70,7 +69,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     {snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}
     <details><summary>Opções de acesso e recuperação</summary><p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p></details>
     <p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p>
-  </section></main>;
+  </AccessShell></div>;
 }
 
 function RemoteWorkspace({controller}:{controller:RemoteController}) {
