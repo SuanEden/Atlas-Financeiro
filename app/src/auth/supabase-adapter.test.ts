@@ -29,6 +29,20 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
     expect(f.client.auth.getUser).toHaveBeenCalledOnce();expect(f.rpc).toHaveBeenCalledWith('i3_readiness',{});
     f.user.identities=[];await expect(f.auth.verify()).rejects.toMatchObject({reason:'access_denied'});
   });
+  it('usa RPCs versionados para ler e anexar snapshots auxiliares',async()=>{
+    const f=sdk(),snapshot={revision:'1',operationId:crypto.randomUUID(),payload:[],recordedAt:'2026-12-04T12:00:00.000Z'};
+    f.rpc.mockResolvedValueOnce({data:snapshot,error:null} as never);
+    expect(await f.auth.readAuxiliarySnapshot!('asset_positions')).toEqual(snapshot);
+    expect(f.rpc).toHaveBeenLastCalledWith('auxiliary_snapshot_list',{p_module:'asset_positions'});
+    const operationId=crypto.randomUUID();
+    f.rpc.mockResolvedValueOnce({data:snapshot,error:null} as never);
+    expect(await f.auth.appendAuxiliarySnapshot!('card_payment_links','0',operationId,[])).toEqual(snapshot);
+    expect(f.rpc).toHaveBeenLastCalledWith('auxiliary_snapshot_append',{p_module:'card_payment_links',p_expected_revision:'0',p_operation_id:operationId,p_payload:[]});
+  });
+  it('recusa snapshot remoto com revisão ou metadados inválidos',async()=>{
+    const f=sdk();f.rpc.mockResolvedValueOnce({data:{revision:'NaN',operationId:'op',payload:[],recordedAt:'2026-12-04T12:00:00.000Z'},error:null} as never);
+    await expect(f.auth.readAuxiliarySnapshot!('asset_positions')).rejects.toThrow(/Revisão remota inválida/);
+  });
   it('sessão que troca de proprietário durante verificação é recusada',async()=>{
     const f=sdk();f.client.auth.getSession.mockResolvedValue({data:{session:{user:{...f.user,id:crypto.randomUUID()},expires_at:2000}},error:null});
     await expect(f.auth.verify()).rejects.toMatchObject({reason:'login_required'});
