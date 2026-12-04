@@ -1,3 +1,4 @@
+import type {BankReconciliationPort} from './bank-reconciliation';
 import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
@@ -105,6 +106,11 @@ export class RemoteController {
     })();
     this.#verification=run;try {await run;}finally {if(this.#verification===run)this.#verification=undefined;}
   }
+  get bankReconciliationPort():BankReconciliationPort|undefined{return this.auth.readBankReconciliations&&this.auth.appendBankReconciliation?this.#bankReconciliationPort:undefined;}
+  #bankReconciliationPort:BankReconciliationPort={
+   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||!this.auth.readBankReconciliations)throw new Error('Sessão não autorizada.');const result=await this.auth.readBankReconciliations();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
+   append:async(row)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendBankReconciliation)throw new Error('Envio não autorizado.');const result=await this.auth.appendBankReconciliation(row);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
+  };
   get liabilityPort():LiabilityPort|undefined{return this.auth.readLiabilities&&this.auth.appendLiabilities?this.#liabilityPort:undefined;}
   #liabilityPort:LiabilityPort={
    read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||!this.auth.readLiabilities)throw new Error('Sessão não autorizada.');const result=await this.auth.readLiabilities();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},

@@ -1,3 +1,4 @@
+import {syncBankReconciliations} from './bank-reconciliation';
 import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
 import { WorkspaceLoadingShell } from '../ui/WorkspaceLoading';
 import {AccessShell} from '../ui/AccessShell';
@@ -82,6 +83,21 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
   // out, or while server writes remain disabled. The engine is idempotent.
   const canRead=snapshot.session.onlineVerified;
   const canView=snapshot.session.canView;
+  const [bankLinkStatus,setBankLinkStatus]=useState<{total:number;pending:number}|null>(null);
+  const [bankLinkError,setBankLinkError]=useState(false);
+  const bankPort=controller.bankReconciliationPort;
+  const syncLinks=async()=>{
+   if(!bankPort)throw new Error('Sincronização de vínculos indisponível.');
+   const owner=finance.userId;
+   const canReadLinks=()=>{const s=controller.getSnapshot().session;return s.userId===owner&&s.canView&&s.onlineVerified&&navigator.onLine!==false;};
+   try{const status=await syncBankReconciliations(localStorage,owner,controller.serverId,bankPort,canReadLinks,()=>canReadLinks()&&controller.getSnapshot().session.canTransmit);setBankLinkStatus(status);setBankLinkError(false);return status;}catch(error){setBankLinkError(true);throw error;}
+  };
+  useEffect(()=>{
+   if(!canView||!canRead||!bankPort)return;
+   const run=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)void syncLinks().catch(()=>{});};
+   run();const timer=window.setInterval(run,60000);window.addEventListener('online',run);document.addEventListener('visibilitychange',run);
+   return()=>{window.clearInterval(timer);window.removeEventListener('online',run);document.removeEventListener('visibilitychange',run);};
+  },[controller,canView,canRead,bankPort,finance.userId,snapshot.session.canTransmit]);
   const liabilitySync=useLiabilitySync(controller,snapshot.session.userId,snapshot.session.onlineVerified,snapshot.session.canTransmit);
   const budgetSync=useBudgetSync(controller,snapshot.session.userId,snapshot.session.onlineVerified,snapshot.session.canTransmit);
   useEffect(()=>{
@@ -130,9 +146,11 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
       {!snapshot.session.onlineVerified ? <button className="text-button" onClick={() => void controller.login()}>Entrar novamente</button> : null}
     </div>
     {budgetSync?.snapshot?.pending.length?<p className="form-note">Orçamentos: {budgetSync.snapshot.pending.length} alterações pendentes. Confira em Planejamento.</p>:null}
+    {bankLinkStatus?<p className="form-note">Conciliação bancária: {bankLinkStatus.total} vínculo(s) · {bankLinkStatus.pending} pendente(s) na nuvem.</p>:null}
+    {bankLinkError?<p className="form-note" role="status">Não foi possível confirmar os vínculos bancários na nuvem. Os registros locais foram preservados.</p>:null}
     <Conflicts controller={controller} />
   </section>;
-  return <FinancialWorkspace finance={finance} syncing={snapshot.syncing} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} connectedDebtPanel={<ConnectedCardsPanel debtOnly controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} connectedCardsPanel={<ConnectedCardsPanel controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} bankPanel={<PluggyReadPanel controller={controller} importTarget={{reconciliationScope:controller.serverId,accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
+  return <FinancialWorkspace finance={finance} syncing={snapshot.syncing} integration entityManagementEnabled={snapshot.session.onlineVerified&&snapshot.session.canTransmit&&snapshot.session.serverSchemaVersion===4} serverId={controller.serverId} exportJson={exportJson} importJson={json=>controller.importBackupOperations(json)} connectedDebtPanel={<ConnectedCardsPanel debtOnly controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} connectedCardsPanel={<ConnectedCardsPanel controller={controller} online={snapshot.session.onlineVerified} scope={controller.serverId+':'+finance.userId}/>} bankPanel={<PluggyReadPanel controller={controller} importTarget={{reconciliationScope:controller.serverId,...(bankPort?{syncReconciliations:syncLinks}:{}),accounts:finance.state.accounts,readState:finance.readState,execute:finance.execute,context:finance.context,canWrite:snapshot.session.canWriteLocal && snapshot.session.onlineVerified,canTransmit:snapshot.session.canTransmit}}/>} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionControls={cloudControls} sessionManagement={<><p>{snapshot.session.onlineVerified?"Sessão Google verificada.":"Sessão offline; seus dados locais permanecem preservados."}</p><button className="button button--secondary" onClick={()=>void controller.logout()}>Sair e bloquear</button></>} />;
 }
 
 function Conflicts({controller}:{controller:RemoteController}) {

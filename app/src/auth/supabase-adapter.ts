@@ -1,3 +1,4 @@
+import {validateBankReconciliations,type BankReconciliation} from '../remote/bank-reconciliation';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { validateBudgetHistory, type BudgetRevision, type BudgetChange } from '../application/budget-port';
 import {validateLiabilities,type LiabilityRecord} from '../domain/liabilities';
@@ -9,6 +10,8 @@ import { assertEnvelope } from '../sync/protocol';
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
+  readBankReconciliations?():Promise<BankReconciliation[]>;
+  appendBankReconciliation?(row:BankReconciliation):Promise<BankReconciliation[]>;
   readLiabilities?():Promise<LiabilityRecord[]>;
   appendLiabilities?(history:LiabilityRecord[]):Promise<LiabilityRecord[]>;
   readBudgets?():Promise<BudgetRevision[]>;
@@ -61,6 +64,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return data as T;
   };
   const auth:AuthPort={
+    async readBankReconciliations(){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_list'));},
+    async appendBankReconciliation(row){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_append',{p_row:row}));},
     async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list'));},
     async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append',{p_history:validateLiabilities(history)}));},
     async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},

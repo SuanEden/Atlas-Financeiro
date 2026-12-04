@@ -13,3 +13,20 @@ it('links one confirmed fully settled event without posting money and rejects re
  await expect(reconcileExistingBankEvent(storage,owner,'test',{...candidate,externalKey:'pluggy:item:account:other'},accountId,eventId,state)).rejects.toThrow(/já vinculado/);
  await expect(filterReconciledCandidates(storage,owner,'test',[{...candidate,amountCents:1001n}],state,accountId)).rejects.toThrow(/diverge/);
 });
+
+it('merges compatible devices, detects conflicting links and respects paused transmission',async()=>{
+ const {mergeBankReconciliations,syncBankReconciliations}=await import('./bank-reconciliation');
+ const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const row={bankId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',eventId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',accountId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',date:'2026-12-01',amountCents:'1000',kind:'expense' as const};
+ const second={...row,bankId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',eventId:'ffffffff-ffff-4fff-8fff-ffffffffffff'};
+ expect(mergeBankReconciliations([row],[row,second])).toEqual([row,second]);
+ expect(()=>mergeBankReconciliations([row],[{...row,eventId:second.eventId}])).toThrow(/Conflito/);
+ const values=new Map<string,string>([['atlas:bank-reconciliation:v1:test:'+owner,JSON.stringify([row])]]);
+ const storage={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v)}} as Storage;
+ let remote=[second],sent=0;
+ const port={read:async()=>remote,append:async(x:typeof row)=>{sent++;remote=[...remote,x];return remote;}};
+ expect(await syncBankReconciliations(storage,owner,'test',port,()=>true,()=>false)).toEqual({total:2,pending:1});
+ expect(sent).toBe(0);
+ expect(await syncBankReconciliations(storage,owner,'test',port,()=>true,()=>true)).toEqual({total:2,pending:0});
+ expect(sent).toBe(1);
+});

@@ -6,7 +6,10 @@ export interface BankReconciliation {bankId:string;eventId:string;accountId:stri
 const key=(owner:string,scope:string)=>'atlas:bank-reconciliation:v1:'+scope+':'+owner;
 export function readBankReconciliations(storage:Storage,owner:string,scope:string):BankReconciliation[]{
  const raw=storage.getItem(key(owner,scope));if(!raw)return [];
- const rows:unknown=JSON.parse(raw);if(!Array.isArray(rows))throw new Error('Registro local de conciliação inválido.');
+ return validateBankReconciliations(JSON.parse(raw));
+}
+export function validateBankReconciliations(rows:unknown):BankReconciliation[]{
+ if(!Array.isArray(rows)||rows.length>10000)throw new Error('Registro de conciliação inválido.');
  const bankIds=new Set<string>(),eventIds=new Set<string>();
  for(const value of rows){
   if(!value||typeof value!=='object')throw new Error('Vínculo inválido.');
@@ -36,4 +39,36 @@ export async function filterReconciledCandidates(storage:Storage,owner:string,sc
   linked++;
  }
  return {remaining,linked};
+}
+
+export interface BankReconciliationPort {read():Promise<BankReconciliation[]>;append(row:BankReconciliation):Promise<BankReconciliation[]>}
+const equal=(a:BankReconciliation,b:BankReconciliation)=>a.bankId===b.bankId&&a.eventId===b.eventId&&a.accountId===b.accountId&&a.date===b.date&&a.amountCents===b.amountCents&&a.kind===b.kind;
+export function mergeBankReconciliations(local:BankReconciliation[],remote:BankReconciliation[]):BankReconciliation[]{
+ const result=[...validateBankReconciliations(local)];
+ for(const row of validateBankReconciliations(remote)){
+  const existing=result.find(x=>x.bankId===row.bankId||x.eventId===row.eventId);
+  if(existing){if(!equal(existing,row))throw new Error('Conflito de conciliação entre dispositivos. Nenhum vínculo foi substituído.');continue;}
+  result.push(row);
+ }
+ return validateBankReconciliations(result);
+}
+export async function syncBankReconciliations(storage:Storage,owner:string,scope:string,port:BankReconciliationPort,canRead:()=>boolean,canSend:()=>boolean){
+ const run=async()=>{
+  if(!canRead())throw new Error('Sessão não autorizada para conferir vínculos.');
+  let remote=validateBankReconciliations(await port.read());
+  if(!canRead())throw new Error('A sessão mudou.');
+  const save=()=>{const merged=mergeBankReconciliations(readBankReconciliations(storage,owner,scope),remote);storage.setItem(key(owner,scope),JSON.stringify(merged));return merged;};
+  const merged=save();
+  if(canSend())for(const row of merged){
+   if(remote.some(x=>equal(x,row)))continue;
+   if(!canRead()||!canSend())break;
+   const next=validateBankReconciliations(await port.append(row));
+   if(!canRead())throw new Error('A sessão mudou.');
+   if(!next.some(x=>equal(x,row))||remote.some(x=>!next.some(y=>equal(x,y))))throw new Error('A nuvem não confirmou o histórico de conciliação.');
+   remote=next;save();
+  }
+  const current=readBankReconciliations(storage,owner,scope);
+  return {total:current.length,pending:current.filter(x=>!remote.some(y=>equal(x,y))).length};
+ };
+ return typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('atlas-bank-reconciliation:'+scope+':'+owner,run):run();
 }

@@ -15,6 +15,7 @@ export type CloudBankImport = {
   canWrite: boolean;
   canTransmit?: boolean;
   reconciliationScope?:string;
+  syncReconciliations?:()=>Promise<{total:number;pending:number}>;
 };
 type BankRow = { id?:string; name?:string; status?:string; type?:string; itemId?:string; description?:string; amount?:number; date?:string };
 
@@ -95,6 +96,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
         readState:importTarget.readState,execute:importTarget.execute,context:importTarget.context,
         onProgress:(pages,total)=>setProgress('Consultando página '+pages+' · '+total+' movimentações verificadas'),
       });
+      await importTarget.syncReconciliations?.();
       const current=await importTarget.readState();
       const {remaining,linked}=await filterReconciledCandidates(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local',preview.candidates,current,mapping);
       const preflight=await classifyBankImportCandidates(remaining,current,mapping,importTarget.context.userId);
@@ -105,6 +107,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
   async function commit(){
     if(!importTarget||!review||!confirmed||!importTarget.canWrite||busy)return;
     await run('commit',async()=>{
+      await importTarget.syncReconciliations?.();
       const now=await importTarget.readState();
       if(!now.accounts.some(a=>a.id===review.link.atlasAccountId))
         throw new Error('A conta de destino foi removida; refaça a conferência.');
@@ -126,9 +129,11 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
   async function linkExisting(candidate:import('../application').BankImportCandidate,eventId:string){
     if(!importTarget?.canWrite||!review||busy)return;
     await run('commit',async()=>{
+      await importTarget.syncReconciliations?.();
       const current=await importTarget.readState();
       await reconcileExistingBankEvent(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local',candidate,review.link.atlasAccountId,eventId,current);
       setReview(null);setConfirmed(false);setDistinct([]);setNotice('Vínculo local registrado sem alterar o saldo. Refaça a conferência para importar os demais itens.');
+      if(importTarget.syncReconciliations){try{const status=await importTarget.syncReconciliations();setNotice(status.pending?'Vínculo salvo. Envio à nuvem pendente.':'Vínculo confirmado na nuvem, sem alterar o saldo.');}catch{setNotice('Vínculo salvo localmente. A nuvem não confirmou o envio; confira antes de importar em outro dispositivo.');}}
     });
   }
   const selectedBankAccount=accounts.find(a=>a.id===selected);
@@ -161,8 +166,8 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
           <p>Destino: <strong>{review.accountName}</strong> · Desde: <strong>{review.period}</strong>. Isso ainda não registrou movimentações.</p>
           <p className="bank-import-preflight">Das {review.preview.candidates.length} movimentações elegíveis: <strong>{review.preflight.newCount} novas</strong>, {review.preflight.existingInDestination} já importadas nesta conta e {review.preflight.existingInOtherAccount} já importadas em outra conta.</p>
           {review.preflight.existingInOtherAccount>0?<p role="alert" className="bank-import-caution"><AlertTriangle size={17} aria-hidden="true"/> Algumas movimentações já estão vinculadas a {review.preflight.otherAccountNames.join(', ')}. O Atlas não as duplicará nesta conta. Confira em Movimentações antes de qualquer ajuste.</p>:null}
-          {review.linked>0?<p role="status">{review.linked} movimentação(ões) já conciliada(s) neste dispositivo.</p>:null}
-          {review.preflight.possibleDuplicates?.length?<section className="bank-import-match-review"><h4>Possíveis duplicidades · {review.preflight.possibleDuplicates.length}</h4><p>Mesmo valor, conta, direção e data de um lançamento manual ou previsto. Vínculos de conciliação ficam neste dispositivo; não importe o mesmo período em outros dispositivos sem nova conferência. Por segurança, ficam fora da importação até você confirmar que são movimentações distintas.</p>{review.preflight.possibleDuplicates.map(row=><div className="bank-import-match" key={row.candidate.externalKey}><strong>{row.candidate.description} · {money(Number(row.candidate.amountCents)/100)}</strong><small>{row.candidate.date} · Extrato bancário</small>{row.matches.map(match=><div key={match.id}><small>Atlas: {match.description} · {match.date} · {match.status==='planned'?'Previsto':'Confirmado'}</small>{match.status==='confirmed'?<button type="button" className="button button--secondary" disabled={!!busy||!importTarget.canWrite} onClick={()=>{if(window.confirm('Confirmar que este lançamento e a movimentação bancária são a mesma operação? O vínculo ficará neste dispositivo.'))void linkExisting(row.candidate,match.id);}}>Vincular existente</button>:null}</div>)}<label className="bank-import-consent"><input type="checkbox" disabled={!!busy} checked={distinct.includes(row.candidate.externalKey)} onChange={e=>{setConfirmed(false);setDistinct(old=>e.target.checked?[...old,row.candidate.externalKey]:old.filter(k=>k!==row.candidate.externalKey));}}/> São movimentações diferentes; incluir na importação</label></div>)}</section>:null}
+          {review.linked>0?<p role="status">{review.linked} movimentação(ões) já conciliada(s).</p>:null}
+          {review.preflight.possibleDuplicates?.length?<section className="bank-import-match-review"><h4>Possíveis duplicidades · {review.preflight.possibleDuplicates.length}</h4><p>Mesmo valor, conta, direção e data de um lançamento manual ou previsto. Vínculos são enviados à nuvem apenas quando a sessão autoriza. Enquanto houver pendências, não importe o mesmo período em outro dispositivo sem conferir. Por segurança, ficam fora da importação até você confirmar que são movimentações distintas.</p>{review.preflight.possibleDuplicates.map(row=><div className="bank-import-match" key={row.candidate.externalKey}><strong>{row.candidate.description} · {money(Number(row.candidate.amountCents)/100)}</strong><small>{row.candidate.date} · Extrato bancário</small>{row.matches.map(match=><div key={match.id}><small>Atlas: {match.description} · {match.date} · {match.status==='planned'?'Previsto':'Confirmado'}</small>{match.status==='confirmed'?<button type="button" className="button button--secondary" disabled={!!busy||!importTarget.canWrite} onClick={()=>{if(window.confirm('Confirmar que este lançamento e a movimentação bancária são a mesma operação? O saldo não será alterado.'))void linkExisting(row.candidate,match.id);}}>Vincular existente</button>:null}</div>)}<label className="bank-import-consent"><input type="checkbox" disabled={!!busy} checked={distinct.includes(row.candidate.externalKey)} onChange={e=>{setConfirmed(false);setDistinct(old=>e.target.checked?[...old,row.candidate.externalKey]:old.filter(k=>k!==row.candidate.externalKey));}}/> São movimentações diferentes; incluir na importação</label></div>)}</section>:null}
           {review.preflight.newCount===0&&distinct.length===0&&!review.preflight.possibleDuplicates?.length?<p role="status"><CheckCircle2 size={17} aria-hidden="true"/> Não há lançamentos novos neste extrato. Você pode conferir os registros já importados em Movimentações, na conta de destino e no período selecionado.</p>:null}
           <label className="bank-import-consent"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Conferi a conta, a data e o saldo inicial. Autorizo gravar essas movimentações na minha base local.</label>
           <button type="button" className="button button--primary" disabled={!confirmed||!importTarget.canWrite||!!busy||review.preflight.newCount+distinct.length===0} onClick={()=>void commit()}>{busy==='commit'?'Gravando…':'Importar '+(review.preflight.newCount+distinct.length)+' nova(s) movimentação(ões)'}</button>
