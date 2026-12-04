@@ -30,6 +30,7 @@ describe('snapshots auxiliares privados e versionados',()=>{
   await expect(server.asUser(owner,()=>server.db.exec("update atlas_private.auxiliary_snapshots set payload='[]'::jsonb where user_id='"+owner+"'"))).rejects.toThrow();
   await expect(server.asUser(owner,()=>server.db.exec("delete from atlas_private.auxiliary_snapshots where user_id='"+owner+"'"))).rejects.toThrow();
   await expect(append(denied,'asset_positions','0',crypto.randomUUID(),[])).rejects.toThrow();
+  await expect(server.asUser(owner,()=>server.db.query("insert into atlas_private.auxiliary_snapshots(user_id,module,revision,operation_id,payload) values ($1,'asset_positions',5,$2,'[]'::jsonb)",[owner,crypto.randomUUID()]))).rejects.toThrow(/AUXILIARY_REVISION_CONFLICT/);
   await server.db.exec('set role anon');try{await expect(server.db.query("select api.auxiliary_snapshot_list('asset_positions')")).rejects.toThrow(/permission denied/);}finally{await server.db.exec('reset role');}
  });
 });

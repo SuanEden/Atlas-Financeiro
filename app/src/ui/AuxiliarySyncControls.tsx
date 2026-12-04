@@ -1,6 +1,6 @@
 import type {AuxiliarySnapshotSyncView} from './use-auxiliary-sync';
 export function AuxiliarySyncControls({sync,label,description}:{sync:AuxiliarySnapshotSyncView;label:string;description:string}){
- const status=sync.conflict?'Conflito entre dispositivos. Nenhuma versão foi sobrescrita.':sync.busy?'Conferindo a nuvem…':!sync.online?'Offline. Os dados locais continuam disponíveis.':sync.pending?(sync.enabled?(sync.writable?'Alterações aguardando sincronização.':'Alterações locais aguardam liberação de escrita no servidor.'):'Dados locais ainda não enviados. A sincronização está desativada.'):'Sincronizado · revisão '+sync.revision;
+ const status=sync.error?'Não foi possível verificar a versão da nuvem. Os dados locais permanecem preservados.':sync.conflict?'Conflito entre dispositivos. Nenhuma versão foi sobrescrita.':sync.busy?'Conferindo a nuvem…':!sync.online?'Offline. Os dados locais continuam disponíveis.':sync.pending?(sync.enabled?(sync.writable?'Alterações aguardando sincronização.':'Alterações locais aguardam liberação de escrita no servidor.'):'Dados locais ainda não enviados. A sincronização está desativada.'):'Sincronizado · revisão '+sync.revision;
  return <section className="auxiliary-sync-controls" aria-label={label}>
   <div className="auxiliary-sync-copy"><strong>{label}</strong><p role="status">{status}</p><small>{description}</small>{sync.error?<p role="alert" className="warning-copy">{sync.error}</p>:null}</div>
   <div className="auxiliary-sync-actions">

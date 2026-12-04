@@ -9,18 +9,19 @@ export function useAuxiliarySnapshotSync<T extends unknown[]>(controller:RemoteC
  const port=controller.auxiliarySnapshotPort;
  const [state,setState]=useState<AuxiliarySnapshotSyncState>();
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
- const running=useRef(false);
+ const running=useRef(false),rerun=useRef(false);
  const canRead=useCallback(()=>{const s=controller.getSnapshot().session;return s.userId===ownerId&&s.canView&&s.onlineVerified&&navigator.onLine!==false;},[controller,ownerId]);
  const canSend=useCallback(()=>canRead()&&controller.getSnapshot().session.canTransmit,[controller,canRead]);
  const refresh=useCallback(async()=>{
-  if(!port||!canRead()||running.current)return;
+  if(!port||!canRead())return;
+  if(running.current){rerun.current=true;return;}
   running.current=true;setBusy(true);setError('');
   const work=()=>syncAuxiliarySnapshot({storage:localStorage,ownerId,serverId,module,adapter,port,canRead,canSend});
   try{
    const result=typeof navigator!=='undefined'&&navigator.locks?await navigator.locks.request('atlas-auxiliary:'+serverId+':'+ownerId+':'+module,work):await work();
    setState(result);
   }catch{setError('Não foi possível confirmar a sincronização. Os dados locais foram preservados; confira a conexão e tente novamente.');}
-  finally{running.current=false;setBusy(false);}
+  finally{running.current=false;setBusy(false);if(rerun.current){rerun.current=false;void refresh();}}
  },[port,canRead,canSend,ownerId,serverId,module,adapter]);
  useEffect(()=>{
   setState(undefined);setError('');
