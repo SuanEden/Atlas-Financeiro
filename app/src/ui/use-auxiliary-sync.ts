@@ -29,8 +29,8 @@ export function useAuxiliarySnapshotSync<T extends unknown[]>(controller:RemoteC
   let active=true;
   const trigger=()=>{if(active&&document.visibilityState==='visible'&&navigator.onLine!==false)void refresh();};
   trigger();const timer=window.setInterval(trigger,60_000);
-  window.addEventListener('online',trigger);window.addEventListener(eventName,trigger);document.addEventListener('visibilitychange',trigger);
-  return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',trigger);window.removeEventListener(eventName,trigger);document.removeEventListener('visibilitychange',trigger);};
+  window.addEventListener('online',trigger);window.addEventListener('storage',trigger);window.addEventListener(eventName,trigger);document.addEventListener('visibilitychange',trigger);
+  return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',trigger);window.removeEventListener('storage',trigger);window.removeEventListener(eventName,trigger);document.removeEventListener('visibilitychange',trigger);};
  },[port,refresh,eventName]);
  const enable=useCallback(async()=>{
   if(!port)throw new Error('Sincronização não disponível neste servidor.');
