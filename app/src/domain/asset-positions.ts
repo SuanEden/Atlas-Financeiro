@@ -34,3 +34,5 @@ const key=(owner:string,scope:string)=>'atlas:asset-positions:v1:'+scope+':'+own
 export function readAssetPositions(storage:Storage,owner:string,scope:string){return validateAssetPositions(JSON.parse(storage.getItem(key(owner,scope))??'[]'));}
 export function saveAssetPosition(storage:Storage,owner:string,scope:string,row:AssetPosition){const next=validateAssetPositions([...readAssetPositions(storage,owner,scope).filter(r=>r.id!==row.id),row]);storage.setItem(key(owner,scope),JSON.stringify(next));return next;}
 export function removeAssetPosition(storage:Storage,owner:string,scope:string,id:string){const next=readAssetPositions(storage,owner,scope).filter(r=>r.id!==id);storage.setItem(key(owner,scope),JSON.stringify(next));return next;}
+
+export function writeAssetPositionsSnapshot(storage:Storage,owner:string,scope:string,rows:unknown){const next=validateAssetPositions(rows);storage.setItem(key(owner,scope),JSON.stringify(next));return next;}

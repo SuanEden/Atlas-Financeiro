@@ -56,11 +56,17 @@ function saveMetadata<T extends unknown[]>(storage:Storage,storageKey:string,met
 function stateOf<T extends unknown[]>(meta:Metadata<T>,local:T,adapter:AuxiliarySnapshotAdapter<T>):AuxiliarySnapshotSyncState{
  return {enabled:meta.enabled,revision:meta.revision,pending:!same(local,meta.baseline,adapter.identity),conflict:!!meta.conflict,...(meta.conflict?{conflictRevision:meta.conflict.revision}:{})};
 }
-function validateSnapshot<T extends unknown[]>(value:unknown,adapter:AuxiliarySnapshotAdapter<T>):AuxiliarySnapshot{
+export function validateAuxiliarySnapshotResponse(value:unknown):AuxiliarySnapshot|null{
+ if(value===null)return null;
  if(!value||typeof value!=='object')throw new Error('Resposta de sincronização inválida.');
  const row=value as Record<string,unknown>;
- if(typeof row.revision!=='string'||!revisionPattern.test(row.revision)||row.revision==='0'||typeof row.operationId!=='string'||!row.operationId||row.operationId.length>200||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))throw new Error('Revisão remota inválida.');
- return {revision:row.revision,operationId:row.operationId,payload:adapter.validate(row.payload),recordedAt:row.recordedAt};
+ if(typeof row.revision!=='string'||!revisionPattern.test(row.revision)||row.revision==='0'||typeof row.operationId!=='string'||!row.operationId||row.operationId.length>200||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt))||!Array.isArray(row.payload))throw new Error('Revisão remota inválida.');
+ return {revision:row.revision,operationId:row.operationId,payload:row.payload,recordedAt:row.recordedAt};
+}
+function validateSnapshot<T extends unknown[]>(value:unknown,adapter:AuxiliarySnapshotAdapter<T>):AuxiliarySnapshot{
+ const snapshot=validateAuxiliarySnapshotResponse(value);
+ if(!snapshot)throw new Error('Snapshot remoto ausente.');
+ return {...snapshot,payload:adapter.validate(snapshot.payload)};
 }
 function mergeThreeWay<T extends unknown[]>(base:T,local:T,remote:T,adapter:AuxiliarySnapshotAdapter<T>):T|undefined{
  const b=new Map(base.map(row=>[adapter.identity(row),row])),l=new Map(local.map(row=>[adapter.identity(row),row])),r=new Map(remote.map(row=>[adapter.identity(row),row]));

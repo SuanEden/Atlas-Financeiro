@@ -43,11 +43,12 @@ const paymentKey=(scope:string)=>'atlas:card-payment-links:v1:'+scope;
 export function validateConfirmedBillPayments(value:unknown):ConfirmedBillPayment[]{
  if(!Array.isArray(value)||value.length>10000)throw new Error('Histórico de pagamentos inválido.');
  const payments=new Set<string>(),events=new Set<string>();
- for(const row of value){if(!row||typeof row!=='object'||!['cardId','paymentId','eventId'].every(k=>typeof row[k]==='string'&&row[k].length>0&&row[k].length<=200)||typeof row.amountCents!=='string'||!/^[1-9][0-9]{0,10}$/.test(row.amountCents))throw new Error('Vínculo de pagamento inválido.');
+ for(const row of value){if(!row||typeof row!=='object'||Object.keys(row).sort().join(',')!=='amountCents,cardId,date,eventId,paymentId'||!['cardId','paymentId','eventId'].every(k=>typeof row[k]==='string'&&row[k].trim().length>0&&row[k].length<=200)||typeof row.amountCents!=='string'||!/^[1-9][0-9]{0,10}$/.test(row.amountCents))throw new Error('Vínculo de pagamento inválido.');
   assertIsoDate(row.date);const id=JSON.stringify([row.cardId,row.paymentId]);if(payments.has(id)||events.has(row.eventId))throw new Error('Pagamento já vinculado.');payments.add(id);events.add(row.eventId);
  }
  return value as ConfirmedBillPayment[];
 }
+export function writeConfirmedBillPaymentsSnapshot(storage:Storage,scope:string,value:unknown){const next=validateConfirmedBillPayments(value);storage.setItem(paymentKey(scope),JSON.stringify(next));return next;}
 export function readConfirmedBillPayments(storage:Storage,scope:string){return validateConfirmedBillPayments(JSON.parse(storage.getItem(paymentKey(scope))??'[]'));}
 export function confirmBillPayment(storage:Storage,scope:string,cardId:string,payment:Payment,bank:string,data:FinancialDataset,eventId:string){
  const candidate=suggestConnectedBillPayment(payment,bank,data);
