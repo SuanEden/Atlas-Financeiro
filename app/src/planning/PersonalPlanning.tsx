@@ -63,7 +63,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud}:{own
         const result=await syncPlanningCloud(startedOwner,cloud);
         if(currentOwner.current!==startedOwner)return;
         setPlan(result.plan);
-        setCloudNotice('Planejamento conferido na nuvem (versão '+result.cloudRevision+').');
+        setCloudNotice(result.changedLocally?'Alterações locais durante o envio foram preservadas; confira novamente para sincronizá-las.':'Planejamento conferido na nuvem (versão '+result.cloudRevision+').');
       }catch(error){
         if(currentOwner.current===startedOwner)
           setCloudError(error instanceof Error?error.message:'Falha na sincronização; dados locais preservados.');
