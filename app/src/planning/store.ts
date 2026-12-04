@@ -76,11 +76,12 @@ async function recordCloudResult(ownerId:string,started:FinancialPlan,merged:Fin
     const state=await db.syncState.get(ownerId);
     if(!state?.enabled)throw new Error('Sincronização desativada durante a operação.');
     const unchanged=current.revision===started.revision&&samePlanContent(current,started);
-    const plan=unchanged&&!samePlanContent(current,merged)
-      ?{...merged,revision:current.revision+1}
-      :current;
+    // Reconcile edits made while the request was in flight against the original local copy.
+    // An ambiguous overlap aborts this transaction, preserving the local copy and baseline.
+    const reconciled=unchanged?merged:mergePlanningThreeWay(ownerId,started,current,server.document);
+    const plan=samePlanContent(current,reconciled)?current:{...reconciled,revision:current.revision+1};
     validatePlan(plan,ownerId);
-    if(unchanged&&plan!==current)await db.documents.put(plan);
+    if(plan!==current)await db.documents.put(plan);
     await db.syncState.put({
       ownerId,enabled:true,cloudRevision:server.revision,base:server.document
     });
@@ -101,10 +102,14 @@ export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort):
   let merged=mergePlanningThreeWay(ownerId,baseline.base,local,remote.document);
   for(let attempt=0;attempt<3;attempt++){
     if(remote.document&&samePlanContent(remote.document,merged))break;
+    if(!(await readPlanningCloudEnabled(ownerId)))throw new Error('Sincronização pausada.');
     const result=await cloud.write(remote.revision,merged);
     verifyPlanningCloudSnapshot(ownerId,result);
     remote=result;
-    if(result.applied)break;
+    if(result.applied){
+      if(!result.document||!samePlanContent(result.document,merged))throw new Error('O servidor não confirmou o conteúdo enviado.');
+      break;
+    }
     if(attempt===2)throw new PlanningCloudConflict('Houve muitas alterações concorrentes. Tente sincronizar novamente.');
     merged=mergePlanningThreeWay(ownerId,baseline.base,local,result.document);
   }
