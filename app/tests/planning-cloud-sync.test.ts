@@ -89,6 +89,22 @@ describe('sincronização independente do Planejamento',()=>{
     expect(merged.cloudRevision).toBe(3);
     expect((await readPlanning(id)).goals.map(x=>x.id).sort()).toEqual(['base','local','other-device']);
   });
+  it('preserva nova meta local durante leitura remota e incorpora outras metas',async()=>{
+    const id=owner+'-inflight',cloud=server();
+    await setPlanningCloudEnabled(id,true);
+    await mutatePlanning(id,prev=>({...prev,revision:prev.revision+1,goals:[goal('first')]}));
+    await syncPlanningCloud(id,cloud.port);
+    cloud.simulateChange({...cloud.getSnapshot().document!,goals:[goal('first'),goal('remote')]});
+    const port:PlanningCloudPort={...cloud.port,read:async()=>{
+      await mutatePlanning(id,prev=>({...prev,revision:prev.revision+1,goals:[...prev.goals,goal('during')]}));
+      return cloud.port.read();
+    }};
+    const result=await syncPlanningCloud(id,port);
+    expect(result.changedLocally).toBe(true);
+    expect((await readPlanning(id)).goals.map(x=>x.id).sort()).toEqual(['during','first','remote']);
+    await syncPlanningCloud(id,cloud.port);
+    expect(cloud.getSnapshot().document?.goals.map(x=>x.id).sort()).toEqual(['during','first','remote']);
+  });
   it('não grava sobre versão mais nova se ambos alteraram a mesma meta',async()=>{
     const id=owner+'-conflict';
     const cloud=server();
