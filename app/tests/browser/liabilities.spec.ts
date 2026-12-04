@@ -67,10 +67,15 @@ test('configurações de cartão entram no histórico, arquivam e preservam venc
 
  await settings.getByRole('button',{name:'Arquivar cartão'}).click();
  await expect(settings.getByRole('button',{name:'Reativar cartão'})).toBeVisible();
- await settings.getByRole('button',{name:'Reativar cartão'}).click();
- await expect(settings.getByRole('button',{name:'Arquivar cartão'})).toBeVisible();
  await settings.getByRole('button',{name:'Concluir'}).click();
  await expect(settings).toHaveCount(0);
+ await expect(panel.getByRole('button',{name:'Nova compra',exact:true})).toHaveCount(0);
+ await panel.getByRole('button',{name:'Gerenciar',exact:true}).click();
+ const reactivation=page.getByRole('dialog');
+ await reactivation.getByRole('button',{name:'Reativar cartão'}).click();
+ await expect(reactivation.getByRole('button',{name:'Arquivar cartão'})).toBeVisible();
+ await reactivation.getByRole('button',{name:'Concluir'}).click();
+ await expect(reactivation).toHaveCount(0);
 
  await panel.getByRole('button',{name:'Nova compra',exact:true}).click();
  const purchase=page.getByRole('dialog');
