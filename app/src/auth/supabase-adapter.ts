@@ -69,8 +69,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
   const auth:AuthPort={
     async readBankReconciliations(){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_list'));},
     async appendBankReconciliation(row){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_append',{p_row:row}));},
-    async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list'));},
-    async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append',{p_history:validateLiabilities(history)}));},
+    async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list_v2'));},
+    async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append_v2',{p_history:validateLiabilities(history)}));},
     async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},
     async appendBudget(change){return validateBudgetHistory(await rpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
     async readAuxiliarySnapshot(module){const result=validateAuxiliarySnapshotResponse(await rpc<unknown>('auxiliary_snapshot_list',{p_module:module}));return result;},
