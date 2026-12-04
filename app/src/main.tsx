@@ -1,8 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerLocalServiceWorker } from './pwa/register';
-import './styles.css';
-import { OpeningScreen } from './ui/OpeningScreen';
+import { WorkspaceLoadingShell } from './ui/WorkspaceLoading';
 import {AccessShell} from './ui/AccessShell';
 
 const root = document.getElementById('root');
@@ -20,6 +19,6 @@ const Workspace = test
   : cloud ? lazy(() => import('./remote/bootstrap'))
   : lazy(() => import('./remote/LocalBankWorkspace'));
 createRoot(root).render(
-  <StrictMode><Suspense fallback={cloud?<AccessShell busy/>:<OpeningScreen />}><Workspace /></Suspense></StrictMode>,
+  <StrictMode><Suspense fallback={cloud?<AccessShell busy/>:<WorkspaceLoadingShell />}><Workspace /></Suspense></StrictMode>,
 );
 registerLocalServiceWorker();

@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-test('dívidas e cartões separados preservam compras e compromissos',async({page})=>{
+test('dívidas consolidam faturas manuais e cartões preservam compras',async({page})=>{
  await page.goto('/');
  const mobile=(page.viewportSize()?.width??1280)<761;
  const navigate=async()=>{if(mobile){await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();await page.locator('.more-menu > button').filter({hasText:'Planejamento'}).click();}else await page.getByRole('button',{name:'Planejamento',exact:true}).click();};
@@ -34,7 +34,8 @@ test('dívidas e cartões separados preservam compras e compromissos',async({pag
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.reload();await navigate();
  await page.getByRole('tab',{name:'Dívidas',exact:true}).click();
- await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 600,00');
+ await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 900,00');
+ await expect(panel.getByText('Cartão sintético · Fatura',{exact:true})).toHaveCount(3);
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 300,00');
 });

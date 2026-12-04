@@ -2106,3 +2106,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 /* Render the edge-reconstructed 960 × 600 animated lamp at native proportions. */
 .atlas-premium-access .atlas-premium-art-scene .atlas-premium-art{width:min(100%,352px);height:auto;aspect-ratio:8/5;image-rendering:auto;mask-image:radial-gradient(ellipse 64% 68% at center,#000 55%,#000e 70%,transparent 100%)}.atlas-workspace-loading-status img{width:144px;height:90px;image-rendering:auto}@media(max-width:700px){.atlas-premium-access .atlas-premium-art-scene .atlas-premium-art{width:224px;height:auto}}
+
+/* The static entry and React access shell share the identical Midnight stylesheet. */
+#atlas-initial-opening[hidden],#atlas-initial-opening [hidden]{display:none!important}
+#atlas-initial-opening .brand-mark{display:grid;place-items:center}
