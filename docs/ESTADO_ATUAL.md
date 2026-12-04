@@ -1,28 +1,25 @@
-## Estado verificado em 04/12/2026 — versão 0.11.32
+## Estado verificado em 04/12/2026 — versão 0.11.33
 
-A referência operacional deste checkpoint é o commit `7d5aa6e` da `main`. A sincronização versionada de posições de investimento e vínculos de pagamentos de cartões foi incorporada. Os workflows mais recentes de validação da aplicação e publicação do GitHub Pages concluíram com sucesso, incluindo testes de navegador/PWA e verificação HTTPS da publicação.
+A referência oficial é o commit `14f2bfd` da `main`. O PR #43 foi integrado e publicado no GitHub Pages; a etapa de publicação e a verificação HTTPS pública concluíram com sucesso. O PR #41 foi encerrado como substituído.
 
-**O que está no código oficial:** dashboard, contas, categorias, movimentações, orçamentos, metas, dívidas e cartões, histórico de obrigações, conciliação bancária, integração Pluggy, posições de investimento, backup/recuperação e sincronização versionada dos módulos já integrados. A versão publicada continua sendo uma aplicação PWA hospedada no GitHub Pages.
+**Entregas da versão:** configurações de cartões (nome, limite, fechamento, vencimento e arquivamento) agora são registros append-only no histórico de obrigações e podem sincronizar pelos RPCs v2. Compras novas preservam o dia de vencimento escolhido; compras antigas mantêm a regra original. As RPCs legadas falham com `CLIENT_UPDATE_REQUIRED` quando o novo tipo de registro passa a existir, evitando que clientes antigos interpretem ou sobrescrevam dados desconhecidos. Também permanecem na versão oficial dashboard, contas, categorias, movimentações, orçamentos, metas, dívidas, conciliação bancária, integração Pluggy, posições de investimento, vínculos de pagamento de cartões, backup e recuperação.
 
-**Limites que ainda impedem declarar o projeto concluído:**
-- Não há comprovação de homologação em aparelhos físicos Android e computador, incluindo modo offline, reconexão, conflito entre dispositivos e recuperação em um segundo aparelho.
-- A restauração completa I4, com gerações e troca atômica da base, continua pendente; os fluxos atuais de backup/recuperação têm limites documentados.
-- O módulo de planejamento pessoal avançado do PR #39 não foi incorporado à `main`; os PRs #35–#39 estão desatualizados/conflitantes e precisam de consolidação por diferença, sem merge cego.
-- O PR #41 contém edição/arquivamento de cartões e preservação do vencimento de compras, mas permanece aberto e não está integrado. A configuração de cartões proposta nele é apenas local e precisa ser redesenhada para sincronizar com segurança.
-- A experiência Nexos ainda precisa ser confrontada com o requisito de uma área funcional integrada, não apenas um link.
-- A integração bancária deve ser homologada com conexão autorizada e dados de teste isolados; não há autorização para iniciar pagamentos ou movimentações bancárias.
-- A auditoria de segurança identificou proteção contra senhas vazadas desativada e, no staging, três RPCs SECURITY DEFINER expostas a authenticated. As permissões dessas funções precisam de revisão individual antes de qualquer alteração.
-- O banco de produção contém dados financeiros reais e está com a chave de escrita habilitada. Não usar produção para fixtures, testes destrutivos ou migrações experimentais. Nenhuma alteração de dados foi feita nesta auditoria.
+**Pendências que impedem declarar o projeto concluído:**
+- Restauração completa I4, com gerações e troca atômica da base.
+- Homologação física em PC e Android: modo offline, reconexão, conflitos, sincronização entre dois aparelhos e recuperação em segundo dispositivo.
+- Módulo de planejamento pessoal avançado do PR #39 ainda não foi incorporado. Os PRs #35–#39 estão desatualizados/conflitantes e devem ser consolidados por diferença, nunca mesclados cegamente.
+- A área Nexos ainda precisa evoluir de link externo para uma experiência funcional integrada.
+- A integração Pluggy precisa de homologação ponta a ponta com conexão autorizada e dados de teste isolados; não há autorização para pagamentos ou movimentações bancárias.
+- Proteção contra senhas vazadas está desativada. No staging, três RPCs SECURITY DEFINER estão expostas a authenticated; as funções foram desenhadas com verificação de usuário/conta e search_path fixo, mas precisam de revisão individual. Não revogar permissões sem validar o fluxo.
+- Os timestamps de migrações remotas diferem entre staging e produção e dos nomes locais. Não executar `supabase db push` automático até reconciliar a linha do tempo por procedimento controlado.
 
-**Rastreabilidade das migrações remotas:** a mesma migração tem versões/timestamps diferentes entre staging e produção, inclusive em migrações anteriores. Neste incremento, `atlas_card_settings_history_20261204` foi registrada como `20261204194104` no staging e `20261204194314` em produção; `atlas_liability_client_compatibility_20261204` como `20261204195030` e `20261204195041`, respectivamente; `atlas_card_settings_positive_limit_20261204` como `20261204200218` e `20261204200221`. Os arquivos SQL estão no Git, mas os timestamps locais também não coincidem com os registros remotos. **Não executar `supabase db push` automático até reconciliar a linha do tempo de migrações** por procedimento controlado. Não alterei manualmente `supabase_migrations.schema_migrations`.
+**Proteção de produção:** o banco de produção contém dados financeiros reais e está com a escrita habilitada. Não usar produção para fixtures, testes destrutivos ou migrações experimentais. As migrações deste incremento foram aditivas; os registros financeiros existentes foram preservados e nenhum lançamento, pagamento, conta ou saldo foi alterado.
 
-**Regra operacional:** preservar os dados locais e remotos, desenvolver em branch, testar em staging com dados sintéticos e só promover mudanças após revisão dos diffs, validação automatizada e homologação. Não declarar sincronização física, restauração completa ou integração bancária real como concluídas sem evidência.
+**Rastreabilidade das migrações remotas:** `atlas_card_settings_history_20261204`: staging `20261204194104`, produção `20261204194314`; `atlas_liability_client_compatibility_20261204`: staging `20261204195030`, produção `20261204195041`; `atlas_card_settings_positive_limit_20261204`: staging `20261204200218`, produção `20261204200221`. Os arquivos SQL estão no Git, mas seus timestamps locais não coincidem com os registros remotos. Não alterei manualmente `supabase_migrations.schema_migrations`.
+
+**Regra operacional:** preservar os dados locais e remotos, desenvolver em branch, testar em staging com dados sintéticos, revisar os diffs e promover somente após validação automatizada e homologação. Não declarar sincronização física, restauração I4 ou integração bancária real como concluídas sem evidência.
 
 ---
-
-# Estado atual
-
-**Checkpoint posterior, 28/10/2026:** [recuperação JSON I3 implementada localmente, limites e pendências](ENTREGA_RECUPERACAO_I3_CHAT.md). Arquivamento/P03, revisão de navegador e sincronização física permanecem abertos; escrita remota bloqueada. Os marcos seguintes são históricos.
 
 ## VM recuperada e compatibilidade local reforçada — 28/10/2026
 
