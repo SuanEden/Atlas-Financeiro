@@ -1,4 +1,4 @@
-import {validateAuxiliarySnapshotResponse,type AuxiliarySnapshotModule,type AuxiliarySnapshot,type AuxiliarySnapshotPort} from '../application/auxiliary-snapshot';
+import {validateAuxiliarySnapshotResponse,type AuxiliarySnapshotModule,type AuxiliarySnapshot} from '../application/auxiliary-snapshot';
 import {validateBankReconciliations,type BankReconciliation} from '../remote/bank-reconciliation';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { validateBudgetHistory, type BudgetRevision, type BudgetChange } from '../application/budget-port';
