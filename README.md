@@ -1,8 +1,21 @@
 # Atlas Financeiro
 
-**Estado verificado em 04/12/2026 — v0.11.32:** a `main` contém sincronização versionada de posições de investimento e vínculos de pagamentos de cartões (commit `7d5aa6e`). Os workflows mais recentes de validação, testes de navegador/PWA e publicação do GitHub Pages passaram. Isso não comprova ainda homologação em aparelhos físicos, recuperação I4 completa ou uso real da integração bancária.
+**Estado oficial em 04/12/2026 — v0.11.33:** commit `14f2bfd` incorporado à `main`. O PR #43 foi integrado e a publicação no GitHub Pages concluiu com verificação HTTPS pública. O PR #41 foi encerrado como substituído pela implementação sincronizável.
 
-**Pendências que permanecem:** restauração completa I4; homologação PC/Android com offline/reconexão e recuperação em segundo dispositivo; consolidação das funcionalidades ainda úteis dos PRs antigos de planejamento e hardening; edição/arquivamento de cartões com sincronização versionada; validação funcional da área Nexos; homologação da integração Pluggy em ambiente isolado; revisão dos alertas de segurança do Supabase. O banco de produção contém dados financeiros reais e está com escrita habilitada: não usar como ambiente de teste nem aplicar migrações experimentais.
+**Entregas incluídas:** configurações de cartões no histórico append-only e sincronizável (nome, limite, fechamento, vencimento e arquivamento); vencimento individual preservado nas novas compras parceladas, sem recalcular compras antigas; RPCs v2 com bloqueio seguro das RPCs legadas quando o novo tipo de registro aparece; sincronização versionada de posições de investimento e vínculos de pagamentos de cartões; conciliação bancária, obrigações, backup e recuperação já presentes na versão oficial.
+
+**Pendências reais para concluir o projeto:**
+- Restauração completa I4, com gerações e troca atômica da base.
+- Homologação em aparelhos físicos PC/Android: offline, reconexão, conflitos, sincronização entre dois dispositivos e restauração em segundo aparelho.
+- Portar e validar o módulo de planejamento pessoal avançado do PR #39; os PRs antigos #35–#39 precisam ser consolidados por diferença, sem merge cego.
+- Evoluir a área Nexos além do link externo atualmente integrado.
+- Homologar a integração Pluggy com conta autorizada e dados isolados; não há autorização para iniciar pagamentos ou movimentações bancárias.
+- Rever os alertas de segurança do Supabase: proteção contra senhas vazadas está desativada; no staging há três RPCs SECURITY DEFINER que exigem revisão individual, sem revogação cega.
+- Reconciliar os timestamps divergentes entre migrações do Git, staging e produção antes de automatizar `supabase db push`.
+
+**Proteção de produção:** o banco contém dados financeiros reais e está com escrita habilitada. Não usar produção para fixtures, testes destrutivos ou migrações experimentais. As migrações deste incremento foram aditivas; nenhum lançamento, pagamento, conta ou saldo foi alterado.
+
+**Publicação oficial:** [Atlas Financeiro — GitHub Pages](https://suaneden.github.io/Atlas-Financeiro/).
 
 **Histórico:** os checkpoints datados de 28/10/2026 e anteriores abaixo registram o estado daquele momento e não substituem este checkpoint atual. Consulte [estado atual](docs/ESTADO_ATUAL.md), [roadmap](docs/ROADMAP.md) e [limites da recuperação](docs/ENTREGA_RECUPERACAO_I3_CHAT.md).
 
