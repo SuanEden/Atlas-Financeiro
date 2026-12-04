@@ -1,3 +1,23 @@
+## Estado verificado em 04/12/2026 — versão 0.11.32
+
+A referência operacional deste checkpoint é o commit `7d5aa6e` da `main`. A sincronização versionada de posições de investimento e vínculos de pagamentos de cartões foi incorporada. Os workflows mais recentes de validação da aplicação e publicação do GitHub Pages concluíram com sucesso, incluindo testes de navegador/PWA e verificação HTTPS da publicação.
+
+**O que está no código oficial:** dashboard, contas, categorias, movimentações, orçamentos, metas, dívidas e cartões, histórico de obrigações, conciliação bancária, integração Pluggy, posições de investimento, backup/recuperação e sincronização versionada dos módulos já integrados. A versão publicada continua sendo uma aplicação PWA hospedada no GitHub Pages.
+
+**Limites que ainda impedem declarar o projeto concluído:**
+- Não há comprovação de homologação em aparelhos físicos Android e computador, incluindo modo offline, reconexão, conflito entre dispositivos e recuperação em um segundo aparelho.
+- A restauração completa I4, com gerações e troca atômica da base, continua pendente; os fluxos atuais de backup/recuperação têm limites documentados.
+- O módulo de planejamento pessoal avançado do PR #39 não foi incorporado à `main`; os PRs #35–#39 estão desatualizados/conflitantes e precisam de consolidação por diferença, sem merge cego.
+- O PR #41 contém edição/arquivamento de cartões e preservação do vencimento de compras, mas permanece aberto e não está integrado. A configuração de cartões proposta nele é apenas local e precisa ser redesenhada para sincronizar com segurança.
+- A experiência Nexos ainda precisa ser confrontada com o requisito de uma área funcional integrada, não apenas um link.
+- A integração bancária deve ser homologada com conexão autorizada e dados de teste isolados; não há autorização para iniciar pagamentos ou movimentações bancárias.
+- A auditoria de segurança identificou proteção contra senhas vazadas desativada e, no staging, três RPCs SECURITY DEFINER expostas a authenticated. As permissões dessas funções precisam de revisão individual antes de qualquer alteração.
+- O banco de produção contém dados financeiros reais e está com a chave de escrita habilitada. Não usar produção para fixtures, testes destrutivos ou migrações experimentais. Nenhuma alteração de dados foi feita nesta auditoria.
+
+**Regra operacional:** preservar os dados locais e remotos, desenvolver em branch, testar em staging com dados sintéticos e só promover mudanças após revisão dos diffs, validação automatizada e homologação. Não declarar sincronização física, restauração completa ou integração bancária real como concluídas sem evidência.
+
+---
+
 # Estado atual
 
 **Checkpoint posterior, 28/10/2026:** [recuperação JSON I3 implementada localmente, limites e pendências](ENTREGA_RECUPERACAO_I3_CHAT.md). Arquivamento/P03, revisão de navegador e sincronização física permanecem abertos; escrita remota bloqueada. Os marcos seguintes são históricos.
