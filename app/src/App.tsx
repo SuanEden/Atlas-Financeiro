@@ -56,6 +56,7 @@ const desktopNavigation = [
   { page: 'accounts' as const, label: 'Contas', Icon: WalletCards },
   { page: 'investments' as const, label: 'Investimentos', Icon: TrendingUp },
   { page: 'planning' as const, label: 'Planejamento', Icon: CalendarDays },
+  { page: 'personal' as const, label: 'Plano pessoal', Icon: CalendarDays },
   { page: 'categories' as const, label: 'Categorias', Icon: Tags },
 ];
 
@@ -65,7 +66,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
 
 export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetSync,liabilitySync,assetSync,planningCloud,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
-  const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>('dashboard');
+  const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning' | 'personal'>('dashboard');
   const [reviewExpenses,setReviewExpenses]=useState(false);
   const [modal, setModal] = useState<Modal>();
   const [notice, setNotice] = useState('');
@@ -190,7 +191,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       </aside>
 
       <section className="workspace">
-        <header className="topbar"><div className="mobile-brand"><Brand /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<span className="build-version" title={`Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`}><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</span>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}<span className="device-status"><HardDrive size={16} />{testMode ? 'Modo de teste · local' : integration ? 'Modo nuvem · cópia local' : 'Salvo neste dispositivo'}</span><button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
+        <header className="topbar"><div className="mobile-brand"><Brand /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'personal' ? 'Plano pessoal' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<span className="build-version" title={`Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`}><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</span>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}<span className="device-status"><HardDrive size={16} />{testMode ? 'Modo de teste · local' : integration ? 'Modo nuvem · cópia local' : 'Salvo neste dispositivo'}</span><button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
 
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
         <div className="sr-only" role="status">{notice}</div>
@@ -204,10 +205,12 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
               <button type="button" aria-label="Central de dados" onClick={()=>setPage('backup')}><span className="more-menu-icon"><Cloud size={20}/></span><span><strong>Central de dados</strong><small>Sincronização, backups e recuperação</small></span><ChevronRight size={20}/></button>
               <button type="button" onClick={()=>setPage('investments')}><span className="more-menu-icon"><TrendingUp size={20}/></span><span><strong>Investimentos</strong><small>Contas e saldos de investimento</small></span><ChevronRight size={20}/></button>
               <button type="button" onClick={()=>setPage('planning')}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Planejamento</strong><small>Projeções e obrigações futuras</small></span><ChevronRight size={20}/></button>
+              <button type="button" onClick={()=>setPage('personal')}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Plano pessoal</strong><small>Metas, recorrências e despesas compartilhadas</small></span><ChevronRight size={20}/></button>
               <NexoTasksLink placement="menu" />
               <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
-            {page === 'planning' ? <><PersonalPlanning ownerId={userId} accounts={state.accounts} categories={state.categories} ledger={state} {...(planningCloud?{cloud:planningCloud}:{})}/><PlanningView state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/></> : null}
+            {page === 'personal' ? <PersonalPlanning key={userId} ownerId={userId} accounts={state.accounts} categories={state.categories} ledger={state} {...(planningCloud?{cloud:planningCloud}:{})}/> : null}
+            {page === 'planning' ? <PlanningView state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} /> : null}
             {page === 'movements' ? <MovementsView initialReview={reviewExpenses} integration={integration} state={state} onAdd={openTransaction} onEdit={(event) => setModal({ type: 'transaction', initial: event })} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
             {page === 'accounts' ? <AccountsView state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
@@ -221,6 +224,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
               </section>
               <section className="cloud-hub-section" aria-label="Acesso à nuvem">
                 <h2 className="sr-only" id="cloud-hub-sync-heading">Sincronização</h2>
+                <button type="button" className="button button--secondary" onClick={()=>setPage('personal')}>Abrir importação de Planejamento</button>
                 {sessionControls ?? <div className="cloud-hub-local"><HardDrive size={20}/><div><strong>Dados armazenados neste dispositivo</strong><p>A sincronização remota não está ativa. Você ainda pode exportar e restaurar cópias locais abaixo.</p></div></div>}
               </section>
               <section className="cloud-hub-section cloud-hub-section--backup" aria-label="Backup e recuperação">
@@ -236,7 +240,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
         <MobileNavButton active={page === 'movements'} label="Extrato" Icon={ListRestart} onClick={() => {setReviewExpenses(false);setPage('movements');}} />
         <button className="bottom-add" onClick={openTransaction} disabled={state.accounts.length === 0} aria-label="Novo lançamento"><Plus size={27} /><span>Adicionar</span></button>
         {(integration || bankPanel !== undefined) ? <MobileNavButton active={page === 'banks'} label="Bancos" Icon={Landmark} onClick={() => setPage('banks')} /> : <MobileNavButton active={page === 'accounts'} label="Contas" Icon={WalletCards} onClick={() => setPage('accounts')} />}
-        <MobileNavButton active={['more','categories','backup','planning','investments',...(integration || bankPanel !== undefined ? ['accounts'] : [])].includes(page)} label="Mais" Icon={MoreHorizontal} onClick={() => setPage('more')} />
+        <MobileNavButton active={['more','categories','backup','planning','personal','investments',...(integration || bankPanel !== undefined ? ['accounts'] : [])].includes(page)} label="Mais" Icon={MoreHorizontal} onClick={() => setPage('more')} />
       </nav>
 
       {modal?.type === 'account' ? <DialogFrame title="Nova conta" onClose={() => setModal(undefined)}><AccountForm initialKind={page==='investments'?'investment':'checking'} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveAccount} /></DialogFrame> : null}
