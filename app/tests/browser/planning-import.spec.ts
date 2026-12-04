@@ -40,6 +40,7 @@ test('backup I2 rejeita arquivo de planejamento com orientação específica',as
   await page.setViewportSize({width:1440,height:960});
   await page.goto('/');
   await page.locator('.sidebar').getByRole('button',{name:'Central de dados'}).click();
+  await page.locator('.data-action--import > summary').click();
   const plan={schemaVersion:1,ownerId:'import-template',revision:0,
     goals:[],recurrences:[],obligations:[],shared:[],rules:[],accountPreferences:[]};
   await page.getByLabel('Arquivo JSON de I2').setInputFiles({
