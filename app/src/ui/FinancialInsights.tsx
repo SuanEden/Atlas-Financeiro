@@ -1,3 +1,4 @@
+import {calendarReminders} from '../application/calendar-reminders';
 import {useEffect,useMemo,useState} from 'react';
 import {liveQuery} from 'dexie';
 import {formatBRL,type LocalFinancialState} from '../domain';
@@ -20,7 +21,9 @@ export function PlanningInsights({state,today,ownerId,serverId='local',onMovemen
  const base=monthlyCashProjection(state,today,months);
  const goals=records?.filter((r):r is Goal=>r.kind==='goal').map(g=>goalProgress(records,g,today));
  const goalMonthly=goals?.reduce((s,g)=>s+(g.monthly??0n),0n);
+ const [reminderStatus,setReminderStatus]=useState('');
  const alert=financialAlerts(state,records??[],today);
+ async function downloadReminders(){try{const ics=await calendarReminders(alert.items,today,serverId+':'+ownerId);const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='atlas-vencimentos.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setReminderStatus('Arquivo gerado. Importe-o em seu calendário e confira as notificações.');}catch{setReminderStatus('Não foi possível exportar os lembretes.');}}
  return <div className="financial-insights">
  <section className="flow-section" aria-label="Projeção mensal de caixa"><div className="section-heading insight-heading"><div><p className="section-kicker">Simulação · caixa livre</p><h2>Projeção de saldo futuro</h2></div><label>Horizonte<select value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></select></label></div>
  <p className="form-note">Parte dos saldos livres conciliados de hoje. Não inclui investimentos, reservas, valores brutos de referência nem compromissos manuais que possam duplicar o caixa. A simulação não grava dados.</p>
@@ -33,7 +36,8 @@ export function PlanningInsights({state,today,ownerId,serverId='local',onMovemen
  <section className="flow-section" aria-label="Alertas de vencimentos"><div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(alert.through)}</p><h2>Alertas de vencimentos</h2></div><button className="text-button" onClick={onMovements}>Conferir vencimentos no extrato</button></div>
  {error?<p role="alert">Não foi possível conferir metas e compromissos manuais.</p>:records===null?<p role="status">Conferindo compromissos locais…</p>:null}
  {alert.invalidLiabilities>0?<p role="alert">Existem vínculos de pagamento que precisam de revisão.</p>:null}
- <p className="form-note">Compromissos de caixa, faturas manuais e metas são apresentados separadamente para evitar dupla contagem. Alertas são exibidos ao abrir o Atlas; não enviam mensagens externas.</p>
+ <p className="form-note">Compromissos de caixa, faturas manuais e metas são apresentados separadamente para evitar dupla contagem. Alertas são exibidos ao abrir o Atlas. Exporte os próximos vencimentos para um calendário compatível com lembretes de um dia de antecedência, sem incluir nomes nem valores financeiros.</p>
+ <button type="button" className="button button--secondary" disabled={records===null||error||!alert.items.some(i=>i.date>=today)} onClick={()=>void downloadReminders()}>Exportar lembretes para calendário</button>{reminderStatus?<p role="status">{reminderStatus}</p>:null}
  {alert.items.length===0?<p>Nenhum vencimento identificado no período.</p>:alert.items.map(a=><div className="obligation-row" key={a.kind+':'+a.id}><span><strong>{a.name}</strong><small>{a.kind==='cash'?'Caixa':a.kind==='liability'?'Compromisso manual':'Meta'} · {formatFinancialDate(a.date)} · {a.date<today?'Vencido':a.date===today?'Hoje':'Próximo'}</small></span><b>{formatBRL(a.amountCents)}</b></div>)}
  </section>
  <ReportPanel state={state} today={today}/>
