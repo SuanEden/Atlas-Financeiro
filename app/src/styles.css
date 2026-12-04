@@ -2134,3 +2134,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .insight-heading{flex-wrap:wrap;align-items:flex-start;gap:12px}.insight-heading>div,.insight-heading>label{min-width:0;max-width:100%}.insight-heading>label{display:grid;gap:5px}.insight-heading input,.insight-heading select{min-width:0;max-width:100%;box-sizing:border-box}.financial-insights,.investment-insights{min-width:0;max-width:100%;box-sizing:border-box}@media(max-width:600px){.insight-heading>label{flex:1 1 100%;width:100%}.insight-heading>label input,.insight-heading>label select{width:100%}.financial-insights .forecast-grid,.investment-insights .forecast-grid{min-width:0}.financial-insights .insight-table-wrap{min-width:0}}
 
 .bill-payment-row{flex-wrap:wrap;gap:8px}.bill-payment-row>span{min-width:0;overflow-wrap:anywhere}
+
+.asset-positions{display:grid;gap:12px;min-width:0;max-width:100%;box-sizing:border-box}.asset-positions .liability-toolbar{flex-wrap:wrap}.asset-positions .bank-import-match{min-width:0;overflow-wrap:anywhere}.asset-positions .forecast-grid{min-width:0}
