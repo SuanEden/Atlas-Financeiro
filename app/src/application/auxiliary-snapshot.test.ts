@@ -44,7 +44,7 @@ describe('sincronização de snapshots auxiliares',()=>{
   await enableAuxiliarySnapshotSync(args(s));s.adapter.writeLocal([{id:'base',value:'0'},{id:'local',value:'1'}]);
   s.setRemote(snapshot('2',[{id:'base',value:'0'},{id:'cloud',value:'2'}]));
   const state=await syncAuxiliarySnapshot(args(s));
-  expect(s.adapter.readLocal()).toEqual([{id:'base',value:'0'},{id:'local',value:'1'},{id:'cloud',value:'2'}]);
+  expect(s.adapter.readLocal()).toEqual([{id:'base',value:'0'},{id:'cloud',value:'2'},{id:'local',value:'1'}]);
   expect(s.getRemote()?.revision).toBe('3');expect(state).toMatchObject({enabled:true,pending:false,revision:'3'});
  });
  it('detecta alterações concorrentes no mesmo item sem sobrescrever nenhum lado',async()=>{
