@@ -25,7 +25,16 @@ export class PlanningCloudConflict extends Error {
     this.name='PlanningCloudConflict';
   }
 }
-const equal=(x:unknown,y:unknown)=>JSON.stringify(x)===JSON.stringify(y);
+// JSONB does not preserve object key order. Compare canonical JSON rather than property insertion order.
+function canonical(value:unknown):unknown {
+  if(Array.isArray(value))return value.map(canonical);
+  if(value!==null&&typeof value==='object'){
+    const row=value as Record<string,unknown>;
+    return Object.fromEntries(Object.keys(row).sort().map(key=>[key,canonical(row[key])]));
+  }
+  return value;
+}
+const equal=(x:unknown,y:unknown)=>JSON.stringify(canonical(x))===JSON.stringify(canonical(y));
 
 /** Top-level revision is local to each browser and is not a conflict signal. */
 export function samePlanContent(a:FinancialPlan,b:FinancialPlan):boolean {
