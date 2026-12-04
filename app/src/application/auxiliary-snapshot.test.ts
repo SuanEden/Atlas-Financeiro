@@ -61,7 +61,7 @@ describe('sincronização de snapshots auxiliares',()=>{
   expect(local.getRemote()?.payload).toEqual([{id:'same',value:'local'}]);expect(state.pending).toBe(false);
  });
  it('não envia sem permissão de escrita nem após troca de sessão',async()=>{
-  const s=setup([{id:'local',value:'1'}]);const blocked={...args(s),canSend:()=>false};await enableAuxiliarySnapshotSync(blocked);const state=await syncAuxiliarySnapshot(blocked);
+  const s=setup([{id:'local',value:'1'}]);await syncAuxiliarySnapshot(args(s));await enableAuxiliarySnapshotSync(args(s));const blocked={...args(s),canSend:()=>false};const state=await syncAuxiliarySnapshot(blocked);
   expect(s.port.append).not.toHaveBeenCalled();expect(state.pending).toBe(true);
   let allowed=true;const changing={...args(s),canRead:()=>allowed,canSend:()=>allowed,port:{...s.port,read:async()=>{allowed=false;return null;}}};
   await syncAuxiliarySnapshot(changing);expect(s.port.append).not.toHaveBeenCalled();

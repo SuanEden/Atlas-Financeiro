@@ -20,7 +20,9 @@ describe('snapshots auxiliares privados e versionados',()=>{
   const owner=await server.user();
   await expect(append(owner,'unknown','0',crypto.randomUUID(),[])).rejects.toThrow();
   await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{id:'not-a-uuid'}])).rejects.toThrow();
+  await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{id:crypto.randomUUID(),accountId:crypto.randomUUID(),symbol:'TEST',quantityMicros:'1000000',costPriceMicros:'1000000',marketPriceMicros:'1200000',quoteDate:'2026-12-04'}])).rejects.toThrow(/Investment account not found/);
   await expect(append(owner,'card_payment_links','0',crypto.randomUUID(),[{paymentId:'p'}])).rejects.toThrow();
+  await expect(append(owner,'card_payment_links','0',crypto.randomUUID(),[{cardId:'card',paymentId:'payment',eventId:crypto.randomUUID(),date:'2026-12-04',amountCents:'10000'}])).rejects.toThrow(/Payment link does not match/);
  });
  it('mantém histórico append-only e nega escrita a conta sem autorização',async()=>{
   const owner=await server.user(),denied=await server.user(false),op=crypto.randomUUID();
