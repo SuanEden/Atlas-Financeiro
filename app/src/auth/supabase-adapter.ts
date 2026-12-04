@@ -21,7 +21,7 @@ export interface AuthPort {
   logout():Promise<void>;
   callback(code:string):Promise<void>;
   onChange(callback:(userId?:string)=>void):()=>void;
-  readBank?(resource:'item'|'accounts'|'transactions'|'balance', id?:string, after?:string, dateFrom?:string, continuation?:string):Promise<unknown>;
+  readBank?(resource:'item'|'accounts'|'transactions'|'balance'|'bills', id?:string, after?:string, dateFrom?:string, continuation?:string):Promise<unknown>;
   refreshBank?(itemId:string):Promise<{started:boolean;status?:string;lastUpdatedAt?:string|null}>;
 }
 export interface RemoteConfig { url:string; publishableKey:string; serverId:string }
@@ -114,6 +114,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(resource==='transactions'&&continuation)query.set('next',continuation);
       if(resource==='transactions'&&dateFrom)query.set('dateFrom',dateFrom);
       if(resource==='balance'&&id)query.set('accountId',id);
+      if(resource==='bills'&&id){query.set('accountId',id);if(after)query.set('after',after);}
       const response=await fetch(bankEndpoint+'?'+query.toString(),{headers:bankHeaders(token),cache:'no-store'});
       if(!response.ok){
         let upstream: number|undefined;

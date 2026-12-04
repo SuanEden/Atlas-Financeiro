@@ -133,7 +133,8 @@ export class RemoteController {
       return result;
     }
   };
-  async readBank(resource:'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
+  async readBills(accountId:string,page:number){return this.readBank('bills',accountId,String(page));}
+  async readBank(resource:'item'|'accounts'|'transactions'|'bills',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
     if(!this.policy.snapshot.onlineVerified||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');
     const epoch=this.policy.snapshot.epoch;
     const result=await this.auth.readBank(resource,id,after,dateFrom,continuation);

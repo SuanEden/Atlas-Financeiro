@@ -111,7 +111,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if((resource==='item'||resource==='accounts') && (!itemId||!bankItems.has(itemId))) {
       return reply(res,403,{error:'Conexão não autorizada no Atlas.'});
     }
-    if((resource==='balance'||resource==='transactions') && (!uuid(accountId)||!await accountBelongsToOwner(accountId!))) {
+    if((resource==='balance'||resource==='transactions'||resource==='bills') && (!uuid(accountId)||!await accountBelongsToOwner(accountId!))) {
       return reply(res,403,{error:'Conta não pertence a uma conexão autorizada.'});
     }
     let endpoint: URL;
@@ -122,6 +122,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       endpoint.searchParams.set('itemId', itemId!);
     } else if (resource === 'balance' && uuid(accountId) && !itemId && !after) {
       endpoint = new URL('https://api.pluggy.ai/accounts/' + accountId + '/balance');
+    } else if (resource === 'bills' && uuid(accountId) && !itemId && !next && !dateFrom) {
+      const page=after??'1';
+      if(!/^(?:[1-9]|[12][0-9]|30)$/.test(page))return reply(res,400,{error:'Página de faturas inválida.'});
+      endpoint=new URL('https://api.pluggy.ai/bills');
+      endpoint.searchParams.set('accountId',accountId!);
+      endpoint.searchParams.set('page',page);
+      endpoint.searchParams.set('pageSize','100');
     } else if (resource === 'transactions' && uuid(accountId) && !itemId) {
       if(next){
         // A cursor query is only valid for this authorized account. Keeping the

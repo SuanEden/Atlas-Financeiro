@@ -17,7 +17,7 @@ export type CloudBankImport = {
   reconciliationScope?:string;
   syncReconciliations?:()=>Promise<{total:number;pending:number}>;
 };
-type BankRow = { id?:string; name?:string; status?:string; type?:string; itemId?:string; description?:string; amount?:number; date?:string };
+type BankRow = { id?:string; name?:string; status?:string; type?:string; subtype?:string; currencyCode?:string; itemId?:string; description?:string; amount?:number; date?:string };
 
 function rows(payload:unknown):BankRow[]{
   if(!payload||typeof payload!=='object'||!Array.isArray((payload as {results?:unknown}).results))
@@ -71,7 +71,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
       if(raw.status==='LOGIN_ERROR')throw new Error('O banco exige nova autorização na Pluggy.');
       const available=rows(await controller.readBank('accounts',bank.id));
       setItem({id:bank.id,name:bank.name,status:raw.status||'Não informado'});
-      setAccounts(available);
+      setAccounts(available.filter(a=>a.type==='BANK'&&a.currencyCode==='BRL'));
     });
   }
   function chooseAccount(id:string){
@@ -146,7 +146,7 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
     <div className="bank-import-banks">{banks.map(bank=><button key={bank.id} type="button" className={'bank-import-bank'+(item?.id===bank.id?' is-selected':'')} disabled={!!busy} aria-pressed={item?.id===bank.id} onClick={()=>chooseBank(bank)}><span className="bank-import-bank-mark">{bank.name==='Nubank'?'nu':'∞'}</span><span><strong>{bank.name}</strong><small>{item?.id===bank.id?'Conexão '+item.status:'Consultar conexão'}</small></span><ArrowRight size={17} aria-hidden="true"/></button>)}</div>
     {item?<div className="bank-import-section">
       <h3>Selecione uma conta bancária</h3>
-      {accounts.length===0?<p>Nenhuma conta disponível nesta conexão.</p>:<div className="bank-import-account-list">{accounts.map(a=><button key={a.id} type="button" disabled={!a.id||!!busy} className={'bank-import-account'+(selected===a.id?' is-selected':'')} onClick={()=>a.id&&chooseAccount(a.id)}><span><strong>{a.name||a.type||'Conta bancária'}</strong><small>Ver movimentações e selecionar conta</small></span>{selected===a.id?<CheckCircle2 size={18}/>:<ArrowRight size={17}/>}</button>)}</div>}
+      {accounts.length===0?<p>Nenhuma conta bancária BRL disponível para importação de caixa. Cartões são consultados em Cartões e faturas.</p>:<div className="bank-import-account-list">{accounts.map(a=><button key={a.id} type="button" disabled={!a.id||!!busy} className={'bank-import-account'+(selected===a.id?' is-selected':'')} onClick={()=>a.id&&chooseAccount(a.id)}><span><strong>{a.name||a.type||'Conta bancária'}</strong><small>Ver movimentações e selecionar conta</small></span>{selected===a.id?<CheckCircle2 size={18}/>:<ArrowRight size={17}/>}</button>)}</div>}
     </div>:null}
     {selected?<div className="bank-import-section">
       <div className="bank-import-section-heading"><h3>Extrato consultado</h3><span>Prévia em leitura</span></div>

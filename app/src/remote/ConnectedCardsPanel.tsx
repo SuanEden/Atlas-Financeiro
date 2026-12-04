@@ -1,3 +1,5 @@
+import {loadConnectedBills,suggestConnectedBillPayment} from '../application/connected-bills';
+import type {FinancialDataset} from '../domain';
 import {useEffect,useState,useRef,useCallback} from 'react';
 import {CreditCard,RefreshCw,Receipt,ShoppingBag,Settings} from 'lucide-react';
 import {formatBRL} from '../domain';
@@ -9,11 +11,11 @@ import {useCardAppearance} from '../ui/use-card-appearance';
 import {DialogFrame} from '../ui/Forms';
 import {CardPalette} from '../ui/CardPalette';
 import {banks} from './bank-connections';
-type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unknown>};
+type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unknown>;readBills?(id:string,page:number):Promise<unknown>};
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
 const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
-export function ConnectedCardsPanel({controller,online,scope,debtOnly=false}:{controller:Reader;online:boolean;scope:string;debtOnly?:boolean}){
+export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,financialData}:{controller:Reader;online:boolean;scope:string;debtOnly?:boolean;financialData?:FinancialDataset}){
  const [results,setResults]=useState<Result[]>([]),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
  const {themes,choose,error:appearanceError}=useCardAppearance(scope,'connected');
  const generation=useRef(0);
@@ -40,20 +42,34 @@ export function ConnectedCardsPanel({controller,online,scope,debtOnly=false}:{co
  <div className="connected-card-balance"><span>Saldo em aberto informado</span><strong>{money(c.balanceCents)}</strong></div>
  <div className="connected-card-values"><span>Limite total <b>{money(c.limitCents)}</b></span><span>Limite disponível <b>{money(c.availableCents)}</b></span><span>Vencimento informado <b>{date(c.dueDate)}</b></span><span>Fechamento informado <b>{date(c.closingDate)}</b></span></div>
  {c.limitCents!==null&&c.availableCents!==null&&c.limitCents>0n&&c.availableCents>=0n&&c.availableCents<=c.limitCents?<div><p className="form-note">Utilização do limite: {Number((c.limitCents-c.availableCents)*10000n/c.limitCents)/100}%</p><progress aria-label="Utilização do limite" max={10000} value={Number((c.limitCents-c.availableCents)*10000n/c.limitCents)} style={{width:'100%',accentColor:(cardThemes.find(t=>t.id===themes[c.id])??bankTheme(c.bank)).accent}}/></div>:null}
- <CardActivity controller={controller} card={c} online={online} appearance={themes[c.id]??""} onAppearance={value=>choose(c.id,value)}/>
+ <CardActivity controller={controller} card={c} online={online} financialData={financialData} appearance={themes[c.id]??""} onAppearance={value=>choose(c.id,value)}/>
  <p className="form-note">{c.status==='BLOCKED'?'Bloqueado · ':c.status==='CANCELLED'?'Cancelado · ':''}{c.updatedAt?'Dados bancários de '+new Date(c.updatedAt).toLocaleString('pt-BR'):'Data de atualização não informada'}</p>
  </article>)}</div></section>;
 }
 
-function CardActivity({controller,card,online,appearance,onAppearance}:{controller:Reader;card:ConnectedCard;online:boolean;appearance:string;onAppearance:(value:string)=>void}){
+function CardActivity({controller,card,online,appearance,onAppearance,financialData}:{controller:Reader;card:ConnectedCard;online:boolean;appearance:string;onAppearance:(value:string)=>void;financialData:FinancialDataset|undefined}){
  const [data,setData]=useState<ReturnType<typeof cardActivity>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [tab,setTab]=useState<'activity'|'bills'|'manage'|null>(null);
  const generation=useRef(0);
  useEffect(()=>{generation.current++;setData(null);setBusy(false);setError(false);return()=>{generation.current++;};},[card.id,online]);
  async function load(){if(!online||busy)return;const epoch=++generation.current;setBusy(true);setError(false);setData(null);try{const result=cardActivity(await controller.readBank('transactions',card.id),card.id);if(epoch===generation.current)setData(result);}catch{if(epoch===generation.current)setError(true);}finally{if(epoch===generation.current)setBusy(false);}}
  return <div className="card-activity"><div className="liability-toolbar"><button type="button" className="button button--secondary" aria-pressed={tab==='activity'} onClick={()=>setTab(tab==='activity'?null:'activity')}><ShoppingBag size={18}/>Compras e movimentações</button><button type="button" className="button button--secondary" aria-pressed={tab==='bills'} onClick={()=>setTab(tab==='bills'?null:'bills')}><Receipt size={18}/>Faturas</button><button type="button" className="button button--secondary" aria-pressed={tab==='manage'} onClick={()=>setTab(tab==='manage'?null:'manage')}><Settings size={18}/>Gerenciar</button></div>
- {tab==='manage'?<DialogFrame wide title={'Gerenciar '+card.bank+' · '+card.name} onClose={()=>setTab(null)}><div className="atlas-card-settings"><div className="atlas-card-settings-preview" style={cardThemeStyle(card.bank,appearance)}><CreditCard size={26}/><strong>{card.name}</strong><small>{card.bank}{card.lastFour?' · Final '+card.lastFour:''}</small><span>Saldo em aberto informado</span><b>{money(card.balanceCents)}</b></div><h3>Identidade visual</h3><CardPalette value={appearance} onChange={onAppearance}/><p className="form-note">A preferência é salva neste navegador. Os dados bancários são somente leitura.</p><footer className="dialog-actions"><button type="button" className="button button--primary" onClick={()=>setTab(null)}>Concluir</button></footer></div></DialogFrame>:tab==='bills'?<p className="form-note">Saldo em aberto informado: {money(card.balanceCents)}. Vencimento informado: {date(card.dueDate)}. Faturas detalhadas e situação de pagamento ainda não confirmadas pelo banco.</p>:tab==='activity'?<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
+ {tab==='manage'?<DialogFrame wide title={'Gerenciar '+card.bank+' · '+card.name} onClose={()=>setTab(null)}><div className="atlas-card-settings"><div className="atlas-card-settings-preview" style={cardThemeStyle(card.bank,appearance)}><CreditCard size={26}/><strong>{card.name}</strong><small>{card.bank}{card.lastFour?' · Final '+card.lastFour:''}</small><span>Saldo em aberto informado</span><b>{money(card.balanceCents)}</b></div><h3>Identidade visual</h3><CardPalette value={appearance} onChange={onAppearance}/><p className="form-note">A preferência é salva neste navegador. Os dados bancários são somente leitura.</p><footer className="dialog-actions"><button type="button" className="button button--primary" onClick={()=>setTab(null)}>Concluir</button></footer></div></DialogFrame>:tab==='bills'?<ConnectedBills controller={controller} card={card} online={online} financialData={financialData}/>:tab==='activity'?<><button className="button button--secondary" type="button" disabled={!online||busy} onClick={()=>void load()}>{busy?'Consultando…':'Consultar movimentações do cartão'}</button>
  {error?<p role="alert" className="warning-copy">Não foi possível consultar as movimentações.</p>:null}
  {data?<><p className="form-note">Prévia da primeira página bancária. Nenhum lançamento é gravado. {data.partial?'Consulta parcial; alguns registros foram omitidos ou existem outras páginas.':''}</p>{data.rows.length===0?<p>Nenhuma movimentação válida retornada.</p>:data.rows.map(r=><div className="obligation-row" key={r.id}><span><strong>{r.description}</strong><small>{date(r.date)} · {r.category??'Sem categoria'} · {r.status??'Situação não informada'}{r.installment?' · '+r.installment:''}</small></span><b>{money(r.amountCents)}</b></div>)}</>:null}</>:null}
  </div>;
+}
+
+function ConnectedBills({controller,card,online,financialData}:{controller:Reader;card:ConnectedCard;online:boolean;financialData:FinancialDataset|undefined}){
+ const [data,setData]=useState<Awaited<ReturnType<typeof loadConnectedBills>>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ useEffect(()=>{let active=true;setData(null);setError(false);setBusy(false);if(!online||!controller.readBills)return()=>{active=false;};
+  setBusy(true);void loadConnectedBills(page=>controller.readBills!(card.id,page)).then(result=>{if(active)setData(result);}).catch(()=>{if(active)setError(true);}).finally(()=>{if(active)setBusy(false);});return()=>{active=false;};
+ },[controller,card.id,online]);
+ return <section className="connected-bills-list" aria-label="Faturas bancárias">
+ <p className="form-note">Saldo informado: {money(card.balanceCents)} · Vencimento informado: {date(card.dueDate)}. Os pagamentos podem pertencer a ciclos anteriores; não são baixas automáticas nem novas despesas.</p>
+ {!online?<p>Entre online para consultar as faturas.</p>:busy?<p role="status">Consultando faturas bancárias…</p>:error?<p role="alert">O banco não disponibilizou as faturas detalhadas nesta consulta.</p>:!controller.readBills?<p>Consulta detalhada indisponível neste ambiente.</p>:data?.bills.length===0?<p>Nenhuma fatura detalhada retornada pelo banco.</p>:null}
+ {data?.partial?<p role="alert">Consulta parcial; alguns registros não puderam ser validados.</p>:null}
+ {data?.bills.map(b=><article key={b.id} className="bank-import-match"><strong>Fatura · {date(b.dueDate)}</strong><div className="budget-values"><span>Total <b>{money(b.totalCents)}</b></span><span>Pagamento mínimo <b>{money(b.minimumCents)}</b></span></div>
+ {b.payments.length?<><small>Pagamentos informados pelo banco neste ciclo</small>{b.payments.map(p=>{const match=financialData?suggestConnectedBillPayment(p,card.bank,financialData):undefined;return <div key={p.id} className="obligation-row"><span><strong>{money(p.amountCents)}</strong><small>{date(p.date)}{match?' · Possível correspondência no extrato: '+match.description:' · Sem correspondência única confirmada'}</small></span></div>})}</>:<small>Sem pagamentos informados para este ciclo.</small>}</article>)}
+ </section>;
 }
