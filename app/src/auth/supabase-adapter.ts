@@ -7,6 +7,8 @@ import { assertEntityId } from '../domain';
 import { SyncFailure, type SyncTransport } from '../sync/engine';
 import type { ChangePage, Receipt, SyncEnvelope } from '../sync/protocol';
 import { assertEnvelope } from '../sync/protocol';
+import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
+import {validatePlan,type FinancialPlan} from '../planning/model';
 
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
 export interface AuthPort {
@@ -19,6 +21,8 @@ export interface AuthPort {
   appendBudget?(change:BudgetChange):Promise<BudgetRevision[]>;
   readAuxiliarySnapshot?(module:AuxiliarySnapshotModule):Promise<AuxiliarySnapshot|null>;
   appendAuxiliarySnapshot?(module:AuxiliarySnapshotModule,expectedRevision:string,operationId:string,payload:unknown):Promise<AuxiliarySnapshot>;
+  readPlanning?():Promise<PlanningCloudSnapshot>;
+  writePlanning?(expectedRevision:number,document:FinancialPlan):Promise<PlanningCloudWriteResult>;
   verifyBankLogin?():Promise<boolean>;
   login():Promise<void>;
   logout():Promise<void>;
@@ -67,6 +71,23 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return data as T;
   };
   const auth:AuthPort={
+    async readPlanning(){
+      const {data,error}=await client.auth.getUser();
+      if(error||!data.user)throw new SyncFailure('login_required','NO_SESSION');
+      const response=await rpc<PlanningCloudSnapshot>('planning_read');
+      verifyPlanningCloudSnapshot(data.user.id,response);
+      return response;
+    },
+    async writePlanning(expectedRevision,document){
+      const {data,error}=await client.auth.getUser();
+      if(error||!data.user)throw new SyncFailure('login_required','NO_SESSION');
+      validatePlan(document,data.user.id);
+      if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error('Revisão de planejamento inválida.');
+      const response=await rpc<PlanningCloudWriteResult>('planning_compare_swap',{p_expected_revision:expectedRevision,p_document:document});
+      if(typeof response.applied!=='boolean')throw new Error('Resposta de sincronização inválida.');
+      verifyPlanningCloudSnapshot(data.user.id,response);
+      return response;
+    },
     async readBankReconciliations(){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_list'));},
     async appendBankReconciliation(row){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_append',{p_row:row}));},
     async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list_v2'));},
