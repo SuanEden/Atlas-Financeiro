@@ -2093,3 +2093,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
  .atlas-premium-access .atlas-premium-art-scene .atlas-premium-art{max-height:170px}
  .atlas-premium-access .atlas-premium-content{padding:26px;border-left:0;border-top:1px solid #35433280}
 }
+
+/* Midnight illustration: respect the original 96 × 60 pixel-art grid. */
+.atlas-premium-access .atlas-premium-hero{background:radial-gradient(ellipse at 59% 43%,#353e2055,transparent 58%),linear-gradient(155deg,#17251b,#101913 80%)}
+.atlas-premium-access .atlas-premium-art-scene{width:100%;min-height:218px;display:grid;place-items:center;background:radial-gradient(ellipse 65% 60% at 50% 50%,#121508 12%,#151e13 52%,transparent 100%);border-radius:0}
+.atlas-premium-access .atlas-premium-art-scene::before{inset:12% 4%;background:radial-gradient(ellipse at 65% 40%,#a58d3430,transparent 65%);filter:blur(20px)}
+.atlas-premium-access .atlas-premium-art-scene .atlas-premium-art{width:288px;height:180px;max-width:100%;max-height:none;object-fit:contain;image-rendering:pixelated;border-radius:0;filter:none;mask-image:radial-gradient(ellipse 60% 67% at 50% 50%,#000 54%,#000e 68%,transparent 100%)}
+@media(max-width:700px){.atlas-premium-access .atlas-premium-art-scene{min-height:144px}.atlas-premium-access .atlas-premium-art-scene .atlas-premium-art{width:192px;height:120px}}
+@media(prefers-reduced-motion:reduce){.atlas-premium-access .atlas-premium-art-scene{display:none}}
