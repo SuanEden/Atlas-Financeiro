@@ -63,7 +63,7 @@ test('configurações de cartão entram no histórico, arquivam e preservam venc
  await settings.getByLabel('Dia de vencimento').fill('10');
  await settings.getByRole('button',{name:'Salvar alterações'}).click();
  await expect(settings.getByLabel('Nome do cartão')).toHaveValue('Cartão atualizado');
- await expect(settings.getByLabel('Limite (R$)')).toHaveValue(/1.500/);
+ await expect(settings.getByLabel('Limite (R$)')).toHaveValue('1500,00');
 
  await settings.getByRole('button',{name:'Arquivar cartão'}).click();
  await expect(settings.getByRole('button',{name:'Reativar cartão'})).toBeVisible();
