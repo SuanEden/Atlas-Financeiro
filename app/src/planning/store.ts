@@ -70,20 +70,22 @@ async function readSyncSnapshot(ownerId:string):Promise<{local:FinancialPlan;bas
 async function recordCloudResult(ownerId:string,started:FinancialPlan,merged:FinancialPlan,server:PlanningCloudSnapshot):Promise<{plan:FinancialPlan;changedLocally:boolean}>{
   verifyPlanningCloudSnapshot(ownerId,server);
   if(!server.document)throw new Error('O servidor não confirmou o Planejamento.');
+  const confirmed=server.document;
   return db.transaction('rw',db.documents,db.syncState,async()=>{
     const current=(await db.documents.get(ownerId))??emptyPlan(ownerId);
     validatePlan(current,ownerId);
     const state=await db.syncState.get(ownerId);
     if(!state?.enabled)throw new Error('Sincronização desativada durante a operação.');
+    if(state.cloudRevision>server.revision)throw new PlanningCloudConflict('Uma sincronização mais recente já foi confirmada.');
     const unchanged=current.revision===started.revision&&samePlanContent(current,started);
     // Reconcile edits made while the request was in flight against the original local copy.
     // An ambiguous overlap aborts this transaction, preserving the local copy and baseline.
-    const reconciled=unchanged?merged:mergePlanningThreeWay(ownerId,started,current,server.document);
+    const reconciled=unchanged?merged:mergePlanningThreeWay(ownerId,started,current,confirmed);
     const plan=samePlanContent(current,reconciled)?current:{...reconciled,revision:current.revision+1};
     validatePlan(plan,ownerId);
     if(plan!==current)await db.documents.put(plan);
     await db.syncState.put({
-      ownerId,enabled:true,cloudRevision:server.revision,base:server.document
+      ownerId,enabled:true,cloudRevision:server.revision,base:confirmed
     });
     return {plan,changedLocally:!unchanged};
   });
