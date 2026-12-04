@@ -56,6 +56,12 @@ describe('sincronização independente do Planejamento',()=>{
     const a=withGoals(goal('a'));
     expect(samePlanContent({...a,revision:9},a)).toBe(true);
   });
+  it('reconhece conteúdo JSONB com chaves reordenadas sem criar conflito',()=>{
+    const original=withGoals(goal('a'));
+    const reordered=JSON.parse(JSON.stringify(original,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).reverse()):value)) as FinancialPlan;
+    expect(samePlanContent(original,reordered)).toBe(true);
+    expect(samePlanContent(mergePlanningThreeWay(owner,original,original,reordered),original)).toBe(true);
+  });
   it('não envia planejamento antes de ativar a opção',async()=>{
     const id=owner+'-inactive';
     const cloud=server();
