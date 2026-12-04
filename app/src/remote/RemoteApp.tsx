@@ -54,7 +54,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     <span className="brand-mark" aria-hidden="true">A</span><h1>Atlas Financeiro</h1>
     <p role="status">{snapshot.session.message}</p><p>{snapshot.notice}</p>
     {failure?<p role="alert">{failure}</p>:null}
-    {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy} onClick={()=>void controller.login()}>Entrar com Google</button>:null}
+    {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy} onClick={()=>void run(()=>controller.login())}>Entrar com Google</button>:null}
     {snapshot.session.onlineVerified?<button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>:null}
     {snapshot.session.onlineVerified&&!snapshot.session.canTransmit?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
     {canAssociate?<section className="association-panel" aria-label="Associação inicial">
@@ -68,7 +68,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     </section>:null}
     {snapshot.session.onlineVerified ? <PluggyReadPanel controller={controller} /> : null}
     {snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}
-    <p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Voltar ao Atlas local (sem migrar)</a></p>
+    <details><summary>Opções de acesso e recuperação</summary><p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p></details>
     <p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p>
   </section></main>;
 }

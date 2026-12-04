@@ -25,13 +25,14 @@ export class RemoteController {
   #generation=0;
   #syncing:Promise<SyncResult>|undefined;
   #disposed=false;
+  #handlingCallback=false;
   #recovering=false;
   readonly #unsubscribeAuth:()=>void;
   constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now()) {
     this.policy=new SessionPolicy(serverId,storage,now);
     this.#snapshot={session:this.policy.snapshot,loading:true,dataRevision:0,notice:'',syncing:false,store:undefined};
     this.#unsubscribeAuth=auth.onChange((userId)=>{
-      if(this.#disposed||this.policy.snapshot.blocked)return;
+      if(this.#disposed||this.#handlingCallback||this.policy.snapshot.blocked)return;
       this.#generation++;
       // SDK events invalidate transmission immediately; they never authenticate by themselves.
       try {
@@ -49,7 +50,7 @@ export class RemoteController {
     this.#initialize=(async()=>{
       try {
         if(authReturn.kind==='error') {this.policy.lock();this.publish({notice:'O retorno do Google não pôde ser validado. Entre novamente.'});return;}
-        if(authReturn.kind==='code') {await this.auth.callback(authReturn.code);await this.verify(true);}
+        if(authReturn.kind==='code') {this.#handlingCallback=true;try{await this.auth.callback(authReturn.code);await this.verify(true);}finally{this.#handlingCallback=false;}}
         else await this.verify(false);
       } catch {this.policy.expire();this.publish({notice:'Não foi possível confirmar o login. Seus registros locais foram preservados.'});}
       finally {await this.openStore();this.publish({loading:false});}
