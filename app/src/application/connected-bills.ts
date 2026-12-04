@@ -1,5 +1,5 @@
 import {assertIsoDate,type FinancialDataset} from '../domain';
-type Payment={id:string;date:string;amountCents:bigint;valueType:string|null};
+export type Payment={id:string;date:string;amountCents:bigint;valueType:string|null};
 export type ConnectedBill={id:string;dueDate:string;totalCents:bigint;closingDate:string|null;minimumCents:bigint|null;payments:Payment[]};
 const obj=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 function day(value:unknown){if(typeof value!=='string')return null;const d=value.slice(0,10);try{assertIsoDate(d);return d;}catch{return null;}}
@@ -36,4 +36,28 @@ export function suggestConnectedBillPayment(payment:Payment,bank:string,data:Fin
  const reversed=new Set(data.events.flatMap(e=>[e.reversesEventId,e.replacesEventId].filter(Boolean)));
  const matches=data.events.filter(e=>e.kind==='expense'&&e.status==='confirmed'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.amountCents===payment.amountCents&&/\b(fatura|cartao)\b/.test(normalized(e.description))&&name.length>=3&&(' '+normalized(e.description)+' ').includes(' '+name+' ')&&data.settlements.some(s=>s.eventId===e.id&&s.userId===e.userId&&s.amountCents===payment.amountCents&&(s.paymentDate===payment.date||s.settlementDate===payment.date)));
  return matches.length===1?matches[0]:undefined;
+}
+
+export type ConfirmedBillPayment={cardId:string;paymentId:string;eventId:string;date:string;amountCents:string};
+const paymentKey=(scope:string)=>'atlas:card-payment-links:v1:'+scope;
+export function validateConfirmedBillPayments(value:unknown):ConfirmedBillPayment[]{
+ if(!Array.isArray(value)||value.length>10000)throw new Error('Histórico de pagamentos inválido.');
+ const payments=new Set<string>(),events=new Set<string>();
+ for(const row of value){if(!row||typeof row!=='object'||!['cardId','paymentId','eventId'].every(k=>typeof row[k]==='string'&&row[k].length>0&&row[k].length<=200)||typeof row.amountCents!=='string'||!/^[1-9][0-9]{0,10}$/.test(row.amountCents))throw new Error('Vínculo de pagamento inválido.');
+  assertIsoDate(row.date);const id=JSON.stringify([row.cardId,row.paymentId]);if(payments.has(id)||events.has(row.eventId))throw new Error('Pagamento já vinculado.');payments.add(id);events.add(row.eventId);
+ }
+ return value as ConfirmedBillPayment[];
+}
+export function readConfirmedBillPayments(storage:Storage,scope:string){return validateConfirmedBillPayments(JSON.parse(storage.getItem(paymentKey(scope))??'[]'));}
+export function confirmBillPayment(storage:Storage,scope:string,cardId:string,payment:Payment,bank:string,data:FinancialDataset,eventId:string){
+ const candidate=suggestConnectedBillPayment(payment,bank,data);
+ if(candidate?.id!==eventId)throw new Error('A correspondência deixou de ser única ou válida.');
+ const rows=readConfirmedBillPayments(storage,scope);
+ const row:ConfirmedBillPayment={cardId,paymentId:payment.id,eventId,date:payment.date,amountCents:payment.amountCents.toString()};
+ const existing=rows.find(r=>r.cardId===cardId&&r.paymentId===payment.id);
+ if(existing&&existing.eventId===eventId&&existing.date===row.date&&existing.amountCents===row.amountCents)return rows;
+ const next=validateConfirmedBillPayments([...rows,row]);storage.setItem(paymentKey(scope),JSON.stringify(next));return next;
+}
+export function removeBillPaymentLink(storage:Storage,scope:string,cardId:string,paymentId:string){
+ const rows=readConfirmedBillPayments(storage,scope).filter(r=>r.cardId!==cardId||r.paymentId!==paymentId);storage.setItem(paymentKey(scope),JSON.stringify(rows));return rows;
 }

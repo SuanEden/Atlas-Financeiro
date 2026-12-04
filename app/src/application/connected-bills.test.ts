@@ -15,3 +15,16 @@ it('suggests a matching settled cash event, not a bill settlement',()=>{
  expect(suggestConnectedBillPayment(payment,'Infinite',data)).toBeUndefined();
  expect(data.events).toHaveLength(1);
 });
+
+it('persists explicit payment matches and prevents reuse of an event',async()=>{
+ const {confirmBillPayment,readConfirmedBillPayments,removeBillPaymentLink}=await import('./connected-bills');
+ const payment={id:'payment',date:'2026-12-01',amountCents:10025n,valueType:null};
+ const data:FinancialDataset={accounts:[],categories:[],events:[{id:'e',userId:'u',accountId:'a',description:'Pagamento fatura Nubank',amountCents:10025n,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',competenceDate:'2026-12-01'}],settlements:[{id:'s',userId:'u',eventId:'e',amountCents:10025n,paymentDate:'2026-12-01',settlementDate:'2026-12-01'}],postings:[]};
+ const map=new Map<string,string>(),storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}} as Storage;
+ expect(confirmBillPayment(storage,'test','card',payment,'Nubank',data,'e')).toHaveLength(1);
+ expect(readConfirmedBillPayments(storage,'test')).toHaveLength(1);
+ expect(readConfirmedBillPayments(storage,'other')).toHaveLength(0);
+ expect(()=>confirmBillPayment(storage,'test','card',{...payment,id:'other'},'Nubank',data,'e')).toThrow();
+ expect(removeBillPaymentLink(storage,'test','card','payment')).toEqual([]);
+ expect(data.events).toHaveLength(1);
+});
