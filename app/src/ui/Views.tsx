@@ -420,8 +420,8 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
         <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
         {liabilitySync?<LiabilitySyncPanel sync={liabilitySync}/>:null}
-        <LiabilityBackupPanel key={(serverId??'local')+':'+userId} ownerId={userId} {...(serverId?{serverId}:{})}/>
-        {integration&&serverId&&!testMode?<BankReconciliationBackupPanel key={serverId+':'+userId} ownerId={userId} serverId={serverId} readState={readState} disabled={busy}/>:null}
+        <LiabilityBackupPanel key={'liability:'+(serverId??'local')+':'+userId} ownerId={userId} {...(serverId?{serverId}:{})}/>
+        {integration&&serverId&&!testMode?<BankReconciliationBackupPanel key={'bank:'+serverId+':'+userId} ownerId={userId} serverId={serverId} readState={readState} disabled={busy}/>:null}
       </DataAction>
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
@@ -500,7 +500,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     }}>{tabs.map(({id,label,Icon})=><button key={id} type="button" id={'planning-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
     <div role="tabpanel" id={'planning-panel-'+tab} aria-labelledby={'planning-tab-'+tab} className="planning-tab-panel">
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
-    {tab==='overview'?<section className="flow-section" aria-labelledby="planning-summary-title">
+    {tab==='overview'?<><section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <label className="period-filter">Mês inicial <input aria-label="Mês inicial do planejamento" type="month" value={month} onChange={event=>setMonth(event.target.value||today.slice(0,7))}/></label>
       </div>
@@ -517,8 +517,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    <PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/>
-    </section>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/>}
+    </section><PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/>}
     </div>
   </section>;
 }

@@ -7,10 +7,17 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await page.getByRole('button',{name:mobile?/Planejamento/:'Planejamento',exact:!mobile}).click();
   const view=page.getByRole('region',{name:'Planejamento financeiro'});
   await expect(view.getByRole('heading',{name:'Planejamento financeiro'})).toBeVisible();
-  await expect(view.locator('#planning-panel-overview .forecast-grid > div')).toHaveCount(6);
+  await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div')).toHaveCount(6);
   await expect(view.getByLabel('Mês inicial do planejamento')).toBeVisible();
+  const projection=view.getByRole('region',{name:'Projeção mensal de caixa'});
+  await expect(projection).toBeVisible();
+  await projection.getByLabel('Horizonte').selectOption('3');
+  await expect(projection.locator('tbody tr')).toHaveCount(3);
+  await projection.getByLabel('Horizonte').selectOption('12');
+  await expect(projection.locator('tbody tr')).toHaveCount(12);
+  await expect(view.getByRole('region',{name:'Relatório financeiro mensal'})).toBeVisible();
   await expect(view.locator('.upcoming-obligations .compact-empty')).toBeVisible();
-  await expect(view.locator('#planning-panel-overview .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   for(const [tab,heading] of [['Orçamento','Orçamento mensal'],['Dívidas','Gerenciamento de dívidas'],['Cartões','Cartões e faturas'],['Metas','Metas financeiras']] as const){
     await view.getByRole('tab',{name:tab,exact:true}).click();
