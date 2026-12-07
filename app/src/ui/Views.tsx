@@ -1,3 +1,4 @@
+import {FinancialSearch} from './FinancialSearch';
 import {PersonalPlanning,type PersonalPlanningTab} from '../planning/PersonalPlanning';
 import type {PlanningCloudPort} from '../planning/cloud-model';
 import {financialActions} from '../application/nexos-actions';
@@ -74,7 +75,6 @@ interface DashboardProps {
 
 export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false }: DashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
-  const [quickInsight, setQuickInsight] = useState<'expense'|'income'|'pending'>('expense');
   const period = financialMonthPeriod(`${selectedMonth}-01`);
   const cash = calculateCashTotals(state, period);
   const forecast = calculateFinancialForecast(state, selectedMonth, 6);
@@ -130,43 +130,13 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><span className="balance-hero-symbol">A</span></div>
       </section>
-      <section className="flow-section safe-spend dashboard-spending" aria-labelledby="safe-spend-title">
-        <div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(safe.through)} · posição de {formatFinancialDate(safe.asOf)}</p><h2 id="safe-spend-title">Quanto posso gastar?</h2></div></div>
-        <div className="forecast-grid"><MoneyStat label="Disponível imediato conciliado" value={safe.complete?formatBRL(safe.availableCents):'A conciliar'}/><MoneyStat label="Compromissos em aberto" value={safe.committedCents}/><MoneyStat label="Cobertura de reservas vinculadas" value={safe.reservedCoverageCents}/><MoneyStat label="Estimativa segura para gastar" value={safe.safeCents===undefined?'A conciliar':formatBRL(safe.safeCents)}/></div>
-        {safe.shortfallCents!==undefined&&safe.shortfallCents>0n?<p className="warning-copy">Insuficiência prevista: {formatBRL(safe.shortfallCents)}.</p>:null}
-        <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
-      </section>
-      <section className="insight-prompt dashboard-insight" aria-labelledby="insight-title">
-        <div className="insight-prompt-heading"><span className="insight-prompt-spark" aria-hidden="true">✳</span><div><p className="section-kicker">SEU DINHEIRO EM FOCO</p><h2 id="insight-title">O que você quer entender?</h2><p>Explore respostas reais, calculadas a partir dos seus lançamentos.</p></div></div>
-        <div className="insight-prompt-options" role="group" aria-label="Perguntas financeiras rápidas">
-          <button type="button" aria-pressed={quickInsight==='expense'} onClick={()=>setQuickInsight('expense')}>Quanto gastei?</button>
-          <button type="button" aria-pressed={quickInsight==='income'} onClick={()=>setQuickInsight('income')}>Quanto recebi?</button>
-          <button type="button" aria-pressed={quickInsight==='pending'} onClick={()=>setQuickInsight('pending')}>O que vem aí?</button>
-        </div>
-        <div className="insight-prompt-answer" role="status">
-          <div><span>{quickInsight==='expense'?'Saídas realizadas no mês':quickInsight==='income'?'Entradas realizadas no mês':'Obrigações previstas nos próximos 6 meses'}</span>
-          <strong>{formatBRL(quickInsight==='expense'?cash.expenseCents:quickInsight==='income'?cash.incomeCents:forecast.obligationCents)}</strong></div>
-          <button type="button" onClick={()=>onNavigate('movements')}>Explorar movimentações <ArrowUpRight size={16}/></button>
-        </div>
-      </section>
+      <FinancialSearch state={state} today={today} month={selectedMonth} onMonth={setSelectedMonth} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
       <div className="dashboard-quick-actions" aria-label="Ações rápidas">
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
         <button type="button" onClick={()=>onNavigate('movements')}><span className="quick-action-icon"><ArrowLeftRight size={19}/></span><span>Ver movimentações</span></button>
         <button type="button" onClick={()=>onNavigate('accounts')}><span className="quick-action-icon"><WalletCards size={19}/></span><span>Minhas contas</span></button>
         <NexoTasksLink placement="quickAction" />
       </div>
-      <section className="money-summary" aria-label="Resumo dos saldos">
-        <MoneyStat label="Saldo bancário conciliado" value={bankComplete ? formatBRL(bankBalance) : 'A conciliar'} />
-        <MoneyStat label="Dinheiro físico" value={cashComplete ? formatBRL(physicalCash) : 'A conciliar'} />
-        <MoneyStat label="Bilhete Único" value={transportComplete ? formatBRL(transportBalance) : 'A conciliar'} />
-        <MoneyStat label="Valores reservados" value={reservedComplete ? formatBRL(reservedBalance) : 'A conciliar'} />
-        <MoneyStat label="Saldo em investimentos" value={investments.length === 0 ? 'Nenhum cadastrado' : investments.every((account) => reconciled(account.id)) ? formatBRL(investmentTotal) : 'A conciliar'} />
-        <MoneyStat label="Recebimentos a conciliar" value={receiptAccount === undefined ? '—' : reconciled(receiptAccount.id) ? formatBRL(balanceFor(receiptAccount.id)) : 'Concilie a conta'} />
-        <MoneyStat label="Saldo livre" value={freeComplete ? formatBRL(available) : 'A conciliar'} />
-        <MoneyStat label="Saldo total conciliado" value={allAccountsComplete ? formatBRL(totalReconciled) : 'A conciliar'} />
-      </section>
-      <p className="dashboard-data-note">{integration ? `Cópia local · ${state.outbox.length} operações aguardando conferência. Mantenha um backup atualizado.` : `Dados neste dispositivo · ${state.outbox.length} operações aguardando sincronização. Faça backup regularmente.`}</p>
-
       <section className="flow-section dashboard-realized" aria-labelledby="flow-title">
         <div className="section-heading">
           <div><p className="section-kicker">{monthLabel(`${selectedMonth}-01`)}</p><h2 id="flow-title">Resultado realizado</h2></div>
@@ -180,10 +150,28 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>
       </section>
 
+      <section className="money-summary" aria-label="Resumo dos saldos">
+        <MoneyStat label="Saldo bancário conciliado" value={bankComplete ? formatBRL(bankBalance) : 'A conciliar'} />
+        <MoneyStat label="Dinheiro físico" value={cashComplete ? formatBRL(physicalCash) : 'A conciliar'} />
+        <MoneyStat label="Bilhete Único" value={transportComplete ? formatBRL(transportBalance) : 'A conciliar'} />
+        <MoneyStat label="Valores reservados" value={reservedComplete ? formatBRL(reservedBalance) : 'A conciliar'} />
+        <MoneyStat label="Saldo em investimentos" value={investments.length === 0 ? 'Nenhum cadastrado' : investments.every((account) => reconciled(account.id)) ? formatBRL(investmentTotal) : 'A conciliar'} />
+        <MoneyStat label="Recebimentos a conciliar" value={receiptAccount === undefined ? '—' : reconciled(receiptAccount.id) ? formatBRL(balanceFor(receiptAccount.id)) : 'Concilie a conta'} />
+        <MoneyStat label="Saldo livre" value={freeComplete ? formatBRL(available) : 'A conciliar'} />
+        <MoneyStat label="Saldo total conciliado" value={allAccountsComplete ? formatBRL(totalReconciled) : 'A conciliar'} />
+      </section>
+      <p className="dashboard-data-note">{integration ? `Cópia local · ${state.outbox.length} operações aguardando conferência. Mantenha um backup atualizado.` : `Dados neste dispositivo · ${state.outbox.length} operações aguardando sincronização. Faça backup regularmente.`}</p>
+
       {uncategorized.length>0?<section className="flow-section dashboard-quality" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onReviewExpenses?onReviewExpenses():onNavigate('movements')}>Revisar movimentações</button></div><div className="dashboard-quality-count"><strong>{uncategorized.length}</strong><span>Despesas ativas sem classificação</span></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
       {actions.length&&onFinancialAction?<details className="dashboard-alerts"><summary>Pendências financeiras · {actions.length}</summary><div className="nexos-task-list">{actions.map(action=><article key={action.id}><div><strong>{action.title} · {action.count}</strong><small>{action.description}</small></div><button type="button" className="button button--secondary" onClick={()=>onFinancialAction(action.destination)}>Conferir</button></article>)}</div></details>:null}
       <FinanceCharts key={userId} ownerId={userId} state={state} month={selectedMonth} />
 
+      <section className="flow-section safe-spend dashboard-spending" aria-labelledby="safe-spend-title">
+        <div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(safe.through)} · posição de {formatFinancialDate(safe.asOf)}</p><h2 id="safe-spend-title">Quanto posso gastar?</h2></div></div>
+        <div className="forecast-grid"><MoneyStat label="Disponível imediato conciliado" value={safe.complete?formatBRL(safe.availableCents):'A conciliar'}/><MoneyStat label="Compromissos em aberto" value={safe.committedCents}/><MoneyStat label="Cobertura de reservas vinculadas" value={safe.reservedCoverageCents}/><MoneyStat label="Estimativa segura para gastar" value={safe.safeCents===undefined?'A conciliar':formatBRL(safe.safeCents)}/></div>
+        {safe.shortfallCents!==undefined&&safe.shortfallCents>0n?<p className="warning-copy">Insuficiência prevista: {formatBRL(safe.shortfallCents)}.</p>:null}
+        <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
+      </section>
       <section className="flow-section dashboard-forecast" aria-labelledby="forecast-title">
         <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
         <div className="forecast-grid">
