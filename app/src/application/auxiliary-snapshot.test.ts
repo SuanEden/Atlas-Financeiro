@@ -68,6 +68,21 @@ describe('sincronização de snapshots auxiliares',()=>{
   let allowed=true;const changing={...args(s),canRead:()=>allowed,canSend:()=>allowed,port:{...s.port,read:async()=>{allowed=false;return null;}}};
   await syncAuxiliarySnapshot(changing);expect(s.port.append).not.toHaveBeenCalled();
  });
+ it('preserva uma edição local feita enquanto a leitura remota está em andamento',async()=>{
+  const s=setup();s.setRemote(snapshot('1',[{id:'cloud',value:'2'}]));
+  const port={...s.port,read:async()=>{s.adapter.writeLocal([{id:'local',value:'1'}]);return s.getRemote();}};
+  const state=await syncAuxiliarySnapshot({...args(s),port});
+  expect(s.adapter.readLocal()).toEqual([{id:'cloud',value:'2'},{id:'local',value:'1'}]);
+  expect(state.pending).toBe(true);
+ });
+ it('não declara envio confirmado quando existe nova alteração local durante a gravação',async()=>{
+  const s=setup([{id:'local',value:'1'}]);enableAuxiliarySnapshotSync(args(s));
+  const port={...s.port,append:async(...input:Parameters<AuxiliarySnapshotPort['append']>)=>{
+   const result=await s.port.append(...input);s.adapter.writeLocal([{id:'local',value:'2'}]);return result;
+  }};
+  const state=await syncAuxiliarySnapshot({...args(s),port});
+  expect(state.pending).toBe(true);expect(s.adapter.readLocal()).toEqual([{id:'local',value:'2'}]);
+ });
  it('não aceita revisão remota regredida nem metadados locais adulterados',async()=>{
   const s=setup();s.setRemote(snapshot('2',[{id:'cloud',value:'2'}]));await syncAuxiliarySnapshot(args(s));
   s.setRemote(snapshot('1',[{id:'old',value:'1'}]));const state=await syncAuxiliarySnapshot(args(s));expect(state.conflict).toBe(true);

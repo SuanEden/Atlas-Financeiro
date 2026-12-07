@@ -24,6 +24,12 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
     try {
       if (file.size > MAX_SYNC_BACKUP_BYTES) throw new Error('O arquivo excede o limite de 10 MiB.');
       const contents = await file.text();
+      let candidate:unknown;
+      try { candidate=JSON.parse(contents); } catch { /* financial validator reports malformed JSON */ }
+      if(candidate && typeof candidate==='object' && (
+        ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
+        ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')
+      )) throw new Error('Este arquivo contém planejamento pessoal. Use Mais → Plano pessoal → Importar cópia JSON.');
       const copy = await validateSyncBackup(contents, userId, serverId);
       if (token !== request.current) return;
       if (copy.pending.length > 0) {

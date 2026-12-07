@@ -83,22 +83,28 @@ function mergeThreeWay<T extends unknown[]>(base:T,local:T,remote:T,adapter:Auxi
 }
 async function appendSnapshot<T extends unknown[]>(args:AuxiliarySnapshotSyncArgs<T>,meta:Metadata<T>,local:T,storageKey:string):Promise<AuxiliarySnapshotSyncState>{
  if(!args.canRead()||!args.canSend())return stateOf(meta,local,args.adapter);
+ const metadataBefore=args.storage.getItem(storageKey);
  const operationId=crypto.randomUUID();
  const appended=validateSnapshot(await args.port.append(args.module,meta.revision,operationId,local),args.adapter);
  if(!args.canRead())return stateOf(meta,local,args.adapter);
  if(!same(appended.payload as T,local,args.adapter.identity)||BigInt(appended.revision)!==BigInt(meta.revision)+1n)throw new Error('A nuvem não confirmou a revisão exata do snapshot.');
  const next:Metadata<T>={version:1,enabled:meta.enabled,revision:appended.revision,baseline:appended.payload as T};
+ if(args.storage.getItem(storageKey)!==metadataBefore)throw new Error('Metadados mudaram durante o envio; confira novamente.');
  saveMetadata(args.storage,storageKey,next);
- return stateOf(next,local,args.adapter);
+ return stateOf(next,args.adapter.validate(args.adapter.readLocal()),args.adapter);
 }
 /** Three-way merge with compare-and-swap. Divergent edits to the same item are never overwritten. */
 export async function syncAuxiliarySnapshot<T extends unknown[]>(args:AuxiliarySnapshotSyncArgs<T>):Promise<AuxiliarySnapshotSyncState>{
  assertContext(args.ownerId,args.serverId,args.module);
- const storageKey=key(args.ownerId,args.serverId,args.module),local=args.adapter.validate(args.adapter.readLocal());
+ const storageKey=key(args.ownerId,args.serverId,args.module);
+ let local=args.adapter.validate(args.adapter.readLocal());
+ const metadataBefore=args.storage.getItem(storageKey);
  let meta=readMetadata(args.storage,storageKey,args.adapter)??{version:1 as const,enabled:false,revision:'0',baseline:args.adapter.validate(args.adapter.empty)};
  if(!args.canRead())return stateOf(meta,local,args.adapter);
  const raw=await args.port.read(args.module);
  if(!args.canRead())return stateOf(meta,local,args.adapter);
+ if(args.storage.getItem(storageKey)!==metadataBefore)throw new Error('Metadados mudaram durante a leitura; confira novamente.');
+ local=args.adapter.validate(args.adapter.readLocal());
  const remote=raw===null?null:validateSnapshot(raw,args.adapter);
  if(meta.conflict){
   if(remote&&BigInt(remote.revision)>BigInt(meta.conflict.revision)){
@@ -153,6 +159,7 @@ export async function resolveAuxiliarySnapshotConflict<T extends unknown[]>(args
  if(!args.canRead())throw new Error('Entre novamente para revisar o conflito.');
  const storageKey=key(args.ownerId,args.serverId,args.module),meta=readMetadata(args.storage,storageKey,args.adapter);
  if(!meta?.conflict)throw new Error('Não existe conflito pendente.');
+ const reviewedLocal=args.adapter.validate(args.adapter.readLocal()),metadataBefore=args.storage.getItem(storageKey);
  const latestRaw=await args.port.read(args.module);
  if(!args.canRead())throw new Error('A sessão mudou durante a revisão.');
  if(!latestRaw)throw new Error('O snapshot remoto não está mais disponível.');
@@ -162,6 +169,7 @@ export async function resolveAuxiliarySnapshotConflict<T extends unknown[]>(args
   throw new Error('A nuvem mudou durante a revisão. Atualize e confira a versão mais recente.');
  }
  const local=args.adapter.validate(args.adapter.readLocal());
+ if(args.storage.getItem(storageKey)!==metadataBefore||!same(local,reviewedLocal,args.adapter.identity))throw new Error('A cópia local mudou durante a revisão; confira novamente.');
  if(args.choice==='local'){
   if(!args.canSend())throw new Error('Manter a versão local exige envio autorizado.');
   const next:Metadata<T>={version:1,enabled:true,revision:latest.revision,baseline:latest.payload as T};
