@@ -1,0 +1,24 @@
+import {expect,test} from '@playwright/test';
+test('laboratório I4 permite exportar e ensaiar cópia do próprio ambiente de teste',async({page})=>{
+ const outside:string[]=[];
+ page.on('request',r=>{if(!/^(localhost|127\.0\.0\.1)$/.test(new URL(r.url()).hostname))outside.push(r.url());});
+ await page.goto('/?test=1');
+ await expect(page.getByText('Modo de teste · apenas neste navegador')).toBeVisible();
+ if((page.viewportSize()?.width??1280)<761)await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
+ await page.getByRole('button',{name:'Central de dados',exact:true}).click();
+ await page.locator('.data-action--export > summary').click();
+ await page.getByText('Pacote consolidado de recuperação',{exact:true}).click();
+ const downloaded=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Baixar pacote consolidado',exact:true}).click();
+ const file=await (await downloaded).path();if(!file)throw new Error('Download indisponível');
+ await page.getByLabel('Conferir pacote consolidado').setInputFiles(file);
+ await expect(page.getByText(/Integridade e proprietário conferidos/)).toBeVisible();
+ await page.getByText('Laboratório de recuperação (I4 experimental)',{exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByRole('button',{name:'Preparar geração isolada'}).click();
+ await page.getByRole('button',{name:'Selecionar para ensaio'}).click();
+ await expect(page.getByRole('region',{name:'Geração em ensaio'})).toContainText('Saldo contábil da cópia: R$ 0,00');
+ await page.getByRole('button',{name:'Encerrar ensaio'}).click();
+ await expect(page.getByRole('region',{name:'Geração em ensaio'})).toHaveCount(0);
+ expect(outside).toEqual([]);
+});

@@ -1,3 +1,8 @@
+## Candidato 0.11.41 — 07/12/2026
+Laboratório I4: seleção e reversão atômicas de gerações isoladas, proteção contra remoção de gerações selecionadas, cálculo exato do saldo e referências de planejamento ausentes. Ambiente de teste pode ensaiar seu próprio pacote; retorno à base Pages corrigido. Roteiro [HOMOLOGACAO_20261207.md](HOMOLOGACAO_20261207.md). Não é restauração global da base ativa, não altera produção. Base 0.11.40 (699ba37).
+
+---
+
 ## Candidato 0.11.40 — 07/12/2026
 Consolidação inicial dos 17 PRs por diferença, documentada em [CONSOLIDACAO_PR_20261207.md](CONSOLIDACAO_PR_20261207.md). Confirmação de sincronização depende de sucesso do motor, associação, sessão e ausência de operações não resolvidas; estado invalidado em alterações e falhas, aviso de rede. Preflight adaptado ao GitHub Pages e ambientes separados. Auditoria Supabase somente leitura. I4, Realtime, gate Pluggy e homologação física permanecem abertos. Base oficial 0.11.39 (500e53e). Sem modificação no banco hospedado.
 

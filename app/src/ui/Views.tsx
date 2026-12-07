@@ -416,7 +416,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
-        {!testMode?<CompleteBackupPanel key={'package:'+(serverId??'local')+':'+userId} ownerId={userId} serverId={serverId??'local'} today={today} finance={financialBackupJson} readState={readState} disabled={busy} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>:null}
+        <CompleteBackupPanel key={'package:'+(serverId??'local')+':'+userId} ownerId={userId} serverId={serverId??'local'} today={today} finance={financialBackupJson} readState={readState} disabled={busy} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
         {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
         <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
         {liabilitySync?<LiabilitySyncPanel sync={liabilitySync}/>:null}
@@ -425,7 +425,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       </DataAction>
       <DataAction id="import" icon={<Upload size={22}/>} title="Importar backup" description="Recuperar registros com segurança">
         <p>Selecione o JSON para conferir o conteúdo e as opções de recuperação antes de aplicar qualquer alteração.</p>
-        {testMode?<p>O ambiente de teste não aceita backups de outras bases.</p>:integration&&serverId?<UnifiedSyncBackupPanel userId={userId} serverId={serverId} onRecover={onRecover} {...(importJson?{onImport:importJson}:{})} disabled={busy}/>:<RecoveryPanel onRecover={onRecover} busy={busy}/>}
+        {testMode?<p>O ambiente de teste não aceita backups de outras bases. Exporte um pacote da própria base de teste para ensaiar gerações no menu Exportar backup.</p>:integration&&serverId?<UnifiedSyncBackupPanel userId={userId} serverId={serverId} onRecover={onRecover} {...(importJson?{onImport:importJson}:{})} disabled={busy}/>:<RecoveryPanel onRecover={onRecover} busy={busy}/>}
         <p className="form-note"><strong>Restauração completa ainda não disponível</strong>. A recuperação aceita somente destinos vazios ou idênticos; a importação acrescenta operações compatíveis sem substituir a base.</p>
       </DataAction>
       <DataAction id="test" icon={<FlaskConical size={22}/>} title="Ambiente de testes" description="Experimentar sem afetar seus dados reais">
