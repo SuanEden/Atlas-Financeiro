@@ -31,8 +31,12 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await page.getByRole('button',{name:'Iniciar uma base vazia'}).click();
   await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
   await expandCloudControls(page);
-  await expect(page.locator('.cloud-hub')).toContainText('Cópia local ativa');
-  await expect(page.locator('.device-status')).toContainText('Modo nuvem');
+  // Cloud status remains in the dedicated data center, not the top bar.
+  const cloudStatus = page.getByRole('region',{name:'Sincronização',exact:true});
+  await expect(cloudStatus).toBeVisible();
+  await expect(cloudStatus).toContainText('Cópia local ativa');
+  await expect(cloudStatus.getByRole('button',{name:'Atualizar status da nuvem'})).toBeEnabled();
+  await expect(page.locator('.topbar .device-status')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Sincronizar agora'})).toHaveCount(0);
   const homeNav=page.getByRole('navigation',{name:(page.viewportSize()?.width??1280)<761?'Navegação móvel':'Navegação principal'});
   await homeNav.getByRole('button',{name:'Início',exact:true}).click();
