@@ -148,6 +148,19 @@ describe('controlador local de sessão com SQL e identidades simuladas',()=>{
 });
 
 describe('recuperação I3 não concede autenticação nem escrita remota',()=>{
+  it('recusa recuperação no navegador sem Web Locks e preserva a base',async()=>{
+    const f=await setup();await associate(f);
+    const {exportSyncBackup}=await import('../../src/sync/export-backup');
+    const store=f.controller.getSnapshot().store!;
+    const backup=await exportSyncBackup(store,'synthetic-controller');
+    const before=await store.read();
+    vi.stubGlobal('window',{});
+    vi.stubGlobal('navigator',{locks:undefined});
+    try {
+      await expect(f.controller.recoverBackup(backup)).rejects.toThrow(/coordenação necessária/);
+      expect(await store.read()).toEqual(before);
+    } finally {vi.unstubAllGlobals();}
+  });
   it('recusa novos lançamentos enquanto a recuperação está em andamento',async()=>{
     const f=await setup();await associate(f);
     const store=f.controller.getSnapshot().store!;

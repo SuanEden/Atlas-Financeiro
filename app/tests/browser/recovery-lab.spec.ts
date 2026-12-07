@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 test('laboratório I4 permite exportar e ensaiar cópia do próprio ambiente de teste',async({page})=>{
+ test.setTimeout(90_000);
  const outside:string[]=[];
  page.on('request',r=>{if(!/^(localhost|127\.0\.0\.1)$/.test(new URL(r.url()).hostname))outside.push(r.url());});
  await page.goto('/?test=1');
@@ -8,6 +9,20 @@ test('laboratório I4 permite exportar e ensaiar cópia do próprio ambiente de 
  await page.getByRole('button',{name:'Central de dados',exact:true}).click();
  await page.locator('.data-action--export > summary').click();
  await page.getByText('Pacote consolidado de recuperação',{exact:true}).click();
+ await page.getByText('Backup criptografado',{exact:true}).click();
+ await page.getByLabel('Senha do backup',{exact:true}).fill('senha-sintetica-2026');
+ await page.getByLabel('Confirmar senha do backup',{exact:true}).fill('senha-sintetica-2026');
+ const protectedDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Baixar pacote criptografado',exact:true}).click();
+ const protectedFile=await (await protectedDownload).path();if(!protectedFile)throw new Error('Backup protegido indisponível');
+ await page.getByLabel('Arquivo criptografado',{exact:true}).setInputFiles(protectedFile);
+ await page.getByLabel('Senha para abrir o pacote',{exact:true}).fill('senha-incorreta-2026');
+ await page.getByRole('button',{name:'Abrir pacote criptografado',exact:true}).click();
+ await expect(page.getByText('Senha incorreta ou arquivo criptografado corrompido.',{exact:true})).toBeVisible();
+ await page.getByLabel('Senha para abrir o pacote',{exact:true}).fill('senha-sintetica-2026');
+ await page.getByRole('button',{name:'Abrir pacote criptografado',exact:true}).click();
+ await expect(page.getByText(/Pacote criptografado aberto e conferido/)).toBeVisible();
+ await page.getByText('Backup criptografado',{exact:true}).click();
  const downloaded=page.waitForEvent('download');
  await page.getByRole('button',{name:'Baixar pacote consolidado',exact:true}).click();
  const file=await (await downloaded).path();if(!file)throw new Error('Download indisponível');

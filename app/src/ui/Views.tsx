@@ -41,7 +41,7 @@ import {
   CalendarDays,
   PieChart,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
@@ -209,25 +209,31 @@ interface MovementsProps {
 }
 
 export function MovementsView({ state, onAdd, onEdit, onReverse, integration=false, initialReview=false }: MovementsProps) {
-  const activeIds = activeEventIds(state);
+  const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const deferredQuery=useDeferredValue(query);
+  const [pageLimit,setPageLimit]=useState<{key:string;count:number}>({key:'',count:80});
   const [categoryFilter,setCategoryFilter]=useState(initialReview?'uncategorized':'all');
   const [accountFilter,setAccountFilter]=useState('all');
   const [reviewOpen,setReviewOpen]=useState(initialReview);
   const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
-  const queue=classificationQueue(state);
+  const queue=useMemo(()=>classificationQueue(state),[state]);
   const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
-  const groups = groupMovementHistory(state.events);
-  const filteredGroups = groups.filter(({ current: event, history, cancelled }) => {
+  const groups = useMemo(()=>groupMovementHistory(state.events),[state.events]);
+  const categoryById=useMemo(()=>new Map(state.categories.map(c=>[c.id,c])),[state.categories]);
+  const accountById=useMemo(()=>new Map(state.accounts.map(a=>[a.id,a])),[state.accounts]);
+  const filterKey=JSON.stringify([selectedMonth,statusFilter,deferredQuery,categoryFilter,accountFilter,groupFilter]);
+  const visibleCount=pageLimit.key===filterKey?pageLimit.count:80;
+  const filteredGroups = useMemo(()=>groups.filter(({ current: event, history, cancelled }) => {
     if(accountFilter!=='all'&&event.accountId!==accountFilter&&event.transferAccountId!==accountFilter)return false;
     if(categoryFilter==='uncategorized'&&(cancelled||event.kind!=='expense'||event.categoryId||event.recurrenceJson))return false;
     if(categoryFilter==='categorized'&&(cancelled||!event.categoryId))return false;
     if(categoryFilter.startsWith('category:')&&event.categoryId!==categoryFilter.slice(9))return false;
     if(groupFilter&&!groupFilter.includes(event.id))return false;
     if (selectedMonth !== 'all' && event.competenceDate.slice(0, 7) !== selectedMonth) return false;
-    const category = state.categories.find(item => item.id === event.categoryId);
+    const category = event.categoryId?categoryById.get(event.categoryId):undefined;
     const label = eventStatusLabel(event, category);
     if (statusFilter === 'realized' && (event.status !== 'confirmed' || cancelled)) return false;
     if (statusFilter === 'pending' && (label !== 'Pendente' || cancelled)) return false;
@@ -235,15 +241,15 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
     if (statusFilter === 'recurring' && (!isRecurringTemplate(event) || cancelled)) return false;
     if (statusFilter === 'cancelled' && !cancelled) return false;
     if (statusFilter === 'superseded' && history.length === 0) return false;
-    if (query.trim()) {
-      const account = state.accounts.find(item => item.id === event.accountId)?.name ?? '';
+    if (deferredQuery.trim()) {
+      const account = event.accountId?accountById.get(event.accountId)?.name??'':'';
       const categoryName = category?.name ?? 'Sem categoria';
       const searchable = [event.description, account, categoryName,
         ...history.map(item => item.description)].join(' ').toLocaleLowerCase('pt-BR');
-      if (!searchable.includes(query.trim().toLocaleLowerCase('pt-BR'))) return false;
+      if (!searchable.includes(deferredQuery.trim().toLocaleLowerCase('pt-BR'))) return false;
     }
     return true;
-  });
+  }),[groups,accountFilter,categoryFilter,groupFilter,selectedMonth,statusFilter,deferredQuery,categoryById,accountById]);
   return (
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
@@ -264,7 +270,7 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
       </div>
       {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
-        <div className="history-list">{filteredGroups.map(({ current: event, history, cancelled }) => (
+        <><p className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+Math.min(visibleCount,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(0,visibleCount).map(({ current: event, history, cancelled }) => (
           <MovementHistoryArticle
             key={event.id}
             event={event}
@@ -275,7 +281,7 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
             onEdit={onEdit}
             onReverse={onReverse}
           />
-        ))}</div>
+        ))}</div>{visibleCount<filteredGroups.length?<button type="button" className="button button--secondary" onClick={()=>setPageLimit({key:filterKey,count:visibleCount+80})}>Carregar mais movimentações</button>:null}</>
       )}
     </div>
   );
