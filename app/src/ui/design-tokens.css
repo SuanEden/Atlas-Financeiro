@@ -1,0 +1,53 @@
+/* Atlas design tokens: original Noir and Daylight identity.
+   Color values are inherited from styles.css; reference HTML informs geometry and effects only. */
+:root {
+  --atlas-font: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --atlas-space-1:4px; --atlas-space-2:8px; --atlas-space-3:12px;
+  --atlas-space-4:16px; --atlas-space-5:20px; --atlas-space-6:24px; --atlas-space-8:32px;
+  --atlas-radius-control:11px; --atlas-radius-card:18px; --atlas-radius-dialog:22px;
+  --atlas-control-height:44px; --atlas-content-width:1380px;
+  --atlas-body-size:14px; --atlas-caption-size:.78rem;
+  --atlas-heading-size:clamp(1.7rem,2.8vw,2.35rem); --atlas-section-size:1.18rem;
+  --atlas-ease:cubic-bezier(.2,.75,.2,1); --atlas-duration:180ms;
+  font-family:var(--atlas-font);
+  -webkit-text-size-adjust:100%;
+}
+.app-shell[data-theme] {
+  --atlas-radius:var(--atlas-radius-card);
+  --atlas-panel-padding:var(--atlas-space-5);
+  --atlas-page-gutter:clamp(20px,3vw,40px);
+  --atlas-page-gap:var(--atlas-space-4);
+  --atlas-focus:var(--accent);
+  --atlas-glass:linear-gradient(155deg,color-mix(in srgb,var(--surface) 98%,transparent),color-mix(in srgb,var(--surface) 87%,var(--bg)));
+  --atlas-chrome:color-mix(in srgb,var(--surface) 88%,var(--bg));
+  --atlas-field:var(--surface);
+  --atlas-field-line:color-mix(in srgb,var(--muted) 44%,var(--line));
+  --atlas-hover:color-mix(in srgb,var(--accent) 9%,var(--surface));
+  --atlas-danger-soft:color-mix(in srgb,var(--danger) 13%,var(--surface));
+  --atlas-ambient:radial-gradient(ellipse at 86% 0%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 48%);
+  font-family:var(--atlas-font);
+  font-size:var(--atlas-body-size);
+  line-height:1.45;
+  background:var(--atlas-ambient),var(--bg);
+  min-width:0;
+}
+.app-shell[data-theme="light"] {
+  --atlas-on-accent:#fff;
+  --atlas-primary:linear-gradient(105deg,#176b46,#125438);
+  --atlas-hero:radial-gradient(circle at 88% 11%,rgba(217,255,113,.22),transparent 38%),linear-gradient(120deg,#1b4c31,#286e43 63%,#3c8550);
+  --atlas-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 28px rgba(35,55,29,.065);
+  --atlas-veil:rgba(24,36,26,.48);
+  --atlas-hero-ink:#fff; --atlas-hero-muted:#d6edda;
+  --atlas-hero-action:#e8f9c0; --atlas-hero-action-ink:#24472b;
+  --atlas-hero-orbit:rgba(246,255,228,.28); --atlas-hero-symbol:rgba(230,255,199,.13);
+}
+.app-shell[data-theme="dark"] {
+  --atlas-on-accent:#111709;
+  --atlas-primary:linear-gradient(105deg,#c5fb42,#d5ff65);
+  --atlas-hero:radial-gradient(circle at 87% 20%,rgba(189,239,60,.14),transparent 46%),linear-gradient(122deg,#1c2019,#131613 68%);
+  --atlas-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 14px 36px rgba(0,0,0,.25);
+  --atlas-veil:rgba(9,10,9,.72);
+  --atlas-hero-ink:#f6f9ed; --atlas-hero-muted:#adb6a0;
+  --atlas-hero-action:var(--accent); --atlas-hero-action-ink:#17200c;
+  --atlas-hero-orbit:rgba(198,251,66,.16); --atlas-hero-symbol:rgba(198,251,66,.1);
+}

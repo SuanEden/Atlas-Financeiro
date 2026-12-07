@@ -7,13 +7,13 @@ async function tokens(page:Page,theme:'light'|'dark'){
   const s=getComputedStyle(el);
   return Object.fromEntries(['--bg','--accent','--positive','--negative','--atlas-radius-card','--atlas-radius-control','--atlas-page-gutter'].map(k=>[k,s.getPropertyValue(k).trim().toLowerCase()]));
  });
- expect(values['--bg']).toBe(theme==='dark'?'#060c1c':'#e9f0f9');
- expect(values['--accent']).toBe(theme==='dark'?'#8cc8ff':'#0045a6');
+ expect(values['--bg']).toBe(theme==='dark'?'#090a09':'#f4f5ed');
+ expect(values['--accent']).toBe(theme==='dark'?'#c5fb42':'#176b46');
  expect(values['--positive']).not.toBe(values['--negative']);
  expect(values['--atlas-radius-card']).toBe('18px');
  expect(values['--atlas-radius-control']).toBe('11px');
 }
-test('Atlas Glass: tokens e dimensões consistentes em todas as áreas, nos dois temas',async({page},info)=>{
+test('Atlas: identidade original, acabamento e dimensões consistentes nos dois temas',async({page},info)=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');
  const mobile=info.project.name==='mobile-edge';
@@ -52,7 +52,11 @@ test('Atlas Glass: tokens e dimensões consistentes em todas as áreas, nos dois
   await open('Contas','Contas');
   await page.getByRole('button',{name:'Nova conta'}).click();
   const dialog=page.getByRole('dialog');
-  await expect(dialog.getByLabel('Nome da conta')).toHaveCSS('border-radius','11px');
+  const field=dialog.getByLabel('Nome da conta');
+  await expect(field).toHaveCSS('border-radius','11px');
+  await field.focus();
+  await expect(field).not.toHaveCSS('box-shadow','none');
+  await expect(field).toHaveCSS('transition-duration','0s');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await open('Investimentos','Investimentos');

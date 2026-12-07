@@ -1,13 +1,13 @@
-# Atlas Glass — padrão visual oficial proposto
-Referência: HTML "Registro de chamados" entregue pelo proprietário em 07/12/2026. Foi utilizada somente a linguagem visual (azul-marinho/ciano, vidro, hierarquia, dimensões e responsividade). Não foi incorporado código de chamados, dados de analistas, marcas, ExcelJS ou CDN.
+# Atlas — padrão de acabamento visual
+Decisão corrigida pelo proprietário: o HTML de registro de chamados é referência para qualidade do CSS, organização, hierarquia, superfícies, estados de interação e responsividade, não para cores. Preservar a identidade Noir (fundo #090a09, acento #c5fb42) e Daylight (fundo #f4f5ed, acento #176b46) da versão 0.11.50; não copiar a paleta azul, marcas, lógica, scripts ou dependências da referência.
 
-## Tokens
-Fonte: Figtree/Inter se instalada, sistema como fallback, sem chamadas externas. Fundo escuro #060C1C, claro #E9F0F9. Acento escuro #8CC8FF / #5FD4F6, claro #0045A6 / #006D9E (contraste de texto branco no botão). Verde/vermelho/âmbar preservam significado de receitas, despesas e alertas. Cartões personalizados e séries de gráficos permanecem configuráveis.
-Espaçamento 4/8/12/16/20/24/32px; controle 11px, cartão 18px, diálogo 22px; controles principais 44px. Gutter responsivo e largura de conteúdo 1380px. Navegação móvel existente preservada, campos de edição a 16px.
-Fonte canônica: app/src/ui/design-system.css, carregada depois dos estilos legados. Layouts especializados permanecem no styles.css; não adicionar paletas locais novas. Usar tokens compartilhados, manter cores semânticas e estados de foco, suportar prefers-reduced-motion.
+## Organização
+- styles.css: estilos existentes e layouts especializados; mantém as variáveis originais de tema.
+- ui/design-system.css: entrada CSS canônica, importa os módulos na ordem definida.
+- ui/design-tokens.css: escala 4/8/12/16/20/24/32 px, raios 11/18/22 px, largura 1380 px, tipografia, foco, sombras e superfícies derivados da paleta existente.
+- ui/design-components.css: composição e acabamento compartilhados, estados hover/focus/active, tamanhos, diálogos, campos e responsividade; efeitos leves e respeito a reduced-motion.
+- opening.css: arte e paleta Midnight originais, sem fontes remotas.
+Manter cores semânticas e cartões/gráficos personalizados. Não introduzir cores próprias em componentes comuns; preferir tokens existentes. Não ocultar overflow do documento: a régua de saldos rola localmente. Não animar valores financeiros nem aplicar transformações a gráficos arrastáveis.
 
 ## Validação
-Testes Playwright para ambos os temas, navegação, diálogos e ausência de overflow; captura do dashboard anexada à execução. Regressão completa e inspeção visual ainda necessárias antes da publicação. O tema de acesso mantém a arte GIF original e paleta escura independente da preferência de interface. Nenhuma mudança nas migrações, autorização ou dados financeiros.
-
-### Correção da primeira validação
-A execução 47906895862 aprovou 86 testes de navegador, ignorou 4 e encontrou 4 falhas: duas asserções de fundo no planejamento e duas regressões de largura a 430px. Fundo translúcido explícito sob os degradês e extensão do carrossel vinculada ao token de gutter corrigem as causas. Testes antigos mantidos; nova cobertura verifica 320/360/390/430px e fundo dos cartões nos dois temas. Nova validação necessária.
+0.11.51 teve 585 testes aprovados (5 ignorados); nesta correção a regressão visual deve confirmar paleta original nos dois temas, superfícies, estados de foco, redução de movimento, responsividade de 320 a 430 px e fluxos completos. Revisão humana das capturas ainda necessária.

@@ -1,3 +1,6 @@
+## Candidato 0.11.52 — acabamento CSS com identidade Atlas
+Correção explícita do escopo pelo proprietário: preservar as cores originais Noir/Daylight/Midnight e aproveitar o estilo/qualidade do HTML, sem copiar sua paleta. Restauração das cores de abertura, manifesto e scrollbar, organização em tokens/componentes e aprimoramento de foco, campos, estados de interação, superfícies e transições leves; manter regressões de responsividade e dados. CI pendente.
+
 ## Candidato 0.11.51 — Atlas Glass
 Padronização visual transversal a partir da referência HTML de registro de chamados: tokens de cor claro/escuro, superfícies, controles, tipografia, raios, ritmo, navegação, dashboards, bancos, planejamento, investimentos, categorias, Nexos, central de dados, diálogos, abertura e scrollbar. Arte original preservada; sem alteração do domínio, armazenamento, sincronização ou segurança. Sem CDN de fontes nem scripts. CI e revisão visual ainda pendentes; publicar somente após validação.
 

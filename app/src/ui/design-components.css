@@ -1,0 +1,213 @@
+/* Shared frame: stable navigation, gutters and rhythm for every destination. */
+.app-shell[data-theme] :is(.sidebar,.topbar,.bottom-nav) {
+  background:var(--atlas-chrome); border-color:var(--line);
+  box-shadow:0 6px 22px rgba(0,0,0,.06);
+}
+.app-shell[data-theme] :is(.brand-mark,.atlas-premium-content .brand-mark) {
+  background:var(--atlas-primary);color:var(--atlas-on-accent);
+  box-shadow:0 4px 15px color-mix(in srgb,var(--accent) 18%,transparent);
+}
+.app-shell[data-theme] :is(.brand strong,.topbar-context strong,.page-heading h1) {color:var(--ink)}
+.app-shell[data-theme] :is(.sidebar-section-label,.sidebar-footer,.page-heading p,.chart-category-caption) {color:var(--muted)}
+.app-shell[data-theme] :is(.topbar-context span,.section-kicker,.cloud-hub-eyebrow) {color:var(--accent-dark)}
+.app-shell[data-theme] .sidebar nav button {color:var(--muted);border-radius:var(--atlas-radius-control)}
+.app-shell[data-theme] .sidebar nav button:hover {color:var(--ink);background:var(--atlas-hover)}
+.app-shell[data-theme] :is(.sidebar nav button.is-active,.sidebar-cloud-link.is-active) {color:var(--accent-dark);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--line)}
+.app-shell[data-theme] .sidebar nav button.is-active::before {background:var(--accent)}
+.app-shell[data-theme] :is(.sidebar-cloud-link,.device-status) {color:var(--ink);background:var(--atlas-glass);border-color:var(--line)}
+.app-shell[data-theme] .sidebar-cloud-link:hover {background:var(--accent-soft);border-color:var(--accent)}
+.app-shell[data-theme] :is(.page-content,.dashboard-workspace,.cloud-hub,.automatic-backup-container) {
+  width:min(var(--atlas-content-width),100%);max-width:100%;min-width:0;
+  margin-inline:auto;padding-inline:var(--atlas-page-gutter);
+}
+.app-shell[data-theme] :is(.page-content,.cloud-hub) {padding-top:var(--atlas-space-6)}
+.app-shell[data-theme] .page-heading {margin-bottom:var(--atlas-space-6);gap:var(--atlas-space-4)}
+.app-shell[data-theme] :is(.page-heading h1,.cloud-hub-header h1) {font-size:var(--atlas-heading-size);line-height:1.15;letter-spacing:-.035em;font-weight:760}
+.app-shell[data-theme] .page-heading p {font-size:.9rem;line-height:1.5}
+.app-shell[data-theme] :is(.section-heading h2,.planning-section h2) {font-size:var(--atlas-section-size);letter-spacing:-.02em}
+.app-shell[data-theme] .section-heading {gap:var(--atlas-space-4);margin-bottom:var(--atlas-space-4)}
+.app-shell[data-theme] :is(.flow-section,.dashboard-columns) {margin-bottom:var(--atlas-space-6)}
+.app-shell[data-theme] :is(.dashboard-columns,.forecast-grid,.nexos-grid,.category-library-grid,.data-center-stats,.more-menu,.planning-grid) {gap:var(--atlas-page-gap)}
+
+/* Surfaces: cards remain flexible in height, important for long monetary amounts. */
+.app-shell[data-theme] :is(
+  .money-summary > div,.flow-band > div,.forecast-grid > div,.dashboard-columns > section,
+  .dashboard-quick-actions button,.account-card,.history-list,.category-list,.movement-filters,
+  .chart-studio-card,.finance-chart-card,.analytics-panel,.chart-editor-group,
+  .more-menu > button,.more-menu > .more-menu-tool,.nexos-action,.nexos-external,.nexos-task-list > article,
+  .backup-panel,.scope-panel,.backup-overview > div,.backup-primary,.backup-tool-card,.backup-limitations,
+  .cloud-hub-header,.cloud-hub-section,.cloud-control-card,.data-action,.data-center-stats > div,
+  .data-action-body,.sync-panel,.budget-backup,.budget-row,.planning-data-details,.planning-record,
+  .planning-contribution,.liability-action,.connected-cards,.connected-credit-card,.bank-import-form,
+  .bank-import-bank,.bank-import-account,.bank-import-review,.bank-import-confirm,.bank-import-match,
+  .invoice-payment-suggestions,.asset-positions,.category-library,.category-review-link,
+  .dashboard-alerts,.dashboard-quality-count,.insight-prompt,.empty-panel,.compact-empty,
+  .mobile-cloud-controls,.atlas-skeleton-grid > div
+) {
+  background:var(--atlas-glass);
+  /* Nontransparent fallback under the translucent gradient, including planning cards. */
+  background-color:color-mix(in srgb,var(--surface) 60%,transparent);
+  border-color:var(--line);color:var(--ink);
+  border-radius:var(--atlas-radius-card);box-shadow:var(--atlas-shadow);
+}
+.app-shell[data-theme] :is(.money-summary > div:last-child,.money-summary > div:first-child) {border-color:var(--line)}
+.app-shell[data-theme] :is(.money-summary span,.forecast-grid span,.flow-band span) {color:var(--muted)}
+.app-shell[data-theme] .money-summary strong {color:var(--ink)}
+.app-shell[data-theme] :is(.money-summary,.flow-band,.forecast-grid) {gap:var(--atlas-space-3)}
+.app-shell[data-theme] :is(.money-summary > div,.flow-band > div,.forecast-grid > div,.account-card,.dashboard-columns > section) {padding:var(--atlas-panel-padding);min-width:0}
+.app-shell[data-theme] .money-summary > div:first-child {padding-inline:var(--atlas-panel-padding)}
+.app-shell[data-theme] .money-summary strong {font-size:clamp(1.03rem,1.7vw,1.5rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.app-shell[data-theme] :is(.money-summary,.flow-band,.forecast-grid) strong.positive {color:var(--positive)}
+.app-shell[data-theme] :is(.money-summary,.flow-band,.forecast-grid) strong.negative {color:var(--negative)}
+.app-shell[data-theme] .flow-band > div:first-child {border-top-color:var(--positive)}
+.app-shell[data-theme] .flow-band > div:nth-child(2) {border-top-color:var(--negative)}
+.app-shell[data-theme] .flow-band > div:nth-child(3) {border-top-color:var(--accent)}
+.app-shell[data-theme] :is(.chart-studio-card,.nexos-action,.more-menu > button,.dashboard-quick-actions button,.account-card):hover {border-color:var(--atlas-focus)}
+.app-shell[data-theme] :is(.balance-hero,.dashboard-balance) {
+  background:var(--atlas-hero);color:var(--atlas-hero-ink);border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));
+  border-radius:var(--atlas-radius-dialog);box-shadow:var(--atlas-shadow)
+}
+.app-shell[data-theme] .balance-hero h2 {color:var(--atlas-hero-ink)}
+.app-shell[data-theme] :is(.balance-hero-kicker,.balance-hero p) {color:var(--atlas-hero-muted)}
+.app-shell[data-theme] .balance-hero-dot {background:var(--accent)}
+.app-shell[data-theme] .balance-hero-orbit {border-color:var(--atlas-hero-orbit)}
+.app-shell[data-theme] .balance-hero-symbol {color:var(--atlas-hero-symbol)}
+.app-shell[data-theme] .balance-hero-action {background:var(--atlas-hero-action);color:var(--atlas-hero-action-ink);border-color:var(--atlas-hero-action)}
+.app-shell[data-theme] .balance-hero-action--soft {background:#ffffff18;color:#fff;border-color:#ffffff45}
+
+/* Inner surfaces, fields and controls. Do not recolor configured cards or series. */
+.app-shell[data-theme] :is(.chart-editor-preview,.chart-custom-period,.chart-calendar-month,.chart-filter-dropdown,.chart-size-panel,.category-library-group,.cloud-hub-local,.bank-sync-status,.bank-import-match-review,.auxiliary-sync-controls,.local-status,.planning-tabs,.insight-prompt-answer) {
+  background:var(--subtle);border-color:var(--line);border-radius:var(--atlas-radius-card);color:var(--ink)
+}
+.app-shell[data-theme] :is(.cloud-hub-symbol,.cloud-control-mark,.data-action-icon,.sidebar-cloud-link-icon,.quick-action-icon,.more-menu-icon,.account-icon,.movement-icon:not(.movement-icon--expense),.chart-editor-group-heading > span,.insight-prompt-spark) {
+  background:var(--accent-soft);color:var(--accent-dark);border-radius:var(--atlas-radius-control)
+}
+.app-shell[data-theme] :is(.button,.icon-button,.entity-action,.balance-hero-action,.planning-secondary-tabs button,.chart-calendar-nav button) {
+  border-radius:var(--atlas-radius-control);
+}
+.app-shell[data-theme] .button {min-height:var(--atlas-control-height);font-size:.86rem;font-weight:700}
+.app-shell[data-theme] :is(.button--primary,.bottom-nav .bottom-add) {
+  background:var(--atlas-primary);color:var(--atlas-on-accent);border-color:transparent;
+  box-shadow:0 7px 19px color-mix(in srgb,var(--accent) 20%,transparent)
+}
+.app-shell[data-theme] .button--primary:hover:not(:disabled) {background:var(--atlas-primary);filter:brightness(1.08)}
+.app-shell[data-theme] :is(.button--secondary,.button--ghost,.icon-button,.entity-action,.chart-calendar-nav button,.insight-prompt-options button,.planning-secondary-tabs button) {background:var(--atlas-field);border-color:var(--line);color:var(--ink)}
+.app-shell[data-theme] :is(.button--secondary,.button--ghost,.icon-button,.entity-action,.insight-prompt-options button):hover:not(:disabled) {background:var(--atlas-hover);border-color:var(--atlas-focus)}
+.app-shell[data-theme] :is(.text-button,.bottom-nav > button.is-active,.mobile-cloud-controls > summary) {color:var(--accent-dark)}
+.app-shell[data-theme] :is(.planning-tabs button[aria-selected=true],.planning-tabs button.is-active,.planning-secondary-tabs button[aria-selected=true],.insight-prompt-options button[aria-pressed=true],.bottom-nav > button.is-active > svg) {background:var(--accent-soft);color:var(--accent-dark);border-color:var(--line)}
+.app-shell[data-theme] :is(.bottom-nav .bottom-add span,.bank-sync-status p,.insight-prompt-answer p) {color:var(--muted)}
+.app-shell[data-theme] .insight-prompt-answer strong {color:var(--ink)}
+.app-shell[data-theme] .insight-prompt-answer button {color:var(--accent-dark);border-color:var(--line)}
+.app-shell[data-theme] :is(.text-button--danger,.entity-action--danger) {color:var(--danger)}
+.app-shell[data-theme] .entity-action--danger:hover:not(:disabled) {background:var(--atlas-danger-soft);border-color:var(--danger)}
+.app-shell[data-theme] .button--danger {background:var(--danger);color:#fff}
+.app-shell[data-theme="dark"] .button--danger {color:#21110f}
+.app-shell[data-theme] :is(.positive,.movement-amount.positive) {color:var(--positive)}
+.app-shell[data-theme] :is(.negative,.movement-amount.negative,.form-error) {color:var(--negative)}
+.app-shell[data-theme] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea) {
+  color:var(--ink);background-color:var(--atlas-field);border-color:var(--atlas-field-line);
+  border-radius:var(--atlas-radius-control);max-width:100%;min-width:0;
+}
+.app-shell[data-theme] :is(input,textarea)::placeholder {color:var(--muted);opacity:.86}
+.app-shell[data-theme] :is(input[type=checkbox],input[type=radio],input[type=range],progress) {accent-color:var(--accent)}
+.app-shell[data-theme] :is(button,a,input,select,textarea,summary):focus-visible {outline:3px solid var(--atlas-focus);outline-offset:2px}
+.app-shell[data-theme] :is(.account-row,.movement-row,.obligation-row,.classification-row) {border-color:var(--line)}
+.app-shell[data-theme] :is(.account-row,.movement-row,.classification-row):hover {background:var(--atlas-hover)}
+.app-shell[data-theme] :is(.dialog-sheet,.dialog-sheet--wide) {background:var(--surface);color:var(--ink);border-color:var(--line);box-shadow:var(--atlas-shadow)}
+.app-shell[data-theme] :is(.dialog-header,.dialog-actions) {border-color:var(--line)}
+.app-shell[data-theme] .dialog-header h2 {font-size:var(--atlas-section-size)}
+.app-shell[data-theme] .dialog-backdrop {background:var(--atlas-veil)}
+
+/* Login deliberately retains the original Midnight identity and approved GIF.
+   The access shell's palette is independent of workspace theme. */
+.app-shell.atlas-premium-access[data-theme] {
+  --atlas-focus:#c5f955;
+  --atlas-glass:linear-gradient(155deg,#18251b,#101913);
+  --atlas-field:#1b291e;
+  --atlas-field-line:#40533a;
+  --atlas-on-accent:#15200c;
+  --atlas-primary:#c5f955;
+  --atlas-hover:#263523;
+  --atlas-danger-soft:#412a2a;
+  background:radial-gradient(ellipse at 26% 38%,#26352380 0%,transparent 43%),radial-gradient(ellipse at 75% 78%,#172b2040,transparent 50%),linear-gradient(135deg,#080d09,#101913 54%,#080e0b);
+}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content :is(.brand-mark,.button--primary) {background:var(--atlas-primary);color:var(--atlas-on-accent);border-color:transparent}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content :is(.button--secondary,.button--ghost) {background:var(--atlas-field);border-color:var(--atlas-field-line);color:var(--midnight-ink)}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .text-button {color:#c5dbb6}
+
+/* Responsive rhythm: no global clipping, no fixed card heights, preserve chart resize and rails. */
+@media(min-width:761px) {
+  .app-shell[data-theme] .topbar {height:72px;padding-inline:var(--atlas-page-gutter)}
+  .app-shell[data-theme] :is(.button--primary,.button--secondary,.button--ghost,.icon-button) {transition:background-color .18s,border-color .18s,box-shadow .18s,filter .18s}
+}
+@media(max-width:760px) {
+  .app-shell[data-theme] {--atlas-page-gutter:14px;--atlas-panel-padding:14px;--atlas-page-gap:12px;--atlas-heading-size:1.68rem;--atlas-section-size:1.08rem}
+  .app-shell[data-theme] :is(.page-content,.cloud-hub) {padding-top:20px}
+  .app-shell[data-theme] .page-heading {margin-bottom:18px;gap:12px}
+  .app-shell[data-theme] .page-heading p {font-size:.83rem}
+  .app-shell[data-theme] .topbar {height:65px}
+  .app-shell[data-theme] .icon-button {width:40px;height:40px}
+  .app-shell[data-theme] :is(.money-summary,.flow-band,.forecast-grid) {gap:8px}
+  /* The swipeable rail extends only into the actual shared page gutter.
+     Keep overflow local to the rail; never hide overflow on the document. */
+  .app-shell[data-theme] .money-summary {
+    width:calc(100% + var(--atlas-page-gutter));
+    margin-right:calc(-1 * var(--atlas-page-gutter));
+    padding-right:var(--atlas-page-gutter);
+    min-width:0;
+  }
+  .app-shell[data-theme] :is(.stack-form,.transaction-form,.liability-form,.planning-grid) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea) {font-size:16px}
+  .app-shell[data-theme] :is(.dialog-sheet,.dialog-sheet--wide) {border-radius:var(--atlas-radius-dialog) var(--atlas-radius-dialog) 0 0}
+  .app-shell[data-theme] .dialog-sheet:has(.atlas-share-content) {border-radius:var(--atlas-radius-dialog)}
+}
+.app-shell[data-theme] .cloud-hub-section--backup > .page-content {width:100%;padding:var(--atlas-panel-padding)}
+.app-shell[data-theme] .cloud-hub-section--backup .page-heading h1 {font-size:1.36rem}
+.app-shell[data-theme] .data-center .cloud-hub-header,
+.app-shell[data-theme] .data-center .cloud-hub-section,
+.app-shell[data-theme] .automatic-backup-container .cloud-hub-section {background:transparent;border:0;box-shadow:none}
+.app-shell[data-theme] .data-center .data-center-content {padding:0;width:100%}
+@media(prefers-reduced-motion:reduce) {
+  .app-shell[data-theme] :is(.button,.icon-button,.sidebar nav button,.nexos-action,.chart-studio-card,.dashboard-quick-actions button) {transition:none}
+}
+@media(forced-colors:active) {
+  .app-shell[data-theme] :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid Highlight}
+}
+
+/* Reference-inspired finishing: inset highlights, consistent focus and a gentle entrance.
+   No animation of money, no overlay blocking clicks, no transforms on chart drag targets. */
+.app-shell[data-theme] :is(.account-card,.more-menu > button,.more-menu > .more-menu-tool,.dashboard-quick-actions button,.dashboard-mobile-tool,.nexos-action,.data-action,.budget-backup,.planning-record,.category-library-group,.bank-import-bank,.bank-import-account) {
+  transition:border-color var(--atlas-duration) var(--atlas-ease),box-shadow var(--atlas-duration) var(--atlas-ease),background-color var(--atlas-duration) var(--atlas-ease);
+}
+.app-shell[data-theme] :is(.dashboard-mobile-tool,.more-menu > .more-menu-tool,.chart-filter-details > summary,.chart-calendar-footer,.access-card,.sidebar-cloud-controls .sync-panel,.banks-page > .sync-panel) {
+  background:var(--atlas-glass);border-color:var(--line);color:var(--ink);
+  box-shadow:var(--atlas-shadow);border-radius:var(--atlas-radius-card);
+}
+.app-shell[data-theme] :is(.chart-calendar-day.is-endpoint,.segment-control button.is-active) {color:var(--atlas-on-accent);background:var(--accent)}
+.app-shell[data-theme] .dashboard-data-note {color:var(--muted)}
+.app-shell[data-theme] .cloud-control-state[data-status="offline"] .cloud-control-dot {background:var(--muted)}
+.app-shell[data-theme] :is(.button,.icon-button,.entity-action,.planning-secondary-tabs button) {
+  transition:background-color var(--atlas-duration) var(--atlas-ease),border-color var(--atlas-duration) var(--atlas-ease),box-shadow var(--atlas-duration) var(--atlas-ease),filter var(--atlas-duration) var(--atlas-ease);
+}
+.app-shell[data-theme] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea) {
+  transition:border-color var(--atlas-duration) var(--atlas-ease),box-shadow var(--atlas-duration) var(--atlas-ease);
+}
+.app-shell[data-theme] :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea):focus {
+  border-color:var(--atlas-focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--atlas-focus) 17%,transparent);
+}
+.app-shell[data-theme] :is(.page-heading h1,.section-heading h2) {text-wrap:balance}
+.app-shell[data-theme] :is(.page-heading p,.form-note,.warning-copy) {text-wrap:pretty}
+.app-shell[data-theme] :is(.stack-form,.transaction-form,.liability-form,.planning-grid) label {font-weight:600}
+.app-shell[data-theme] :is(.stack-form,.transaction-form,.liability-form,.planning-grid) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea) {min-height:var(--atlas-control-height)}
+@media (hover:hover) and (pointer:fine) {
+  .app-shell[data-theme] :is(.account-card,.dashboard-quick-actions button,.dashboard-mobile-tool,.more-menu > button,.more-menu > .more-menu-tool,.nexos-action):hover {
+    border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+    box-shadow:var(--atlas-shadow),0 0 0 1px color-mix(in srgb,var(--accent) 10%,transparent);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .app-shell[data-theme] .dialog-sheet {animation:atlas-dialog-enter 180ms var(--atlas-ease) both}
+  @keyframes atlas-dialog-enter {from {opacity:.75;translate:0 6px} to {opacity:1;translate:0 0}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .app-shell[data-theme] :is(.button,.icon-button,.entity-action,.planning-secondary-tabs button,.account-card,.more-menu > button,.more-menu > .more-menu-tool,.dashboard-quick-actions button,.dashboard-mobile-tool,.nexos-action,.data-action,.budget-backup,.planning-record,.category-library-group,.bank-import-bank,.bank-import-account,input,select,textarea) {transition:none}
+}
