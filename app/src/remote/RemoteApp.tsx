@@ -60,6 +60,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
   const [association,setAssociation]=useState<{store:typeof snapshot.store;epoch:number;revision:number;binding:string;pending:number;conflicts:number;cursor:string;receipts:number}|null>(null);
   const [associationError,setAssociationError]=useState(false);
   const [associationCheck,setAssociationCheck]=useState(0);
+  useEffect(()=>{setConfirmed(false);setPreview(undefined);},[snapshot.session.epoch,snapshot.store]);
   useEffect(()=>{
     let active=true;setAssociation(null);setAssociationError(false);
     const store=snapshot.store,epoch=snapshot.session.epoch,revision=snapshot.dataRevision;
@@ -73,7 +74,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
   async function run(action:()=>Promise<unknown>) {
     setBusy(true);setFailure('');
     try {await action();}catch{setFailure('Não foi possível concluir. Os dados e a origem foram preservados. Confira a sessão e tente novamente.');}
-    finally {setConfirmed(false);setPreview(undefined);setAssociationCheck(n=>n+1);setBusy(false);}
+    finally {setAssociationCheck(n=>n+1);setBusy(false);}
   }
   return <div data-theme={dark?'dark':'light'}><AccessShell>
     <p role="status">{snapshot.session.message}</p>{redirecting?<p role="status" className="atlas-login-progress">Abrindo acesso Google…</p>:null}{!redirecting&&!loginTimedOut&&snapshot.notice?<p role="status">{snapshot.notice}</p>:null}{loginTimedOut?<p role="alert">O Google demorou a responder. Tente novamente. Seus dados permanecem preservados.</p>:null}
