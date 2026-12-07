@@ -19,3 +19,6 @@ Backup automático protegido local enquanto a sessão está aberta e visível, o
 
 ## Atualização 0.11.50 (candidato)
 O laboratório I4 agora reconstrói e reabre todos os módulos presentes no pacote em armazenamentos temporários, verifica conteúdo exato e ausência de autorização remota. Módulos baseados em localStorage usam adaptador em memória seguido de persistência descartável, não o localStorage ativo. A geração real não é substituída; para ativação global ainda é necessário protocolo coordenado de versões no servidor, barreira contra clientes antigos e rollback homologado. Não confundir ensaio integral com recuperação global em produção.
+
+## Reconciliação adicional
+Consulte RECONCILIACAO_ESQUEMA_20261207.md para a conferência de catálogo e os dois índices de produção. A diferença de histórico não implica incompatibilidade, mas a paridade completa de funções/políticas ainda requer revisão.
