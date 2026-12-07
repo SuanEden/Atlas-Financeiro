@@ -36,10 +36,12 @@ import { isEntitySelectable, type Account, type Category, type FinancialEvent } 
 import { AccountForm, AccountReconciliationForm, CategoryForm, DialogFrame, MetadataEditForm, TransactionForm } from './ui/Forms';
 import { AccountsView, BackupView, CategoriesView, Dashboard, MovementsView, PlanningView, type PlanningSection, type Page } from './ui/Views';
 import { NexoTasksLink } from './ui/NexoTasksLink';
+import { ShareDialog } from './ui/ShareDialog';
 import { useLocalFinance } from './ui/use-local-finance';
 import type { PlanningCloudPort } from './planning/cloud-model';
 
 type Modal =
+  | { type: 'share' }
   | { type: 'account' }
   | { type: 'reconcile'; account: Account }
   | { type: 'category' }
@@ -178,7 +180,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   return (
     <main className="app-shell" data-theme={dark ? 'dark' : 'light'}>
       <aside className="sidebar">
-        <Brand />
+        <Brand onShare={() => setModal({ type: 'share' })} />
         <div className="sidebar-section-label">ESPAÇO FINANCEIRO</div>
         <nav aria-label="Navegação principal">{[...desktopNavigation, ...(integration || bankPanel !== undefined ? [{page:'banks' as const,label:'Bancos',Icon:Landmark}] : [])].map(({ page: target, label, Icon }) => <button className={page === target ? 'is-active' : ''} key={target} aria-current={page===target?'page':undefined} onClick={() => {setReviewExpenses(false);if(target==='planning')setPlanningEntry({section:'overview',backup:false});setPage(target);}}><Icon size={19} /><span>{label}</span></button>)}</nav>
         <NexoTasksLink placement="sidebar" />
@@ -190,7 +192,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       </aside>
 
       <section className="workspace">
-        <header className="topbar"><div className="mobile-brand"><Brand /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<span className="build-version" title={`Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`}><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</span>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}<span className="device-status"><HardDrive size={16} />{testMode ? 'Modo de teste · local' : integration ? 'Modo nuvem · cópia local' : 'Salvo neste dispositivo'}</span><button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
+        <header className="topbar"><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<span className="build-version" title={`Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`}><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</span>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
 
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
         <div className="sr-only" role="status">{notice}</div>
@@ -240,6 +242,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
         <MobileNavButton active={['more','categories','backup','planning','investments',...(integration || bankPanel !== undefined ? ['accounts'] : [])].includes(page)} label="Mais" Icon={MoreHorizontal} onClick={() => setPage('more')} />
       </nav>
 
+      {modal?.type === 'share' ? <ShareDialog onClose={() => setModal(undefined)} /> : null}
       {modal?.type === 'account' ? <DialogFrame title="Nova conta" onClose={() => setModal(undefined)}><AccountForm initialKind={page==='investments'?'investment':'checking'} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveAccount} /></DialogFrame> : null}
       {modal?.type === 'reconcile' ? <DialogFrame title="Conciliar saldo inicial" onClose={() => setModal(undefined)}><AccountReconciliationForm account={modal.account} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveReconciliation} /></DialogFrame> : null}
       {modal?.type === 'category' ? <DialogFrame title="Nova categoria" onClose={() => setModal(undefined)}><CategoryForm categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} busy={busy} onCancel={() => setModal(undefined)} onSave={saveCategory} /></DialogFrame> : null}
@@ -252,8 +255,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   );
 }
 
-function Brand() {
-  return <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><div><strong>Atlas Financeiro</strong><small style={{display:"block",fontSize:10,opacity:0.75}}>v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</small></div></div>;
+function Brand({ onShare }: { onShare: () => void }) {
+  return <button type="button" className="brand brand-share-trigger" onClick={onShare} aria-label="Compartilhar Atlas Financeiro" aria-haspopup="dialog" title="Compartilhar Atlas Financeiro"><span className="brand-mark" aria-hidden="true">A</span><span className="brand-copy"><strong>Atlas Financeiro</strong><small style={{display:"block",fontSize:10,opacity:0.75}}>v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</small></span></button>;
 }
 
 function MobileNavButton({ active, label, Icon, onClick }: { active: boolean; label: string; Icon: typeof Home; onClick: () => void }) {
