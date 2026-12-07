@@ -1,0 +1,75 @@
+import {describe,expect,it,vi} from 'vitest';
+import {createPluggyHandler} from '../../supabase/functions/atlas-pluggy/handler';
+
+const owner='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',account='33333333-3333-4333-8333-333333333333',foreign='44444444-4444-4444-8444-444444444444';
+const envBase:Record<string,string>={ATLAS_PLUGGY_OWNER_ID:owner,ATLAS_PLUGGY_ITEM_IDS:item,SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_synthetic',PLUGGY_CLIENT_ID:'test-only',PLUGGY_CLIENT_SECRET:'synthetic-secret'};
+const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string}={}){
+ const calls:{url:URL;method:string;headers:Headers;body:BodyInit|null|undefined}[]=[];
+ const request=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=new URL(input instanceof Request?input.url:input.toString()),method=init?.method??'GET';
+  calls.push({url,method,headers:new Headers(init?.headers),body:init?.body});
+  if(url.pathname==='/auth/v1/user')return json({id:options.user??owner,email_confirmed_at:'2026-01-01',identities:[{provider:'google'}]});
+  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false});
+  if(url.pathname==='/rest/v1/rpc/pluggy_claim_refresh')return json(options.claim??true,options.claimStatus??200);
+  if(url.hostname==='api.pluggy.ai'){
+   if(url.pathname==='/auth')return json({apiKey:'synthetic-upstream-key'});
+   if(url.pathname==='/accounts/'+account)return json({itemId:options.accountItem??item});
+   return json({status:'UPDATED',results:[]});
+  }
+  throw new Error('Unexpected request '+url.pathname);
+ });
+ const env={...envBase,...options.env};
+ const handler=createPluggyHandler({env:n=>env[n],fetch:request as typeof fetch});
+ const call=(query:string,method='GET',headers:Record<string,string>={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io'})=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?'+query,{method,headers}));
+ return {call,calls,request,upstream:()=>calls.filter(c=>c.url.hostname==='api.pluggy.ai')};
+}
+describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
+ it('rejeita origem externa, ausência de token e configuração incompleta antes de consultar o banco',async()=>{
+  const s=setup();
+  expect((await s.call('resource=session','GET',{Origin:'https://other.invalid'})).status).toBe(403);
+  expect((await s.call('resource=session','GET',{})).status).toBe(403);
+  expect(s.calls).toHaveLength(0);
+  const missing=setup({env:{ATLAS_PLUGGY_ITEM_IDS:''}});
+  expect((await missing.call('resource=session')).status).toBe(503);expect(missing.calls).toHaveLength(0);
+ });
+ it('nega outra identidade e proprietário sem acesso ativo',async()=>{
+  const stranger=setup({user:foreign});expect((await stranger.call('resource=item&itemId='+item)).status).toBe(403);expect(stranger.upstream()).toHaveLength(0);
+  const revoked=setup({active:false});expect((await revoked.call('resource=item&itemId='+item)).status).toBe(403);expect(revoked.upstream()).toHaveLength(0);
+ });
+ it('diagnóstico de sessão não chama Pluggy e usa o perfil api com JWT do usuário',async()=>{
+  const s=setup();const r=await s.call('resource=session');expect(r.status).toBe(200);expect(await r.json()).toEqual({authorized:true});expect(s.upstream()).toHaveLength(0);
+  const rpc=s.calls.find(c=>c.url.pathname.endsWith('/i3_readiness'))!;
+  expect(rpc.headers.get('Content-Profile')).toBe('api');expect(rpc.headers.get('Authorization')).toBe('Bearer synthetic-user-token');
+ });
+ it('permite somente conexão autorizada e rejeita conta de outro item',async()=>{
+  const s=setup();expect((await s.call('resource=item&itemId='+foreign)).status).toBe(403);expect(s.upstream()).toHaveLength(0);
+  expect((await s.call('resource=item&itemId='+item)).status).toBe(200);
+  const wrong=setup({accountItem:foreign});expect((await wrong.call('resource=transactions&accountId='+account)).status).toBe(403);expect(wrong.upstream().some(c=>c.url.pathname==='/v2/transactions')).toBe(false);
+ });
+ it('recusa continuação de outra conta, filtros duplicados e datas inválidas antes de consultar Pluggy',async()=>{
+  const s=setup();
+  for(const q of [
+   'resource=transactions&accountId='+account+'&next='+encodeURIComponent('?accountId='+foreign+'&after=x'),
+   'resource=transactions&accountId='+account+'&next='+encodeURIComponent('?accountId='+account+'&after=x&after=y'),
+   'resource=transactions&accountId='+account+'&dateFrom=2026-02-30',
+   'resource=transactions&accountId='+account+'&accountId='+account
+  ])expect((await s.call(q)).status).toBe(400);
+  expect(s.upstream()).toHaveLength(0);
+  const next='?accountId='+account+'&after=a%2Bb&pageSize=100';
+  expect((await s.call('resource=transactions&accountId='+account+'&next='+encodeURIComponent(next))).status).toBe(200);
+  expect(s.upstream().find(c=>c.url.pathname==='/v2/transactions')?.url.searchParams.get('after')).toBe('a+b');
+ });
+ it('refresh desabilitado, gate ausente ou claim recusado nunca chama PATCH',async()=>{
+  for(const s of [setup(),setup({env:{ATLAS_PLUGGY_REFRESH_ENABLED:'1'},claimStatus:404}),setup({env:{ATLAS_PLUGGY_REFRESH_ENABLED:'1'},claim:false})]){
+   expect((await s.call('resource=refresh&itemId='+item,'POST')).status).toBeGreaterThanOrEqual(400);
+   expect(s.upstream()).toHaveLength(0);
+  }
+ });
+ it('refresh autorizado exige claim atômico anterior ao PATCH e não envia segredo ao cliente',async()=>{
+  const s=setup({env:{ATLAS_PLUGGY_REFRESH_ENABLED:'1'}});
+  const r=await s.call('resource=refresh&itemId='+item,'POST');expect(r.status).toBe(202);
+  expect(s.calls.findIndex(c=>c.url.pathname.endsWith('/pluggy_claim_refresh'))).toBeLessThan(s.calls.findIndex(c=>c.method==='PATCH'));
+  expect(await r.text()).not.toMatch(/synthetic-secret|synthetic-upstream-key/);
+ });
+});
