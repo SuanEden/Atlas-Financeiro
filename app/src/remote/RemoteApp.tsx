@@ -57,25 +57,39 @@ function AccessGate({controller}:{controller:RemoteController}) {
   const [failure,setFailure]=useState('');
   const [dark]=useState(()=>localStorage.getItem('atlas-financeiro:theme:v2')!=='light');
   const canAssociate=snapshot.session.onlineVerified&&snapshot.session.canTransmit;
+  const [association,setAssociation]=useState<{store:typeof snapshot.store;epoch:number;revision:number;binding:string;pending:number;conflicts:number;cursor:string;receipts:number}|null>(null);
+  const [associationError,setAssociationError]=useState(false);
+  const [associationCheck,setAssociationCheck]=useState(0);
+  useEffect(()=>{setConfirmed(false);setPreview(undefined);},[snapshot.session.epoch,snapshot.store]);
+  useEffect(()=>{
+    let active=true;setAssociation(null);setAssociationError(false);
+    const store=snapshot.store,epoch=snapshot.session.epoch,revision=snapshot.dataRevision;
+    if(!store||!snapshot.session.onlineVerified||snapshot.syncing)return;
+    const current=()=>{const s=controller.getSnapshot();return active&&s.store===store&&s.session.epoch===epoch&&s.session.onlineVerified&&s.dataRevision===revision&&!s.syncing;};
+    void store.read().then(state=>{if(current())setAssociation({store,epoch,revision,binding:state.meta.binding,pending:state.pending.filter(r=>r.status==='pending').length,conflicts:state.pending.filter(r=>r.status==='conflict'||r.status==='blocked').length,cursor:state.meta.cursor,receipts:state.receipts.length});}).catch(()=>{if(current())setAssociationError(true);});
+    return()=>{active=false;};
+  },[controller,snapshot.store,snapshot.session.epoch,snapshot.session.onlineVerified,snapshot.dataRevision,snapshot.syncing,associationCheck]);
+  const checked=association&&association.store===snapshot.store&&association.epoch===snapshot.session.epoch&&association.revision===snapshot.dataRevision&&!snapshot.syncing?association:null;
+  const newAssociation=checked?.binding==='unbound';
   async function run(action:()=>Promise<unknown>) {
     setBusy(true);setFailure('');
     try {await action();}catch{setFailure('Não foi possível concluir. Os dados e a origem foram preservados. Confira a sessão e tente novamente.');}
-    finally {setBusy(false);}
+    finally {setAssociationCheck(n=>n+1);setBusy(false);}
   }
   return <div data-theme={dark?'dark':'light'}><AccessShell>
     <p role="status">{snapshot.session.message}</p>{redirecting?<p role="status" className="atlas-login-progress">Abrindo acesso Google…</p>:null}{!redirecting&&!loginTimedOut&&snapshot.notice?<p role="status">{snapshot.notice}</p>:null}{loginTimedOut?<p role="alert">O Google demorou a responder. Tente novamente. Seus dados permanecem preservados.</p>:null}
     {failure?<p role="alert">{failure}</p>:null}
     {!snapshot.session.onlineVerified?<button className="button button--primary" disabled={busy||redirecting} aria-busy={redirecting} onClick={()=>void enterGoogle()}>{redirecting?"Abrindo Google…":loginTimedOut?"Tentar novamente":"Entrar com Google"}</button>:null}
     {snapshot.session.onlineVerified?<button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>:null}
-    {snapshot.session.onlineVerified&&!snapshot.session.canTransmit?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
-    {canAssociate?<section className="association-panel" aria-label="Associação inicial">
+    {snapshot.session.onlineVerified&&!snapshot.session.canTransmit&&(newAssociation||checked?.binding==='join')?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
+    {snapshot.session.onlineVerified?<section className="association-panel" aria-label="Conferência da associação"><h2>Estado da associação</h2>{associationError?<p role="alert">Não foi possível conferir a cópia local. Nenhuma nova associação está liberada.</p>:!checked?<p role="status">Conferindo associação local…</p>:<><p>{({unbound:'Ainda não iniciada',bootstrap:'Cópia inicial aguardando confirmação',verifying_source:'Recibo recebido; origem ainda em conferência',join:'Recebendo base existente',active:'Associação local ativa'} as Record<string,string>)[checked.binding]??'Estado desconhecido'}</p><p>Revisão local {checked.cursor} · {checked.receipts} recibos · {checked.pending} pendências · {checked.conflicts} conflitos.</p>{!newAssociation&&canAssociate?<button type="button" className="button button--secondary" disabled={busy||snapshot.syncing} onClick={()=>void run(()=>controller.sync())}>Retomar associação pendente</button>:null}{checked.conflicts>0?<p role="alert">Preserve o backup I3; não inicie outra base.</p>:null}</>}<p className="form-note">A conferência local não comprova sincronização remota.</p></section>:null}
+    {canAssociate&&newAssociation?<section className="association-panel" aria-label="Associação inicial">
       <h2>Escolha como começar neste navegador</h2><p>Confirme a conta Google antes de continuar. Dados de teste não devem ser usados como sua base pessoal.</p>
       <label><input type="checkbox" checked={confirmed} onChange={(event)=>setConfirmed(event.target.checked)} />Conferi a conta e autorizo somente a opção que escolher abaixo.</label>
       <button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.associateEmpty())}>Iniciar uma base vazia</button>
       <button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button>
       <button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local I2 para associação</button>
       {preview?<div><p>{preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações locais. A origem será preservada. Feche abas antigas de I2 antes de copiar.</p><button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.associateLocal(preview.digest))}>Confirmar cópia da base conferida</button></div>:null}
-      <button className="text-button" disabled={busy||snapshot.syncing} onClick={()=>void run(()=>controller.sync())}>Retomar associação pendente</button>
     </section>:null}
     <details className="atlas-access-recovery" open={snapshot.session.onlineVerified||undefined}><summary>Opções de acesso e recuperação</summary>{snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}<p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p><p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p></details>
   </AccessShell></div>;

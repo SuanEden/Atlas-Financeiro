@@ -33,6 +33,21 @@ async function associate(fixture:Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('controlador local de sessão com SQL e identidades simuladas',()=>{
+  it('não republica projeção em consultas sem alterações e diagnostica leitura sem revelar detalhes',async()=>{
+    const f=await setup();await associate(f);
+    await f.controller.sync();
+    const revision=f.controller.getSnapshot().dataRevision;
+    expect(await f.controller.sync()).toBe('synced');
+    expect(f.controller.getSnapshot().dataRevision).toBe(revision);
+    const pull=vi.spyOn(f.transport,'pull').mockRejectedValue(new Error('synthetic-private-provider-details'));
+    expect(await f.controller.sync()).toBe('retry_later');
+    expect(f.controller.getSnapshot().notice).toMatch(/consulta das revisões no servidor falhou/);
+    expect(f.controller.getSnapshot().notice).not.toContain('synthetic-private-provider-details');
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
+    pull.mockRestore();
+    expect(await f.controller.sync()).toBe('synced');
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(true);
+  });
   it('confirma somente uma sincronização bem-sucedida e invalida após falha de leitura ou mudança de sessão',async()=>{
     const f=await setup();
     expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
@@ -74,7 +89,10 @@ describe('controlador local de sessão com SQL e identidades simuladas',()=>{
     const f=await setup();f.controller.dispose();
     const lost=f.make({...f.transport,apply:async(envelope)=>{await f.transport.apply(envelope);throw new SyncFailure('offline','SYNTHETIC_LOST_RESPONSE');}});
     await lost.start();await lost.associateEmpty();expect(lost.getSnapshot().session.canView).toBe(false);
-    const association=(await lost.getSnapshot().store!.read()).meta.associationId;lost.dispose();
+    const association=(await lost.getSnapshot().store!.read()).meta.associationId;
+    await expect(lost.associateEmpty()).rejects.toThrow();
+    expect((await lost.getSnapshot().store!.read()).meta.associationId).toBe(association);
+    lost.dispose();
     const reopened=f.make();await reopened.start();await reopened.sync();
     expect(reopened.getSnapshot().session.canView).toBe(true);
     expect((await reopened.getSnapshot().store!.read()).meta.associationId).toBe(association);
@@ -88,6 +106,7 @@ describe('controlador local de sessão com SQL e identidades simuladas',()=>{
     await f.controller.associateLocal(preview.digest);
     expect(f.controller.getSnapshot().session.canView).toBe(false);
     expect((await f.controller.getSnapshot().store!.read()).meta.binding).toBe('verifying_source');
+    expect(f.controller.getSnapshot().notice).toMatch(/origem local não corresponde/);
   });
   it('logout offline bloqueia imediatamente, persiste e mantém pendência sem aceitar token/evento tardio',async()=>{
     const f=await setup();await associate(f);const store=f.controller.getSnapshot().store!;const initial=await store.read();

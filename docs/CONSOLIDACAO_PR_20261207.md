@@ -1,3 +1,24 @@
+# Revisão dos 12 PRs antigos — 07/12/2026
+Base 0.11.46 (bfeec9d); revisão das descrições e diffs cumulativos.
+| PR | Encaminhamento |
+|---|---|
+| #7 | Guard de schema antes de transação/cursor e testes de rejeição presentes; contrato de arquivamento evoluiu a v4. Encerrar após conferência. |
+| #28 | Cliente privado opt-in staging em #54; SQL protegido e teste isolado em #56. Homologação hospedada permanece pendente. |
+| #31 | Recuperados diagnóstico de associação e fases de falha sanitizadas, rejeição de nova associação e leituras obsoletas. |
+| #32 | Busca diferida, lote de 80, skeleton e redução de movimento presentes; preservar design atual, não copiar CSS antigo. |
+| #33 | Confirmação honesta em #50; testes de falha e logout presentes. |
+| #34 | Polling 10s mantido por decisão de produto; otimização de revisão incorporada neste candidato. Índices de staging ainda requerem comparação de catálogo. |
+| #35 | Preflight Pages e ambientes separados presente; não reintroduzir configuração Vercel. |
+| #36 | Conferir diferenças de catálogo e regras idempotentes. |
+| #37 | Planejamento unificado, metas, recorrências e compartilhamentos presentes; comparar contratos. |
+| #38 | Backup protegido, gateway Edge e gate distribuído já incorporados; revisar remanescentes. |
+| #39 | CAS planejamento no código e servidor; homologação física e diferenças ainda abertas. |
+| #5 | Gráficos, conciliação, recorrências e histórico presentes em versões mais novas; conferir testes e contratos. |
+
+Não confundir revisão de código com fechamento de homologação. PRs cumulativos não serão mesclados na íntegra. O diagnóstico só mostra metadados da sessão verificada; não permite nova associação se cópia local está pendente. O controlador evita republicar uma projeção inalterada e compara com a última revisão publicada, não apenas com o início do polling, para detectar gravações de outra aba. Testes sintéticos não equivalem a dispositivos físicos.
+
+---
+
 # Consolidação dos PRs legados — 07/12/2026
 Base oficial: 0.11.39, commit 500e53e. Inventário dos 17 PRs por descrição, caminhos do patch e leitura seletiva da main. Não equivale a equivalência integral de cada diff. Não fazer merge cumulativo. O PR #27 foi encerrado como substituído após conferência do patch integral; os demais permanecem abertos até verificação suficiente.
 

@@ -17,12 +17,15 @@ export class SyncFailure extends Error {
 /** A bounded foreground round only. No background/closed-app delivery promise. */
 export class SyncEngine {
   #running: Promise<SyncResult>|undefined;
+  lastFailureStage:'read'|'validate'|'send'|null=null;
   constructor(readonly store: LocalSyncStore, private readonly transport: SyncTransport, private readonly getGrant: ()=>TransmissionGrant, private readonly online=()=>typeof navigator==='undefined'||navigator.onLine!==false) {}
   run(readOnly=false): Promise<SyncResult> {
     if(this.#running) return this.#running;
     this.#running=this.runOnce(readOnly).finally(()=>{this.#running=undefined;}); return this.#running;
   }
   private async runOnce(readOnly:boolean): Promise<SyncResult> {
+    this.lastFailureStage=null;
+    let stage:'read'|'validate'|'send'='validate';
     const grant=this.getGrant();
     const current=()=>{const now=this.getGrant();return (readOnly?now.onlineVerified===true:now.canTransmit)&&now.epoch===grant.epoch&&now.userId===grant.userId&&now.userId===this.store.userId;};
     if(!this.online()) return 'offline';
@@ -40,7 +43,9 @@ export class SyncEngine {
         let through:string|null=null;
         for(let pageCount=0;pageCount<100;pageCount++) {
           if(!current()) return 'login_required';
+          stage='read';
           const page=await this.transport.pull(state.meta.cursor,through);
+          stage='validate';
           if(!current()) return 'login_required';
           if(through!==null&&page.through!==through) throw new TypeError('O limite da leitura mudou durante a paginação.');
           await this.store.applyPage(page,grant.serverSchemaVersion??2);
@@ -63,7 +68,9 @@ export class SyncEngine {
           // Keep the original pending envelope and digest intact for the versioned migration.
           if(!isI3SchemaCompatible(pending.envelope,grant.serverSchemaVersion)) return 'retry_later';
           try {
+            stage='send';
             const receipt=await this.transport.apply(pending.envelope);
+            stage='validate';
             if(!current()) return 'login_required';
             await this.store.acknowledge(delivery.id,receipt);
           } catch(reason) {
@@ -76,7 +83,9 @@ export class SyncEngine {
         state=await this.store.read(); through=null;
         for(let pageCount=0;pageCount<100;pageCount++) {
           if(!current()) return 'login_required';
+          stage='read';
           const page=await this.transport.pull(state.meta.cursor,through);
+          stage='validate';
           if(!current()) return 'login_required';
           if(through!==null&&page.through!==through) throw new TypeError('O limite da leitura mudou durante a paginação.');
           await this.store.applyPage(page,grant.serverSchemaVersion??2); through=page.through; state=await this.store.read();
@@ -84,7 +93,7 @@ export class SyncEngine {
           if(pageCount===99) return 'retry_later';
         }
         return state.pending.some((row)=>['conflict','blocked'].includes(row.status))?'conflict':state.meta.binding!=='active'?'unassociated':state.pending.some((row)=>row.status!=='resolved')?'retry_later':'synced';
-      } catch(reason) { return reason instanceof SyncFailure?reason.reason:'retry_later'; }
+      } catch(reason) { this.lastFailureStage=stage;return reason instanceof SyncFailure?reason.reason:'retry_later'; }
     };
     if(typeof navigator!=='undefined'&&navigator.locks) return navigator.locks.request(`atlas-financeiro:sync:${this.store.name}`,work);
     // Server idempotency remains mandatory even when this tab cannot obtain a cross-tab lock.

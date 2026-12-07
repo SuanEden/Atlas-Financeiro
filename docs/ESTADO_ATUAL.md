@@ -1,3 +1,8 @@
+## Candidato 0.11.47 — consolidação I3
+Diagnóstico de associação com proteção de leituras obsoletas e opções condicionadas ao estado local; erros de sincronização sanitizados por etapa; redução de republicação de projeções inalteradas sem reduzir polling. Testes de não-regressão, proteção contra segundo bootstrap e divergência de origem. Consolidação por diferença documentada. Base 0.11.46 integrada em bfeec9d. Não altera produção SQL nem registros financeiros.
+
+---
+
 ## Candidato 0.11.46 — fechamento mensal e preparação Realtime
 Relatório mensal existente ampliado com saldo contábil reconstruído na data de corte, cobertura de conciliação, investimentos/aportes/resgates e exportação JSON de centavos exatos. Sem bloqueio de mês ou escrita financeira. Notificações de vencimento e exportação de calendário já existentes. Migração Realtime recuperada do PR #28 e adaptada para falha não bloquear recibos, com teste SQL de infraestrutura simulada; não aplicada a ambientes hospedados. Roteiro final e limites em HOMOLOGACAO_FINAL_20261207.md. Base 0.11.45 publicada (1799cce, Pages #104). PR #29 incorporado por diferença em #54 e #55.
 
