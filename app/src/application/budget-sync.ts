@@ -89,16 +89,7 @@ export class BudgetStore{
   if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Cópia excede 5 MiB.');
   return json;
  }
- async previewBackup(json:string){
-  if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Cópia excede 5 MiB.');
-  const raw=JSON.parse(json) as Record<string,unknown>;
-  if(!raw||Object.keys(raw).sort().join(',')!=='format,integritySha256,ownerId,serverId,snapshot,version'||raw.format!=='atlas-budget-sync-backup'||raw.version!==1||raw.ownerId!==this.ownerId||raw.serverId!==this.serverId)throw new Error('Formato, conta ou servidor incompatível.');
-  const {integritySha256,...data}=raw;
-  if(typeof integritySha256!=='string'||await jsonDigest(data)!==integritySha256)throw new Error('Integridade da cópia inválida.');
-  const snapshot=validateSnapshot(raw.snapshot);
-  if(snapshot.confirmed===null)throw new Error('Cópia sem histórico confirmado.');
-  return snapshot;
- }
+ async previewBackup(json:string){return validateBudgetBackup(json,this.ownerId,this.serverId);}
  async restoreBackup(json:string){
   const copy=await this.previewBackup(json);
   return this.update(s=>{
@@ -139,3 +130,14 @@ export async function syncBudgets(store:BudgetStore,port:BudgetPort,canRead:()=>
   await store.receive(result);
  }
 }
+
+export async function validateBudgetBackup(json:string,ownerId:string,serverId:string){
+  if(new TextEncoder().encode(json).byteLength>5*1024*1024)throw new Error('Cópia excede 5 MiB.');
+  const raw=JSON.parse(json) as Record<string,unknown>;
+  if(!raw||Object.keys(raw).sort().join(',')!=='format,integritySha256,ownerId,serverId,snapshot,version'||raw.format!=='atlas-budget-sync-backup'||raw.version!==1||raw.ownerId!==ownerId||raw.serverId!==serverId)throw new Error('Formato, conta ou servidor incompatível.');
+  const {integritySha256,...data}=raw;
+  if(typeof integritySha256!=='string'||await jsonDigest(data)!==integritySha256)throw new Error('Integridade da cópia inválida.');
+  const snapshot=validateSnapshot(raw.snapshot);
+  if(snapshot.confirmed===null)throw new Error('Cópia sem histórico confirmado.');
+  return snapshot;
+ }

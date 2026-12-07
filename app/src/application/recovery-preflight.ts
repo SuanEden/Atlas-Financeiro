@@ -1,3 +1,5 @@
+import {validateBudgetBackup} from './budget-sync';
+import {assertEntityId} from '../domain';
 import {inspectBackupPackage,restorePackageModule} from './complete-backup';
 import {validateI2Backup} from '../backup/validate-i2-backup';
 import {validateSyncBackup} from '../sync/local-sync-store';
@@ -30,5 +32,14 @@ export async function rehearseRecovery(json:string,owner:string,server:string){
  const assets=restorePackageModule(storage,owner,server,'assets',s,state);
  const links=restorePackageModule(storage,owner,server,'billPayments',s,state);
  const bank=await restoreBankReconciliationBackup(storage,owner,server,s.bankReconciliations,async()=>state);
- return {accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
+ const local=JSON.parse(s.localBudget!);
+ if(!local||local.format!=='atlas-budget-v2'||Object.keys(local).sort().join(',')!=='format,localHistory'||!Array.isArray(local.localHistory)||local.localHistory.length>50000)throw new Error('Histórico local de orçamento inválido.');
+ for(const row of local.localHistory){
+  if(!row||typeof row!=='object'||Object.keys(row).sort().join(',')!=='categoryId,limitCents,month,recordedAt'||typeof row.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt))||!(row.limitCents===null||(typeof row.limitCents==='string'&&/^[1-9]\d{0,10}$/.test(row.limitCents))))throw new Error('Revisão de orçamento local inválida.');
+  assertEntityId(row.categoryId);
+ }
+ const cloud=s.budget?await validateBudgetBackup(s.budget,owner,server):null;
+ const categoryIds=new Set(state.categories.map(c=>c.id));
+ const missingBudgetReferences=[...local.localHistory,...(cloud?.confirmed??[]),...(cloud?.pending??[]),...(cloud?.dismissed??[])].filter(row=>!categoryIds.has(row.categoryId)).length;
+ return {localBudgets:local.localHistory.length,cloudBudgets:(cloud?.confirmed?.length??0)+(cloud?.pending.length??0)+(cloud?.dismissed.length??0),missingBudgetReferences,accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
 }

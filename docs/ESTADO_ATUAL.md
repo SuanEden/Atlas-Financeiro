@@ -1,7 +1,7 @@
 ## Incremento candidato 0.11.36 — 07/12/2026
 Dashboard desktop em duas colunas a partir de 1200 px, preservando indicadores e estúdio de gráficos; Nexos gera prioridades de ação a partir do livro-caixa, sem replicar informações ao Nexo Tasks. O repositório Nexo Tasks usa Apps Script com acesso MYSELF, sem API pública autenticada disponível. Não flexibilizar acesso; integração remota requer contrato de autenticação próprio.
 
-A versão 0.11.35 foi integrada na main via PR #45 (f35f6a0), após CI aprovada. Publicação acionada. A restauração I4 com troca de geração global e homologação física continuam abertas.
+A versão 0.11.35 foi integrada na main via PR #45 (f35f6a0), após CI aprovada. Publicação acionada. I4: ensaio de orçamentos, referências ausentes reportadas e gerações isoladas com verificação de integridade, limite de três cópias, leitura e remoção explícitas. Sem troca de geração ativa ou sincronização de candidatos. A troca de geração global e homologação física continuam abertas.
 
 ---
 
