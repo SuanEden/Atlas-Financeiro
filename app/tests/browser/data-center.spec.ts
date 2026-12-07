@@ -7,6 +7,12 @@ test('central de dados compacta mantém detalhes recolhidos e acessíveis',async
  await expect(page.locator('.data-center-stats > div')).toHaveCount(3);
  await expect(page.locator('.data-action')).toHaveCount(4);
  await expect(page.locator('.data-action[open]')).toHaveCount(0);
+ await page.getByText('Diagnóstico e versões',{exact:true}).click();
+ await page.getByRole('button',{name:'Executar diagnóstico local'}).click();
+ await expect(page.getByRole('region',{name:'Resultado do diagnóstico'})).toContainText('Estrutura financeira local validada.');
+ await page.getByText('Histórico de atualizações',{exact:true}).click();
+ await expect(page.getByText('v0.11.44',{exact:true})).toBeVisible();
+ await page.getByText('Diagnóstico e versões',{exact:true}).click();
  await page.locator('.data-action--export > summary').click();
  await expect(page.getByRole('button',{name:'Baixar backup'})).toBeVisible();
  await page.locator('.data-action--export > summary').click();
