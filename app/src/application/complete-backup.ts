@@ -1,3 +1,5 @@
+import {readPlanning,exportPlanning} from '../planning/store';
+import {validatePlan} from '../planning/model';
 import {assertEntityId} from '../domain';
 import {jsonDigest} from '../sync/protocol';
 import {LiabilityStore} from './liability-store';
@@ -6,14 +8,14 @@ import {readAssetPositions,validateAssetPositions} from '../domain/asset-positio
 import {readConfirmedBillPayments,validateConfirmedBillPayments} from './connected-bills';
 import type {LocalFinancialState} from '../domain';
 const names=['finance','liabilities','budget','localBudget','bankReconciliations','assets','billPayments'] as const;
-export type BackupSection=typeof names[number];
-type Sections=Record<BackupSection,string|null>;
+export type BackupSection=typeof names[number]|'planning';
+type Sections=Record<typeof names[number],string|null>&{planning?:string|null};
 export const MAX_PACKAGE_BYTES=40*1024*1024;
 function scopeCheck(owner:string,scope:string){assertEntityId(owner);if(!/^[a-z0-9.-]{1,100}$/.test(scope))throw new Error('Contexto inválido.');}
 export async function createBackupPackage(ownerId:string,serverId:string,sections:Sections){
  scopeCheck(ownerId,serverId);
  if(!sections.finance||!sections.liabilities||!sections.localBudget||!sections.bankReconciliations||!sections.assets||!sections.billPayments)throw new Error('Cópia incompleta.');
- const payload={format:'atlas-financeiro-package',version:1,ownerId,serverId,exportedAt:new Date().toISOString(),sections};
+ const payload={format:'atlas-financeiro-package',version:sections.planning===undefined?1:2,ownerId,serverId,exportedAt:new Date().toISOString(),sections};
  const json=JSON.stringify({...payload,integritySha256:await jsonDigest(payload)},null,2);
  if(new TextEncoder().encode(json).byteLength>MAX_PACKAGE_BYTES)throw new Error('Pacote excede 40 MiB.');
  return json;
@@ -22,12 +24,13 @@ export async function inspectBackupPackage(json:string,owner:string,scope:string
  scopeCheck(owner,scope);
  if(new TextEncoder().encode(json).byteLength>MAX_PACKAGE_BYTES)throw new Error('Pacote excede 40 MiB.');
  const raw=JSON.parse(json);
- if(!raw||Object.keys(raw).sort().join(',')!=='exportedAt,format,integritySha256,ownerId,sections,serverId,version'||raw.format!=='atlas-financeiro-package'||raw.version!==1||raw.ownerId!==owner||raw.serverId!==scope||!Number.isFinite(Date.parse(raw.exportedAt)))throw new Error('Formato, conta ou servidor incompatível.');
+ if(!raw||Object.keys(raw).sort().join(',')!=='exportedAt,format,integritySha256,ownerId,sections,serverId,version'||raw.format!=='atlas-financeiro-package'||![1,2].includes(raw.version)||raw.ownerId!==owner||raw.serverId!==scope||!Number.isFinite(Date.parse(raw.exportedAt)))throw new Error('Formato, conta ou servidor incompatível.');
  const {integritySha256,...payload}=raw;
  if(await jsonDigest(payload)!==integritySha256)throw new Error('Integridade do pacote inválida.');
- const s=raw.sections;
- if(!s||Object.keys(s).sort().join(',')!==[...names].sort().join(',')||names.some(k=>!(typeof s[k]==='string'&&s[k].length>0)&&!(k==='budget'&&s[k]===null)))throw new Error('Seções inválidas.');
- for(const name of names)if(s[name]!==null)JSON.parse(s[name]);
+ const s=raw.sections,expected=raw.version===2?[...names,'planning' as const]:[...names];
+ if(!s||Object.keys(s).sort().join(',')!==expected.sort().join(',')||expected.some(k=>!(typeof s[k]==='string'&&s[k].length>0)&&!(k==='budget'&&s[k]===null)))throw new Error('Seções inválidas.');
+ for(const name of expected)if(s[name]!==null)JSON.parse(s[name]);
+ if(raw.version===2)validatePlan(JSON.parse(s.planning),owner);
  validateAssetPositions(JSON.parse(s.assets));validateConfirmedBillPayments(JSON.parse(s.billPayments));
  return s as Sections;
 }
@@ -39,7 +42,8 @@ export async function collectBackupPackage(storage:Storage,owner:string,scope:st
   if(!Array.isArray(legacy))throw new Error('Histórico de orçamento local inválido.');
   const bank=await exportBankReconciliationBackup(storage,owner,scope);
   const assets=readAssetPositions(storage,owner,scope),billPayments=readConfirmedBillPayments(storage,scope+':'+owner);
-  return createBackupPackage(owner,scope,{finance:financial,liabilities,budget:cloudBudget,localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:legacy},null,2),bankReconciliations:bank,assets:JSON.stringify(assets,null,2),billPayments:JSON.stringify(billPayments,null,2)});
+  const planning=exportPlanning(await readPlanning(owner));
+  return createBackupPackage(owner,scope,{finance:financial,liabilities,budget:cloudBudget,localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:legacy},null,2),bankReconciliations:bank,assets:JSON.stringify(assets,null,2),billPayments:JSON.stringify(billPayments,null,2),planning});
  }finally{liabilityStore.close();}
 }
 /** Restore only a compatible auxiliary snapshot, never grants bank automation or rewrites ledger entries. */

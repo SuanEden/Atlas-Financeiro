@@ -11,5 +11,13 @@ describe('biblioteca de categorias',()=>{
   expect(selected).toEqual([parent.key,child.key]);
   expect(toggleLibrarySelection(selected,parent.key)).toEqual([]);
  });
+ it('reconhece equivalência sem acento, preserva chaves antigas e inclui novos modelos',()=>{
+  const t=categoryLibrary.find(t=>t.key==='group-0')!;
+  expect(t.name).toBe('Alimentação');
+  expect(categoryLibrary.find(t=>t.key==='group-0-0')?.name).toBe('Mercado');
+  expect(findLibraryMatch({...state,categories:[{...state.categories[0]!,name:'ALIMENTACAO'}]},t)?.id).toBe('parent');
+  expect(categoryLibrary.some(t=>t.name==='Spotify')).toBe(true);
+  expect(categoryLibrary.some(t=>t.name==='Pagamento de fatura')).toBe(false);
+ });
  it('rejeita seleção desconhecida',()=>expect(()=>resolveLibrarySelection(['invalid'])).toThrow());
 });
