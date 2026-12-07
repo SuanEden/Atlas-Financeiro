@@ -46,12 +46,13 @@ begin
   if p_document is null or jsonb_typeof(p_document) <> 'object'
     or p_document->>'ownerId' is distinct from v_user::text
     or p_document->>'schemaVersion' is distinct from '1'
-    or jsonb_typeof(p_document->'goals') <> 'array'
-    or jsonb_typeof(p_document->'recurrences') <> 'array'
-    or jsonb_typeof(p_document->'obligations') <> 'array'
-    or jsonb_typeof(p_document->'shared') <> 'array'
-    or jsonb_typeof(p_document->'rules') <> 'array'
-    or jsonb_typeof(p_document->'accountPreferences') <> 'array'
+    or jsonb_typeof(p_document->'goals') is distinct from 'array'
+    or jsonb_typeof(p_document->'recurrences') is distinct from 'array'
+    or jsonb_typeof(p_document->'obligations') is distinct from 'array'
+    or jsonb_typeof(p_document->'shared') is distinct from 'array'
+    or jsonb_typeof(p_document->'rules') is distinct from 'array'
+    or jsonb_typeof(p_document->'accountPreferences') is distinct from 'array'
+    or octet_length(p_document::text) > 1000000
     or pg_column_size(p_document) > 1000000
   then raise exception 'Invalid planning document' using errcode='22023'; end if;
 
