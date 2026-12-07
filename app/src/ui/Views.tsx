@@ -365,7 +365,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   return <div className="page-content categories-center">
     <PageHeading title="Categorias" subtitle="Organize receitas e despesas sem alterar o histórico financeiro." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova categoria</button>}/>
     <div className="forecast-grid category-summary"><MoneyStat label="Categorias ativas" value={String(state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length)}/><MoneyStat label="Subcategorias" value={String(state.categories.filter(c=>c.parentId).length)}/><MoneyStat label="Despesas sem classificação" value={String(pending)}/></div>
-    {onImportLibrary?<CategoryLibrary onImport={onImportLibrary} busy={busy}/>:null}
+    {onImportLibrary?<CategoryLibrary onImport={onImportLibrary} busy={busy} state={state}/>:null}
     {onReview?<section className="category-review-link"><div><h2>Revisão de movimentações</h2><p>Confira despesas sem categoria e sugestões baseadas no histórico.</p></div><button className="button button--secondary" type="button" onClick={onReview}>Abrir revisão</button></section>:null}
     {!canManage&&integration?<p className="form-note">Editar, arquivar e reativar exigem sessão online verificada, envio autorizado e servidor V4. Confira a Central de dados.</p>:null}
     {state.categories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}

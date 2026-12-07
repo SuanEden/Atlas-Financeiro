@@ -48,3 +48,15 @@ export function toggleLibrarySelection(keys:readonly string[],key:string):string
  }
  return categoryLibrary.filter(template=>selected.has(template.key)).map(template=>template.key);
 }
+
+/** Read-only preview using the same name, kind and parent match as the importer.
+ * A child of a not-yet-created parent cannot already exist under that parent. */
+export function previewCategoryLibrary(state:LocalFinancialState,keys:readonly string[]){
+ const resolved=new Map<string,string>();
+ return resolveLibrarySelection(keys).map(template=>{
+  const parentId=template.parentKey?resolved.get(template.parentKey):undefined;
+  const existing=!template.parentKey||parentId?findLibraryMatch(state,template,parentId):undefined;
+  if(existing)resolved.set(template.key,existing.id);
+  return {key:template.key,name:template.name,kind:template.kind,parentKey:template.parentKey??null,existingId:existing?.id??null};
+ });
+}

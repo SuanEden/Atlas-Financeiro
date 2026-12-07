@@ -12,8 +12,8 @@ import {bankTheme,cardThemeStyle,cardThemes} from '../ui/card-themes';
 import {useCardAppearance} from '../ui/use-card-appearance';
 import {DialogFrame} from '../ui/Forms';
 import {CardPalette} from '../ui/CardPalette';
-import {banks} from './bank-connections';
-type Reader={readBank(resource:'accounts'|'transactions',id:string):Promise<unknown>;readBills?(id:string,page:number):Promise<unknown>};
+import {validateBankConnections} from './bank-connections';
+type Reader={readBank(resource:'connections'|'accounts'|'transactions',id?:string):Promise<unknown>;readBills?(id:string,page:number):Promise<unknown>};
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
 const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
@@ -24,17 +24,18 @@ export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,fina
  const refresh=useCallback(async()=>{
   if(!online||navigator.onLine===false)return;
   const epoch=++generation.current;setBusy(true);
-  const next=await Promise.all(banks.map(async bank=>{
+  let next:Result[];
+  try{const banks=validateBankConnections(await controller.readBank('connections'));next=await Promise.all(banks.map(async bank=>{
    try{const result=connectedCards(await controller.readBank('accounts',bank.id),bank.name,bank.id);return {bank:bank.name,...result,error:false};}
    catch{return {bank:bank.name,cards:[],error:true,partial:false};}
-  }));
+  }));}catch{next=[{bank:'Conexões bancárias',cards:[],error:true,partial:false}];}
   if(generation.current!==epoch)return;
   setResults(next);setLoaded(true);setBusy(false);
  },[controller,online]);
  useEffect(()=>{if(!online){generation.current++;setBusy(false);setResults([]);setLoaded(false);return;}void refresh();const run=()=>void refresh();window.addEventListener('online',run);return()=>{generation.current++;window.removeEventListener('online',run);};},[online,refresh]);
  const cards=results.flatMap(result=>result.cards);
  const failures=results.filter(result=>result.error||result.partial);
- if(debtOnly)return <section className="liability-action connected-debt-panel" aria-label="Saldos de cartões conectados"><div className="section-heading"><div><p className="section-kicker">Open Finance · somente leitura</p><h3>Saldos bancários dos cartões</h3></div><button type="button" className="button button--secondary" disabled={busy||!online} onClick={()=>void refresh()}><RefreshCw size={16}/>Atualizar</button></div><p className="form-note">Valores informados pelos bancos, não necessariamente faturas fechadas. Não são somados aos compromissos manuais para evitar duplicidades. Pagamentos e vencimentos dependem da confirmação bancária.</p>{!online?<p>Entre online para consultar.</p>:busy?<p role="status">Consultando cartões…</p>:loaded&&cards.length===0?<p>Nenhum cartão retornado.</p>:null}{failures.length>0?<p role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}.</p>:null}{cards.map(c=><div className="obligation-row liability-due" key={c.bank+':'+c.id}><span><strong><CreditCard size={16}/> {c.bank} · {c.name}{c.lastFour?' · Final '+c.lastFour:''}</strong><small>Saldo informado pelo banco · Vencimento: {date(c.dueDate)}</small></span><b>{money(c.balanceCents)}</b></div>)}</section>;
+ if(debtOnly)return <section className="liability-action connected-debt-panel" aria-label="Saldos de cartões conectados"><div className="section-heading"><div><p className="section-kicker">Open Finance · somente leitura</p><h3>Saldos bancários dos cartões</h3></div><button type="button" className="button button--secondary" disabled={busy||!online} onClick={()=>void refresh()}><RefreshCw size={16}/>Atualizar</button></div><p className="form-note">Valores informados pelos bancos, não necessariamente faturas fechadas. Não são somados aos compromissos manuais para evitar duplicidades. Pagamentos e vencimentos dependem da confirmação bancária.</p>{!online?<p>Entre online para consultar.</p>:busy?<p role="status">Consultando cartões…</p>:loaded&&cards.length===0&&failures.length===0?<p>Nenhum cartão retornado.</p>:null}{failures.length>0?<p role="alert">Consulta incompleta em {failures.map(r=>r.bank).join(', ')}.</p>:null}{cards.map(c=><div className="obligation-row liability-due" key={c.bank+':'+c.id}><span><strong><CreditCard size={16}/> {c.bank} · {c.name}{c.lastFour?' · Final '+c.lastFour:''}</strong><small>Saldo informado pelo banco · Vencimento: {date(c.dueDate)}</small></span><b>{money(c.balanceCents)}</b></div>)}</section>;
  return <section className="connected-cards" aria-label="Cartões conectados ao banco"><div className="section-heading"><div><p className="section-kicker">Open Finance · Pluggy</p><h3>Cartões conectados</h3></div><button type="button" className="button button--secondary" disabled={busy||!online} onClick={()=>void refresh()}><RefreshCw size={16}/>Atualizar cartões</button></div>
  {paymentSync?<AuxiliarySyncControls sync={paymentSync} label="Sincronização das conferências de faturas" description="As correspondências confirmadas só são enviadas à nuvem após autorização. A sincronização não quita faturas nem altera lançamentos ou saldos."/>:null}
  <p className="form-note">Identificados automaticamente nas conexões bancárias autorizadas. Os valores abaixo são informados pelo banco e não são somados às faturas manuais ou ao saldo disponível das contas.</p>

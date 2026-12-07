@@ -4,7 +4,7 @@ import { RemoteApp } from '../src/remote/RemoteApp';
 import { RemoteController } from '../src/remote/controller';
 import { SyncFailure, type SyncTransport } from '../src/sync/engine';
 import type {BudgetRevision,BudgetChange} from '../src/application/budget-port';
-import {banks} from '../src/remote/bank-connections';
+const banks=[{name:'Nubank',id:'a3000000-0000-4000-8000-000000000001'}] as const;
 import type { AuthPort } from '../src/auth/supabase-adapter';
 import { jsonDigest, type ChangeBatch, type SyncEnvelope } from '../src/sync/protocol';
 import type { LocalFinancialState } from '../src/domain';
@@ -32,7 +32,7 @@ const transport:SyncTransport={
 const budgetEnabled=new URLSearchParams(location.search).get('budget')==='1';
 const budgets=():BudgetRevision[]=>JSON.parse(localStorage.getItem('synthetic-remote-budgets')??'[]');
 const auth:AuthPort={
-  ...(new URLSearchParams(location.search).get('cards')==='1'?{async readBank(resource,id){if(resource!=='accounts')throw Error('Unsupported');return {results:id===banks[0].id?[{id:'a3000000-0000-4000-8000-000000000003',itemId:id,type:'CREDIT',subtype:'CREDIT_CARD',currencyCode:'BRL',name:'Cartão sintético conectado',number:'xxxx1234',balance:250.19,creditData:{creditLimit:1000,availableCreditLimit:749.81,balanceDueDate:'2027-01-10',balanceCloseDate:null}}]:[]};}}:{}),
+  ...(new URLSearchParams(location.search).get('cards')==='1'?{async readBank(resource,id){if(resource==='connections')return {results:banks};if(resource!=='accounts')throw Error('Unsupported');return {results:id===banks[0].id?[{id:'a3000000-0000-4000-8000-000000000003',itemId:id,type:'CREDIT',subtype:'CREDIT_CARD',currencyCode:'BRL',name:'Cartão sintético conectado',number:'xxxx1234',balance:250.19,creditData:{creditLimit:1000,availableCreditLimit:749.81,balanceDueDate:'2027-01-10',balanceCloseDate:null}}]:[]};}}:{}),
   ...(budgetEnabled?{
     async readBudgets(){if(localStorage.getItem('synthetic-offline'))throw new Error('Offline');return budgets();},
     async appendBudget(change:BudgetChange){

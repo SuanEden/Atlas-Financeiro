@@ -42,6 +42,13 @@ describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
   const rpc=s.calls.find(c=>c.url.pathname.endsWith('/i3_readiness'))!;
   expect(rpc.headers.get('Content-Profile')).toBe('api');expect(rpc.headers.get('Authorization')).toBe('Bearer synthetic-user-token');
  });
+ it('lista somente conexões configuradas após verificar o proprietário, sem consultar a Pluggy',async()=>{
+  const s=setup({env:{ATLAS_PLUGGY_ITEM_NAMES:JSON.stringify({[item]:'Banco de teste'})}});
+  const result=await s.call('resource=connections');expect(result.status).toBe(200);expect(await result.json()).toEqual({results:[{id:item,name:'Banco de teste'}]});expect(s.upstream()).toHaveLength(0);
+  const stranger=setup({user:foreign});expect((await stranger.call('resource=connections')).status).toBe(403);expect(stranger.upstream()).toHaveLength(0);
+  const malformed=setup({env:{ATLAS_PLUGGY_ITEM_NAMES:JSON.stringify({[foreign]:'Não autorizado'})}});expect((await malformed.call('resource=connections')).status).toBe(503);expect(malformed.calls).toHaveLength(0);
+  const generic=setup();expect(await (await generic.call('resource=connections')).json()).toEqual({results:[{id:item,name:'Conexão 1'}]});
+ });
  it('permite somente conexão autorizada e rejeita conta de outro item',async()=>{
   const s=setup();expect((await s.call('resource=item&itemId='+foreign)).status).toBe(403);expect(s.upstream()).toHaveLength(0);
   expect((await s.call('resource=item&itemId='+item)).status).toBe(200);

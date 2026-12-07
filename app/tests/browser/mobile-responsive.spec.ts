@@ -77,6 +77,9 @@ test('formulários e biblioteca de categorias continuam utilizáveis em 320 px',
   await group.locator('summary').click();
   await group.getByLabel('Mercado').check();
   await expect(group.getByLabel('Alimentação')).toBeChecked();
+  await expect(page.getByRole('button',{name:'Adicionar selecionadas'})).toBeDisabled();
+  await expect(page.getByRole('region',{name:'Prévia de categorias'})).toContainText('2 novas');
+  await page.getByLabel('Conferi a prévia e mantenho uma cópia atualizada antes de adicionar.').check();
   await page.getByRole('button',{name:'Adicionar selecionadas'}).click();
   await expect(page.locator('.category-list')).toContainText('Alimentação');
   await expect(page.locator('.category-list')).toContainText('Mercado');

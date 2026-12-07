@@ -5,6 +5,9 @@ A versão Pages acessa `/functions/v1/atlas-pluggy` no Supabase configurado. O i
 ## Atualização operacional 07/12/2026
 O gateway da main foi publicado no projeto de produção (função atlas-pluggy ativa v1, verify_jwt=true); index.ts e handler.ts conferidos com os blobs oficiais. Não se comprovou configuração dos secrets nem consulta real. A RPC de atualização distribuída foi instalada em produção pela migração 20261207154002 (pluggy_refresh_gate_20261207), com RLS, zero itens e claims e execução anônima negada. Não ativar refresh ou copiar credenciais antes de homologação.
 
+## Candidato 0.11.48
+O recurso `connections` retorna apenas a lista configurada após verificar o proprietário e acesso ativo, sem chamada à Pluggy. Os UUIDs não ficam mais no código corrente; o histórico Git não foi reescrito. O frontend necessita do gateway atualizado. Publicar a função testada antes do cliente, preservando verify_jwt e secrets existentes. Não confundir configuração com autorização bancária real.
+
 ## Candidato 0.11.42
 O handler isolado usa a configuração privada do projeto, verifica o JWT no Auth, exige proprietário Google confirmado e consulta `api.i3_readiness` como o próprio usuário (sem service role) antes de qualquer consulta bancária. A lista de itens fica no servidor. A consulta de sessão não chama a Pluggy; conta e item são conferidos antes de ler extratos; não há cache de autorização de conta. Atualização externa fica desativada por padrão e, quando autorizada, exige claim atômico antes do PATCH. Falhas não liberam automaticamente a próxima tentativa. Não há operações de pagamento ou transferência.
 
@@ -12,6 +15,7 @@ O handler isolado usa a configuração privada do projeto, verifica o JWT no Aut
 - `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`: credenciais do aplicativo bancário autorizado.
 - `ATLAS_PLUGGY_OWNER_ID`: UUID do proprietário Google autorizado **no projeto de destino**, não copiar ID de outro ambiente.
 - `ATLAS_PLUGGY_ITEM_IDS`: lista separada por vírgulas dos UUIDs dos itens que o proprietário autorizou nesse ambiente.
+- `ATLAS_PLUGGY_ITEM_NAMES` (opcional): objeto JSON privado com UUID autorizado como chave e nome de exibição como valor; na ausência, os rótulos serão Conexão 1, Conexão 2 etc. Não inserir valores reais no repositório.
 - `ATLAS_PLUGGY_REFRESH_ENABLED`: omitir (ou 0) até homologar a RPC de claim, allowlist SQL e concorrência. A RPC existe em produção, mas a allowlist permanece vazia.
 - Manter `verify_jwt=true` e verificar a política do projeto; nenhuma chave privilegiada no navegador.
 

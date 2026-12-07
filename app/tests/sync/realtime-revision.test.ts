@@ -21,6 +21,7 @@ beforeAll(async()=>{
  insert into realtime.messages values(topic,'broadcast',payload,event,private);
  end$$;`);
  await s.db.exec(readFileSync(fileURLToPath(new URL('../../../supabase/migrations/20261108010000_i3_realtime_revision_notice.sql',import.meta.url)),'utf8'));
+ await s.db.exec(readFileSync(fileURLToPath(new URL('../../../supabase/migrations/20261207164357_atlas_realtime_topic_row_isolation_20261207.sql',import.meta.url)),'utf8'));
 },30_000);
 afterAll(async()=>{await s?.close();});
 it('emite apenas revisão privada, bloqueia outro usuário e preserva commit se broadcast falhar',async()=>{
@@ -31,6 +32,12 @@ it('emite apenas revisão privada, bloqueia outro usuário e preserva commit se 
  const read=(user:string)=>s.asUser(user,()=>s.db.query<{payload:unknown;private:boolean}>('select payload,private from realtime.messages'));
  expect((await read(owner)).rows).toEqual([{payload:{revision:'1'},private:true}]);
  expect((await read(other)).rows).toEqual([]);
+ await s.db.query("insert into realtime.messages values ($1,'broadcast',$2::jsonb,'revision_changed',true)",['atlas:revision:'+other,JSON.stringify({revision:'42'})]);
+ expect((await read(owner)).rows).toEqual([{payload:{revision:'1'},private:true}]);
+ await s.db.query("select set_config('atlas.synthetic.topic',$1,false)",['atlas:revision:'+other]);
+ expect((await read(other)).rows).toEqual([{payload:{revision:'42'},private:true}]);
+ expect((await read(owner)).rows).toEqual([]);
+ await s.db.query("select set_config('atlas.synthetic.topic',$1,false)",['atlas:revision:'+owner]);
  await s.db.exec("select set_config('atlas.synthetic.fail','yes',false)");
  const command=createCategoryCommand({name:'Categoria sintética',kind:'expense'},createDefaultCommandContext(owner));
  const receipt=await s.apply(owner,commandEnvelope(command.operation,'1'));
