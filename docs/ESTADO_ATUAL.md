@@ -1,3 +1,8 @@
+## Candidato 0.11.42 — 07/12/2026
+Gateway Pluggy para Pages revisado em código: autorização do dono e acesso ativo, allowlist por ambiente, claim distribuído obrigatório para refresh opt-in e testes com transporte simulado. Consulta de catálogo confirma função existente apenas em staging; produção sem função e sem RPC de claim. Configuração e deploy dependem de homologação e secrets privados. [Procedimento](PLUGGY_HOMOLOGACAO_20261207.md). A versão 0.11.41 foi integrada pelo PR #51 (86f9ee7); PRs #13, #30 e #2 encerrados com evidências, além do #27 anterior. Não houve acesso bancário ou alteração no banco hospedado.
+
+---
+
 ## Candidato 0.11.41 — 07/12/2026
 Laboratório I4: seleção e reversão atômicas de gerações isoladas, proteção contra remoção de gerações selecionadas, cálculo exato do saldo e referências de planejamento ausentes. Ambiente de teste pode ensaiar seu próprio pacote; retorno à base Pages corrigido. Roteiro [HOMOLOGACAO_20261207.md](HOMOLOGACAO_20261207.md). Não é restauração global da base ativa, não altera produção. Base 0.11.40 (699ba37).
 
