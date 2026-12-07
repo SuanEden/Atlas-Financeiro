@@ -33,6 +33,23 @@ async function associate(fixture:Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('controlador local de sessão com SQL e identidades simuladas',()=>{
+  it('confirma somente uma sincronização bem-sucedida e invalida após falha de leitura ou mudança de sessão',async()=>{
+    const f=await setup();
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
+    await associate(f);
+    expect(await f.controller.sync()).toBe('synced');
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(true);
+    const pull=vi.spyOn(f.transport,'pull').mockRejectedValue(new SyncFailure('offline','SYNTHETIC_OFFLINE'));
+    expect(await f.controller.sync()).toBe('offline');
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
+    pull.mockRestore();
+    expect(await f.controller.sync()).toBe('synced');
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(true);
+    await f.controller.verify(false);
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
+    await f.controller.logout();
+    expect(f.controller.getSnapshot().syncConfirmed).toBe(false);
+  });
   it('encaminha todos os parâmetros bancários, inclusive a continuação, sem descartá-los',async()=>{
     const f=await setup();
     const read=vi.fn(async()=>({results:[],next:null}));

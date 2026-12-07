@@ -15,7 +15,7 @@ import type { LocalFinancialState } from '../domain';
 import type { PlanningCloudPort } from '../planning/cloud-model';
 
 export interface SourcePort {read():Promise<{ownerId:string;state:LocalFinancialState}>}
-export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;store:LocalSyncStore|undefined}
+export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;syncConfirmed:boolean;store:LocalSyncStore|undefined}
 
 export class RemoteController {
   readonly policy:SessionPolicy;
@@ -27,6 +27,7 @@ export class RemoteController {
   #initialize:Promise<void>|undefined;
   #verification:Promise<void>|undefined;
   #generation=0;
+  #localMutation=0;
   #syncing:Promise<SyncResult>|undefined;
   #disposed=false;
   #handlingCallback=false;
@@ -58,7 +59,7 @@ export class RemoteController {
         }
       };
     }
-    this.#snapshot={session:this.policy.snapshot,loading:true,dataRevision:0,notice:'',syncing:false,store:undefined};
+    this.#snapshot={session:this.policy.snapshot,loading:true,dataRevision:0,notice:'',syncing:false,syncConfirmed:false,store:undefined};
     this.#unsubscribeAuth=auth.onChange((userId)=>{
       if(this.#disposed||this.#handlingCallback||this.policy.snapshot.blocked)return;
       this.#generation++;
@@ -223,7 +224,7 @@ export class RemoteController {
       if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#engine)return 'login_required';
       const readOnly=!this.policy.snapshot.canTransmit;
       const epoch=this.policy.snapshot.epoch;const store=this.#store!;
-      this.publish({syncing:true,notice:''});
+      this.publish({syncing:true,notice:'',syncConfirmed:false});
       try {
         // Each engine round deliberately transmits at most 50 operations.
         // After a bulk bank import, make bounded progress in this same foreground
@@ -254,14 +255,16 @@ export class RemoteController {
         const active=(await store.read()).meta.binding==='active';
         if(this.policy.snapshot.epoch!==epoch||store!==this.#store)return 'login_required';
         if(active&&this.policy.snapshot.onlineVerified)this.policy.markAssociated(store.userId);
+        const mutation=this.#localMutation;
+        const latestState=await store.read();
+        if(this.policy.snapshot.epoch!==epoch||store!==this.#store||!this.policy.snapshot.onlineVerified)return 'login_required';
         if(result==='login_required')this.policy.expire();
         if(result==='access_denied')this.policy.deny();
-        const latestState=await store.read();
         const incompatiblePending=latestState.pending.some((row)=>row.status==='pending'&&!isI3SchemaCompatible(row.envelope,this.policy.snapshot.serverSchemaVersion));
         const notice=incompatiblePending?'A cópia local contém recorrências ou conciliações ainda não suportadas pelo esquema remoto. A sincronização permanece pendente até uma migração versionada do servidor; não considere estes dados replicados. A cópia local e as pendências continuam preservadas.':syncMessage(result,latestState.meta.binding==='active');
-        this.publish({dataRevision:this.#snapshot.dataRevision+1,notice});
+        this.publish({dataRevision:this.#snapshot.dataRevision+1,notice,syncConfirmed:result==='synced'&&latestState.meta.binding==='active'&&!latestState.pending.some(row=>row.status!=='resolved')&&mutation===this.#localMutation});
         return result;
-      } catch {this.publish({notice:'A sincronização precisa de conferência. Os registros, a origem e as pendências foram preservados.'});return 'retry_later';}
+      } catch {this.publish({syncConfirmed:false,notice:'A sincronização precisa de conferência. Os registros, a origem e as pendências foram preservados.'});return 'retry_later';}
       finally {this.publish({syncing:false});}
     })().finally(()=>{this.#syncing=undefined;});return this.#syncing;
   }
@@ -271,6 +274,7 @@ export class RemoteController {
     if(!this.policy.snapshot.canWriteLocal||command.operation.userId!==this.policy.snapshot.userId||!this.#store) throw new Error('Entre com a conta correta antes de registrar.');
     const store=this.#store;const epoch=this.policy.snapshot.epoch;const state=await store.read();
     if(epoch!==this.policy.snapshot.epoch||!this.policy.snapshot.canWriteLocal) throw new Error('A sessão mudou. Seus dados anteriores foram preservados.');
+    this.#localMutation++;this.publish({syncConfirmed:false});
     await store.enqueue(commandEnvelope(command.operation,state.meta.cursor));
     if(epoch===this.policy.snapshot.epoch){this.publish({dataRevision:this.#snapshot.dataRevision+1});if(this.policy.snapshot.canTransmit)void this.sync();}
   }
@@ -281,6 +285,7 @@ export class RemoteController {
       throw new Error('Entre com a mesma conta Google antes de recuperar a cópia.');
     const authorized = () => { const current = this.policy.snapshot; return current.onlineVerified && !current.blocked
       && current.userId === store.userId && current.epoch === session.epoch && store === this.#store; };
+    this.#localMutation++;this.publish({syncConfirmed:false});
     this.#recovering = true;
     try {
     // Coordinate recovery with foreground sync in other tabs of the same namespace.
@@ -320,6 +325,7 @@ export class RemoteController {
     });
     if(this.policy.snapshot.epoch!==session.epoch || !this.policy.snapshot.canWriteLocal) throw new Error('A sessão mudou. Nenhum dado foi importado.');
     // Do not auto-trigger a send from this method. The usual foreground sync may send later.
+    this.#localMutation++;this.publish({syncConfirmed:false});
     const imported=await store.importPendingFromBackup(backup.confirmed,operations);
     this.publish({dataRevision:this.#snapshot.dataRevision+1,
       notice: imported ? `${imported} operações importadas localmente. A sincronização normal poderá enviá-las à nuvem.` : 'Nenhuma operação nova para importar.'});
@@ -328,6 +334,7 @@ export class RemoteController {
 
   async acceptRemoteConflict(id:string) {
     if(!this.policy.snapshot.canView||!this.#store)throw new Error('Entre novamente antes de revisar conflitos.');
+    this.#localMutation++;this.publish({syncConfirmed:false});
     await this.#store.resolveConflict(id);this.publish({dataRevision:this.#snapshot.dataRevision+1});
   }
   dispose() {this.#disposed=true;this.#generation++;this.#unsubscribeAuth();this.#store?.close();this.#listeners.clear();}
@@ -351,7 +358,10 @@ export class RemoteController {
     this.publish({});
   }
   private publish(patch:Partial<RemoteSnapshot>) {
-    this.#snapshot={...this.#snapshot,...patch,session:this.policy.snapshot,store:this.#store};
+    const session=this.policy.snapshot;
+    const invalidated=session.epoch!==this.#snapshot.session.epoch||!session.onlineVerified||this.#store!==this.#snapshot.store||patch.dataRevision!==undefined;
+    const syncConfirmed=session.onlineVerified&&(patch.syncConfirmed??(!invalidated&&this.#snapshot.syncConfirmed));
+    this.#snapshot={...this.#snapshot,...patch,session,store:this.#store,syncConfirmed};
     for(const listener of this.#listeners)listener();
   }
 }

@@ -23,6 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - run: npm run preflight -- --target=local
       - run: npm run test -- --maxWorkers=2
       - run: npm run build
       - name: Verify GitHub Pages build paths
