@@ -2287,3 +2287,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
  .atlas-share-qr svg{width:clamp(132px,23vh,184px)}
 }
 @media(prefers-reduced-motion:reduce){.app-shell .brand-share-trigger{transition:none}}
+
+/* Separate sharing and manual version refresh without nesting interactive controls. */
+.app-shell .brand-interactions{position:relative;min-width:0;max-width:100%}
+.app-shell .brand-interactions .brand-share-trigger{display:flex;align-items:center;gap:11px;padding:0;min-height:34px;max-width:100%}
+.app-shell .sidebar .brand-interactions .brand-copy{padding-bottom:12px}
+.app-shell .brand-version{position:absolute;left:45px;bottom:-2px;border:0;background:transparent;color:var(--muted);padding:1px 0;font:inherit;font-size:10px;line-height:1.2;text-align:left;white-space:nowrap;cursor:pointer}
+.app-shell .brand-version:hover:not(:disabled){color:var(--accent-dark);text-decoration:underline}
+.app-shell .build-version{cursor:pointer}
+.app-shell .build-version:hover:not(:disabled){border-color:var(--accent);color:var(--ink)}
+.app-shell .brand-version:focus-visible,.app-shell .build-version:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app-shell .brand-version:disabled,.app-shell .build-version:disabled{cursor:default;opacity:.75}
+@media(max-width:760px){.app-shell .mobile-brand .brand-version{display:none}.app-shell .mobile-brand .brand-interactions .brand-share-trigger{gap:8px;min-height:28px}}

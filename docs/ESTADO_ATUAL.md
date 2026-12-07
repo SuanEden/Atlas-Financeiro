@@ -1,3 +1,8 @@
+## Candidato 0.11.43 — atualização manual pela versão
+A versão exibida na barra superior e abaixo da logo no desktop tornou-se botão de atualização. Solicita HTML pela rede sem cache e navega à base oficial com parâmetro único, mantendo o modo atual e sem repetir callback OAuth; o worker obtém precache renovado sem forçar ativação em outras abas. Preserva IndexedDB, localStorage, sessão e pendências gravadas; impede ação enquanto o workspace está ocupado. Sem rede, não navega. Logo continua abrindo compartilhamento. Testes de navegador cobrem preservação do ambiente de teste e falha offline. Base 0.11.42 (4d358e4), gateway Pluggy ainda depende de configuração/deploy.
+
+---
+
 ## Candidato 0.11.42 — 07/12/2026
 Gateway Pluggy para Pages revisado em código: autorização do dono e acesso ativo, allowlist por ambiente, claim distribuído obrigatório para refresh opt-in e testes com transporte simulado. Consulta de catálogo confirma função existente apenas em staging; produção sem função e sem RPC de claim. Configuração e deploy dependem de homologação e secrets privados. [Procedimento](PLUGGY_HOMOLOGACAO_20261207.md). A versão 0.11.41 foi integrada pelo PR #51 (86f9ee7); PRs #13, #30 e #2 encerrados com evidências, além do #27 anterior. Não houve acesso bancário ou alteração no banco hospedado.
 
