@@ -62,6 +62,7 @@ export function investmentOverview(data:FinancialDataset,today:string,month:stri
  return {rows,totalCents:total,depositsCents:deposits,withdrawalsCents:withdrawals,adjustmentsCents:adjustments,otherCents:other};
 }
 export function monthlyFinancialReport(data:FinancialDataset,month:string,today:string){
+ assertIsoDate(today);
  const period=monthPeriod(month);
  const end=period.end<today?period.end:today;
  const cash=end<period.start?{incomeCents:0n,expenseCents:0n,resultCents:0n}:calculateCashTotals(data,{start:period.start,end});
@@ -73,10 +74,19 @@ export function monthlyFinancialReport(data:FinancialDataset,month:string,today:
   const key=e.categoryId??'uncategorized',row=groups.get(key)??{name:data.categories.find(c=>c.id===key)?.name??'Sem categoria',incomeCents:0n,expenseCents:0n};
   const n=s.amountCents*(e.reversesEventId?-1n:1n);if(e.kind==='income')row.incomeCents+=n;else row.expenseCents+=n;groups.set(key,row);
  }
- return {period,cash,groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))};
+ const elapsed=end>=period.start;
+ // Historical values are reconstructed from current ledger, not a frozen snapshot.
+ // Do not claim completeness when the account has no confirmed reference by the cutoff.
+ const reconciled=elapsed?data.accounts.filter(a=>{const r=getAccountReconciliation(data,a.id);return r?.certainty==='confirmed'&&r.referenceDate<=end;}):[];
+ const complete=elapsed&&data.accounts.length>0&&reconciled.length===data.accounts.length;
+ const investments=elapsed?investmentOverview(data,end,month):null;
+ return {period,cash,groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),cutoff:elapsed?end:null,closedPeriod:period.end<today,reconciledAccounts:reconciled.length,accountCount:data.accounts.length,recordedBalanceCents:complete?data.accounts.reduce((sum,a)=>sum+calculateAccountBalance(data,a.id,end),0n):null,investmentBalanceCents:investments?.totalCents??null,investmentDepositsCents:investments?.depositsCents??0n,investmentWithdrawalsCents:investments?.withdrawalsCents??0n};
 }
 export function financialReportCsv(report:ReturnType<typeof monthlyFinancialReport>){
  const escape=(s:string)=>'"'+(/^[\s]*[=+\-@\t\r]/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';
  const decimal=(n:bigint)=>{const abs=n<0n?-n:n;return (n<0n?'-':'')+(abs/100n).toString()+','+(abs%100n).toString().padStart(2,'0');};
  return '\ufeffCategoria;Receitas (R$);Despesas (R$);Resultado (R$)\r\n'+[...report.groups,{name:'TOTAL',incomeCents:report.cash.incomeCents,expenseCents:report.cash.expenseCents}].map(r=>[escape(r.name),decimal(r.incomeCents),decimal(r.expenseCents),decimal(r.incomeCents-r.expenseCents)].join(';')).join('\r\n');
 }
+
+/** Portable month-end report, not a backup or locked ledger. Monetary values are exact decimal cent strings. */
+export function monthlyReportJson(report:ReturnType<typeof monthlyFinancialReport>){return JSON.stringify({format:'atlas-financeiro-monthly-report',version:1,...report},(_key,value)=>typeof value==='bigint'?value.toString():value,2);}

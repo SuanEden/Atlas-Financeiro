@@ -1,3 +1,6 @@
+## Estado vigente — 0.11.45
+Exportação consolidada criptografada manual AES-256-GCM com senha escolhida pelo usuário; o banco local não é cifrado. Laboratório I4 testa o livro-caixa em namespace temporário, sem substituir a base ativa. Recuperação I3 em perfil vazio ou idêntico está disponível, com verificação de proprietário/servidor e Web Locks. Os parágrafos históricos abaixo descrevem entregas antigas, não o estado atual. Backup automático persistente e substituição global I4 ainda não estão implementados.
+
 # Backup e restauração
 
 **Exportação implementada em I2; recuperação mínima antecipada e autorizada em I3. Restauração completa continua em I4.** O aplicativo baixa um JSON versionado com manifesto, dataset completo e operações pendentes. Valores monetários permanecem strings canônicas. O arquivo não contém credenciais, sessão ou configuração remota.
@@ -6,7 +9,7 @@
 
 O formato separado `atlas-financeiro-sync-backup` conserva confirmado, projeção, envelopes/estados pendentes, conflitos, recibos, cursor e proveniência, sem sessão. O identificador do servidor no arquivo deve coincidir com o namespace aberto; divergência agora é recusada. Doze testes de cópia/retomada e downloads reais após logout/reentrada sintéticos passaram; sete testes recuperaram um dump administrativo sintético em outro PostgreSQL local. [Procedimento e evidências](PROTECAO_OPERACIONAL_I3.md).
 
-**Reabrir uma origem preservada não é restaurar o arquivo I3.** O importador I2 recusa esse JSON e nenhum importador I3 foi criado. Após perda total do IndexedDB, operações nunca enviadas não aparecem em outro dispositivo só por entrar na conta. Guardar arquivo privado fora da VM preserva evidência, mas ainda não fornece recuperação executável dessa cópia. B02 hospedado, restauração completa e gerações não foram comprovados por este ensaio. Manter a escrita bloqueada e não iniciar dados pessoais com base em uma promessa de restauração ausente.
+**Registro histórico de 27/10/2026, superado:** reabrir uma origem preservada não equivale a restaurar um arquivo. A recuperação I3 em perfil vazio ou idêntico, com mesma identidade Google e servidor, foi implementada posteriormente. A recuperação I3 exige Web Locks em navegadores; sem a coordenação entre abas, falha sem modificar a base. Após perda total do IndexedDB, operações nunca enviadas não aparecem em outro dispositivo só por entrar na conta. Guardar arquivo privado fora da VM preserva evidência, mas ainda não fornece recuperação executável dessa cópia. B02 hospedado, restauração completa e gerações não foram comprovados por este ensaio. Manter a escrita bloqueada e não iniciar dados pessoais com base em uma promessa de restauração ausente.
 
 ## Recuperação mínima de I2 — implementação local
 
