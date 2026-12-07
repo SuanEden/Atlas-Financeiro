@@ -12,7 +12,9 @@ export async function refreshAtlas(canNavigate:()=>boolean):Promise<void>{
  // Do not repeat an OAuth callback or copy authentication material into a refresh URL.
  for(const name of ['code','error','error_description','error_code','access_token','refresh_token','provider_token','provider_refresh_token','token_type','expires_in','expires_at'])target.searchParams.delete(name);
  target.searchParams.set('atlas-refresh',String(Date.now()));
- const response=await fetch(target,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});
+ let response:Response;
+ try{response=await fetch(target,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});}
+ catch{throw new Error('Não foi possível consultar a versão. Confira a conexão e tente novamente. Seus dados continuam preservados.');}
  if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw new Error('A versão não pôde ser consultada. Seus dados continuam preservados.');
  // Do not force activation of a waiting worker: other tabs may be saving.
  // Registration on the next page will also check for an updated worker.

@@ -19,15 +19,24 @@ test('versão recarrega a aplicação sem perder a base de teste ou abrir compar
  await page.getByRole('button',{name:'Compartilhar Atlas Financeiro',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Compartilhar'})).toBeVisible();
 });
-test('atualização sem rede preserva a página e apresenta aviso',async({page,context})=>{
- await page.goto('/');
- await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+test('atualização sem rede preserva a página e apresenta aviso',async({page})=>{
+ await page.goto('/?test=1');
+ const version=page.getByRole('button',{name:'Atualizar versão do Atlas',exact:true});
+ await expect(version).toBeVisible();
+ await expect(version).toBeEnabled();
  const previous=page.url();
- await context.setOffline(true);
- try{
-  await page.getByRole('button',{name:'Atualizar versão do Atlas',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('Sem conexão');
-  expect(page.url()).toBe(previous);
-  await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
- }finally{await context.setOffline(false);}
+ // The workspace must be mounted before disconnecting the Vite dev server.
+ // Emulate the browser's offline flag independently of the HMR websocket.
+ await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+ await version.click();
+ await expect(page.getByRole('alert')).toContainText('Sem conexão');
+ expect(page.url()).toBe(previous);
+ await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+ await page.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true}));
+ // Also exercise actual request failure while the browser believes it is online.
+ await page.route(url=>url.searchParams.has('atlas-refresh'),route=>route.abort('internetdisconnected'));
+ await version.click();
+ await expect(page.getByRole('alert')).toContainText('Não foi possível consultar a versão');
+ expect(page.url()).toBe(previous);
+ await expect(version).toBeEnabled();
 });
