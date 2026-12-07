@@ -22,3 +22,6 @@ O laboratório I4 agora reconstrói e reabre todos os módulos presentes no paco
 
 ## Reconciliação adicional
 Consulte RECONCILIACAO_ESQUEMA_20261207.md para a conferência de catálogo e os dois índices de produção. A diferença de histórico não implica incompatibilidade, mas a paridade completa de funções/políticas ainda requer revisão.
+
+## Preparação I4 e homologação bancária (candidato)
+Migração de barreira por proprietário: congelamento/aborto por operador administrativo, readiness informa bloqueio, triggers rejeitam DML antigo e novo nas tabelas privadas com proprietário, inclusive planejamento. Não existe operação de ativação; a barreira não resolve por si só o roteamento de uma nova geração ou o rollback após ativação. Não aplicar em produção antes dos testes de concorrência, inventário de cobertura e protocolo de troca de geração. O diagnóstico bancário explícito consulta item e lista de contas sem refresh/importação e não expõe IDs, saldos ou erros brutos no resultado. Requer sessão online e credenciais privadas configuradas.
