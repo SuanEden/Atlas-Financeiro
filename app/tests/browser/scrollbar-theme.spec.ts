@@ -9,7 +9,7 @@ test('viewport scrollbar follows theme and remains scrollable',async({page})=>{
  const root=page.locator('html');
  await expect(root).toHaveCSS('color-scheme','dark');
  await expect(root).toHaveCSS('scrollbar-width','thin');
- await expect(root).toHaveCSS('scrollbar-color','rgb(105, 115, 96) rgb(9, 10, 9)');
+ await expect(root).toHaveCSS('scrollbar-color','rgb(100, 116, 143) rgb(6, 12, 28)');
  await expect.poll(()=>page.evaluate(()=>{
   const el=document.scrollingElement;
   return el ? el.scrollHeight-el.clientHeight : 0;
@@ -19,7 +19,7 @@ test('viewport scrollbar follows theme and remains scrollable',async({page})=>{
  await page.evaluate(()=>document.scrollingElement?.scrollTo({top:0,behavior:'instant'}));
  await page.getByRole('button',{name:'Usar tema claro',exact:true}).click();
  await expect(root).toHaveCSS('color-scheme','light');
- await expect(root).toHaveCSS('scrollbar-color','rgb(125, 137, 117) rgb(244, 245, 237)');
+ await expect(root).toHaveCSS('scrollbar-color','rgb(123, 141, 168) rgb(233, 240, 249)');
  await page.reload();
- await expect(root).toHaveCSS('scrollbar-color','rgb(125, 137, 117) rgb(244, 245, 237)');
+ await expect(root).toHaveCSS('scrollbar-color','rgb(123, 141, 168) rgb(233, 240, 249)');
 });

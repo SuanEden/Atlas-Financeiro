@@ -1,0 +1,56 @@
+import {expect,test,type Page} from '@playwright/test';
+
+async function tokens(page:Page,theme:'light'|'dark'){
+ const shell=page.locator('.app-shell');
+ await expect(shell).toHaveAttribute('data-theme',theme);
+ const values=await shell.evaluate(el=>{
+  const s=getComputedStyle(el);
+  return Object.fromEntries(['--bg','--accent','--positive','--negative','--atlas-radius-card','--atlas-radius-control','--atlas-page-gutter'].map(k=>[k,s.getPropertyValue(k).trim().toLowerCase()]));
+ });
+ expect(values['--bg']).toBe(theme==='dark'?'#060c1c':'#e9f0f9');
+ expect(values['--accent']).toBe(theme==='dark'?'#8cc8ff':'#0045a6');
+ expect(values['--positive']).not.toBe(values['--negative']);
+ expect(values['--atlas-radius-card']).toBe('18px');
+ expect(values['--atlas-radius-control']).toBe('11px');
+}
+test('Atlas Glass: tokens e dimensões consistentes em todas as áreas, nos dois temas',async({page},info)=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');
+ const mobile=info.project.name==='mobile-edge';
+ const nav=page.getByRole('navigation',{name:mobile?'Navegação móvel':'Navegação principal'});
+ async function open(name:string,heading:string){
+  if(mobile&&name!=='Início'&&name!=='Extrato'&&name!=='Bancos'){
+   await nav.getByRole('button',{name:'Mais',exact:true}).click();
+   const menu=page.locator('.more-menu');
+   if(name==='Investimentos'||name==='Planejamento')await menu.locator('button').filter({hasText:name}).click();
+   else await menu.getByRole('button',{name,exact:true}).click();
+  }else if(!mobile&&name==='Central de dados'){
+   await page.getByRole('button',{name,exact:true}).click();
+  }else await nav.getByRole('button',{name,exact:true}).click();
+  await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ for(const theme of ['dark','light'] as const){
+  await tokens(page,theme);
+  await open('Início','Visão geral');
+  await expect(page.locator('.money-summary > div').first()).toHaveCSS('border-radius','18px');
+  await expect(page.locator('.money-summary > div').first()).toHaveCSS('background-image',/linear-gradient/);
+  await open(mobile?'Extrato':'Movimentações','Movimentações');
+  await open('Contas','Contas');
+  await page.getByRole('button',{name:'Nova conta'}).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByLabel('Nome da conta')).toHaveCSS('border-radius','11px');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await open('Investimentos','Investimentos');
+  await open('Planejamento','Planejamento financeiro');
+  await open('Categorias','Categorias');
+  await open('Bancos','Bancos conectados');
+  await open('Central de dados','Central de dados');
+  await tokens(page,theme);
+  await open('Início','Visão geral');
+  await info.attach('atlas-glass-'+theme,{body:await page.screenshot({fullPage:true,animations:'disabled'}),contentType:'image/png'});
+  if(theme==='dark')await page.getByRole('button',{name:'Usar tema claro'}).click();
+ }
+ await page.reload();await tokens(page,'light');
+});
