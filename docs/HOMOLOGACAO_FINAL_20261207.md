@@ -16,3 +16,6 @@ Staging: função não bloqueante aplicada sob 20261207164039; política de linh
 ## Atualização 0.11.49 (candidato)
 Backup automático protegido local enquanto a sessão está aberta e visível, opt-in por sessão, até três cópias, senha nunca persistida, sem chave de recuperação remota. Guardar cópias externas. Teste físico: ativar, baixar, recarregar (pausa esperada), abrir pacote protegido e ensaiar em modo isolado. O backup não é transação simultânea de todos os módulos; restauração global de produção segue bloqueada.
 0.11.48: gateway atualizado e código conferido (produção v2, staging v3), PRs legados encerrados, sem credenciais reais conferidas.
+
+## Atualização 0.11.50 (candidato)
+O laboratório I4 agora reconstrói e reabre todos os módulos presentes no pacote em armazenamentos temporários, verifica conteúdo exato e ausência de autorização remota. Módulos baseados em localStorage usam adaptador em memória seguido de persistência descartável, não o localStorage ativo. A geração real não é substituída; para ativação global ainda é necessário protocolo coordenado de versões no servidor, barreira contra clientes antigos e rollback homologado. Não confundir ensaio integral com recuperação global em produção.

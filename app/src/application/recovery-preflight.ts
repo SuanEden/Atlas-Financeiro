@@ -10,7 +10,7 @@ import {restoreBankReconciliationBackup} from '../remote/bank-reconciliation';
 import type {LocalFinancialState} from '../domain';
 /** Read-only recovery rehearsal. All restoration writes target a disposable in-memory map.
  * It never opens the active database, activates a generation or sends anything to a server. */
-export async function rehearseRecovery(json:string,owner:string,server:string){
+export async function prepareRecovery(json:string,owner:string,server:string){
  const s=await inspectBackupPackage(json,owner,server);
  if(!s.finance||!s.liabilities||!s.bankReconciliations)throw new Error('Pacote incompleto.');
  const format=JSON.parse(s.finance).format;
@@ -39,6 +39,7 @@ export async function rehearseRecovery(json:string,owner:string,server:string){
   if(!row||typeof row!=='object'||Object.keys(row).sort().join(',')!=='categoryId,limitCents,month,recordedAt'||typeof row.month!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)||typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt))||!(row.limitCents===null||(typeof row.limitCents==='string'&&/^[1-9]\d{0,10}$/.test(row.limitCents))))throw new Error('Revisão de orçamento local inválida.');
   assertEntityId(row.categoryId);
  }
+ storage.setItem('atlas:budget-draft:v1:'+encodeURIComponent(server)+':'+owner,JSON.stringify(local.localHistory));
  const cloud=s.budget?await validateBudgetBackup(s.budget,owner,server):null;
  const categoryIds=new Set(state.categories.map(c=>c.id));
  const missingBudgetReferences=[...local.localHistory,...(cloud?.confirmed??[]),...(cloud?.pending??[]),...(cloud?.dismissed??[])].filter(row=>!categoryIds.has(row.categoryId)).length;
@@ -48,5 +49,7 @@ export async function rehearseRecovery(json:string,owner:string,server:string){
  const missingPlanningReferences=plan?plan.goals.flatMap(g=>g.allocations).filter(a=>!accountIds.has(a.accountId)).length+plan.recurrences.filter(r=>r.categoryId!==null&&!categoryIds.has(r.categoryId)).length+plan.rules.filter(r=>!categoryIds.has(r.categoryId)).length+plan.accountPreferences.filter(p=>!accountIds.has(p.accountId)).length+plan.obligations.filter(o=>o.linkedEventId!==null&&!eventIds.has(o.linkedEventId)).length+(plan.eventNecessities??[]).filter(n=>!eventIds.has(n.eventId)).length:0;
  // Monetary values remain exact integer centavos, serialized without floating-point conversion.
  const totalCents=sumCents(state.postings.map(p=>p.amountCents)).toString();
- return {totalCents,missingPlanningReferences,localBudgets:local.localHistory.length,cloudBudgets:(cloud?.confirmed?.length??0)+(cloud?.pending.length??0)+(cloud?.dismissed.length??0),missingBudgetReferences,accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
+ const summary={totalCents,missingPlanningReferences,localBudgets:local.localHistory.length,cloudBudgets:(cloud?.confirmed?.length??0)+(cloud?.pending.length??0)+(cloud?.dismissed.length??0),missingBudgetReferences,accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
+ return {summary,sections:s,storageEntries:[...map.entries()]};
 }
+export async function rehearseRecovery(json:string,owner:string,server:string){return (await prepareRecovery(json,owner,server)).summary;}

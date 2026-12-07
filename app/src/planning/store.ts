@@ -5,8 +5,8 @@ import { mergePlanningThreeWay, samePlanContent, verifyPlanningCloudSnapshot, Pl
 class PlanningDb extends Dexie {
   documents!:Table<FinancialPlan,string>;
   syncState!:Table<PlanningCloudBaseline,string>;
-  constructor(){
-    super('atlas-financeiro-personal-planning-v1');
+  constructor(name='atlas-financeiro-personal-planning-v1'){
+    super(name);
     this.version(1).stores({documents:'&ownerId'});
     // Upgrade in place: preserve every existing personal plan.
     this.version(2).stores({documents:'&ownerId',syncState:'&ownerId'});
@@ -118,4 +118,23 @@ export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort):
   if(!remote.document)throw new Error('Sincronização sem confirmação do servidor.');
   const saved=await recordCloudResult(ownerId,local,merged,remote);
   return {...saved,cloudRevision:remote.revision};
+}
+
+/** Verify the exact exported revision in a disposable Planning database.
+ * Do not merge it into the active document or restore remote sync authorization. */
+export async function verifyPlanningRecoveryPersistence(ownerId:string,raw:string,labId:string){
+  if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(labId))throw new Error('Contexto inválido.');
+  const parsed:unknown=JSON.parse(raw);validatePlan(parsed,ownerId);
+  const name='atlas-financeiro:recovery-lab:planning:'+labId;
+  let lab=new PlanningDb(name);
+  try{
+    await lab.transaction('rw',lab.documents,lab.syncState,async()=>{
+      if(await lab.documents.count()||await lab.syncState.count())throw new Error('Base temporária ocupada.');
+      await lab.documents.add(parsed);
+    });
+    lab.close();lab=new PlanningDb(name);
+    const reopened=await lab.documents.get(ownerId);
+    validatePlan(reopened,ownerId);
+    if(JSON.stringify(reopened)!==JSON.stringify(parsed)||await lab.syncState.count()!==0)throw new Error('Planejamento temporário divergente.');
+  }finally{lab.close();await Dexie.delete(name);}
 }

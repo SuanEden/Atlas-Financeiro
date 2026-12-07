@@ -46,10 +46,11 @@ class BudgetDatabase extends Dexie{
 }
 export class BudgetStore{
  readonly #db:BudgetDatabase;
- readonly scope:string;
- constructor(readonly ownerId:string,readonly serverId:string,device='default'){
+ readonly scope:string;readonly databaseName:string;
+ constructor(readonly ownerId:string,readonly serverId:string,device='default',labId?:string){
   assertEntityId(ownerId);if(!/^[a-z0-9.-]{1,100}$/.test(serverId)||!/^[a-z0-9-]{1,60}$/.test(device))throw new Error('Contexto inválido.');
-  this.scope=serverId+':'+ownerId+':'+device;this.#db=new BudgetDatabase('atlas-financeiro:budget-sync:v1');
+  if(labId!==undefined&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(labId))throw new Error('Contexto inválido.');
+  this.scope=serverId+':'+ownerId+':'+device;this.databaseName=labId?'atlas-financeiro:recovery-lab:budgets:'+labId:'atlas-financeiro:budget-sync:v1';this.#db=new BudgetDatabase(this.databaseName);
  }
  async read():Promise<BudgetSnapshot>{const row=await this.#db.rows.get(this.scope);return row?validateSnapshot(row.snapshot):empty();}
  private async update(fn:(s:BudgetSnapshot)=>BudgetSnapshot){return this.#db.transaction('rw',this.#db.rows,async()=>{const s=fn(await this.read());const validated=validateSnapshot(s);await this.#db.rows.put({scope:this.scope,snapshot:validated});return validated;});}
