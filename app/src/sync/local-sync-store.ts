@@ -115,20 +115,32 @@ export class LocalSyncStore {
           if (target.get(row.id) !== compareRow(row)) throw new Error('A base confirmada da cópia diverge da atual. Nada foi importado.');
         }
       }
-      const existingIds = new Set([...existingPending.map(row => row.id), ...existingReceipts.map(row => row.id)]);
+      // Reject divergent IDs in the same import, existing queue and confirmed receipts.
+      // Bootstrap receipts also cover original operations by immutable operation digest.
+      const known = new Map(existingPending.map(row => [row.id, row.envelope]));
+      const receipts = new Map(existingReceipts.map(row => [row.id, row]));
+      const covered = new Map<string,string>();
+      for(const receipt of existingReceipts)for(const operation of receipt.coveredOperations){
+        const previous=covered.get(operation.id);
+        if(previous!==undefined&&previous!==operation.digest)throw new Error('Recibos confirmados com identificador e dados divergentes.');
+        covered.set(operation.id,operation.digest);
+      }
       let ordinal = meta.ordinal;
       let imported = 0;
       for (const row of deliveries) {
-        if (existingIds.has(row.id)) {
-          const prior = existingPending.find(item => item.id === row.id);
-          if (prior && (prior.envelope.kind === 'bootstrap' || row.envelope.kind === 'bootstrap' || canonicalJson(prior.envelope.operation) !== canonicalJson(row.envelope.operation)))
-            throw new Error('Operação com mesmo identificador e dados divergentes.');
-          continue;
-        }
+        const prior=known.get(row.id);
+        if(prior&&(prior.kind==='bootstrap'||row.envelope.kind==='bootstrap'||canonicalJson(prior.operation)!==canonicalJson(row.envelope.operation)))
+          throw new Error('Operação com mesmo identificador e dados divergentes.');
+        const receipt=receipts.get(row.id), coveredDigest=covered.get(row.id);
+        if(receipt&&receipt.digest!==row.digest)
+          throw new Error('Operação confirmada com mesmo identificador e dados divergentes.');
+        if(coveredDigest!==undefined&&coveredDigest!==row.operationDigest)
+          throw new Error('Operação confirmada com mesmo identificador e dados divergentes.');
+        if(prior||receipt||coveredDigest!==undefined)continue;
         current = mergeAppendOnly(current, envelopeData(row.envelope), this.userId);
         ordinal++;
         await this.#db.pending.add({ ...row, ordinal });
-        existingIds.add(row.id);
+        known.set(row.id,row.envelope);
         imported++;
       }
       if (imported) await this.#db.meta.put({ ...meta, ordinal });
@@ -409,7 +421,7 @@ export async function validateSyncBackup(json: string, owner: string, serverId: 
   return { meta: root.meta, confirmed, projection, pending, receipts };
 }
 
-function snapshotKey(state: {meta: SyncMeta; confirmed: FinancialDataset; pending: PendingDelivery[]; receipts: StoredReceipt[]}, owner: string): string {
+export function snapshotKey(state: {meta: SyncMeta; confirmed: FinancialDataset; pending: PendingDelivery[]; receipts: StoredReceipt[]}, owner: string): string {
   return canonicalJson({meta: state.meta, confirmed: JSON.parse(serializeFinancialDataset(state.confirmed, owner)),
     pending: [...state.pending].sort((a,b) => a.ordinal-b.ordinal), receipts: [...state.receipts].sort((a,b) => a.id.localeCompare(b.id))});
 }

@@ -71,10 +71,11 @@ export class LocalFinancialStore {
   readonly databaseName: string;
   readonly #db: FinancialDatabase;
 
-  constructor(userId: string) {
+  constructor(userId: string, recoveryLabId?: string) {
     assertEntityId(userId, 'Usuário local');
+    if(recoveryLabId!==undefined)assertEntityId(recoveryLabId,'Ensaio de recuperação');
     this.userId = userId;
-    this.databaseName = `atlas-financeiro:user:${encodeURIComponent(userId)}`;
+    this.databaseName = recoveryLabId===undefined?`atlas-financeiro:user:${encodeURIComponent(userId)}`:`atlas-financeiro:recovery-lab:${encodeURIComponent(userId)}:${recoveryLabId}`;
     this.#db = new FinancialDatabase(this.databaseName);
   }
 

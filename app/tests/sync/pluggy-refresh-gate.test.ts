@@ -1,0 +1,22 @@
+import {afterAll,beforeAll,expect,it} from 'vitest';
+import {sqlTestServer} from './sql-test-server';
+let s:Awaited<ReturnType<typeof sqlTestServer>>;
+beforeAll(async()=>{s=await sqlTestServer();},30_000);
+afterAll(async()=>{await s?.close();});
+it('trava distribuída restringe a conta autorizada e conserva a janela de uma hora',async()=>{
+ const owner=await s.user(),other=await s.user(),inactive=await s.user(false),item=crypto.randomUUID(),foreign=crypto.randomUUID();
+ const claim=(user:string|null,id:string)=>s.asUser(user,async()=>(await s.db.query<{allowed:boolean}>('select api.pluggy_claim_refresh($1::uuid) allowed',[id])).rows[0]!.allowed);
+ expect(await claim(owner,item)).toBe(false);
+ await s.db.query('insert into atlas_private.pluggy_refresh_allowed_items(owner_id,item_id) values ($1,$2),($3,$2)',[owner,item,inactive]);
+ await expect(claim(null,item)).rejects.toThrow();
+ expect(await claim(other,item)).toBe(false);
+ expect(await claim(inactive,item)).toBe(false);
+ expect(await claim(owner,foreign)).toBe(false);
+ await expect(s.asUser(owner,()=>s.db.query('select * from atlas_private.pluggy_refresh_allowed_items'))).rejects.toThrow();
+ await expect(s.asUser(owner,()=>s.db.query('insert into atlas_private.pluggy_refresh_claims(owner_id,item_id,next_allowed_at) values ($1,$2,now())',[owner,item]))).rejects.toThrow();
+ expect(await claim(owner,item)).toBe(true);
+ expect(await claim(owner,item)).toBe(false);
+ await s.db.query("update atlas_private.pluggy_refresh_claims set next_allowed_at=now()-interval '1 second' where owner_id=$1 and item_id=$2",[owner,item]);
+ expect(await claim(owner,item)).toBe(true);
+ expect(await claim(owner,item)).toBe(false);
+});

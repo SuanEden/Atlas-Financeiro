@@ -50,6 +50,32 @@ describe('importação append-only de I3 em base associada',()=>{
     expect(batches.sync_batches).toBe('3');
   });
 
+  it('recusa identificadores divergentes no mesmo lote ou já confirmados, sem escrita parcial',async()=>{
+    const owner=await server.user(),sourceOwner=crypto.randomUUID();
+    const bootstrap=await prepareBootstrap(legacyRecoveryFixture(sourceOwner),sourceOwner,owner,crypto.randomUUID());
+    const store=open(owner,'import-id-collisions');
+    await store.prepareAssociation(bootstrap);await engine(store).run();
+    await store.activateAssociation(bootstrap.source.digest);await engine(store).run();
+    const before=await store.read();
+    const first=commandEnvelope(createCategoryCommand({name:'Categoria A',kind:'income'},context(owner)).operation,before.meta.cursor);
+    const second=commandEnvelope(createCategoryCommand({name:'Categoria B',kind:'income'},context(owner)).operation,before.meta.cursor);
+    const duplicate={...second,operationId:first.operationId,operation:{...second.operation,id:first.operationId}};
+    await expect(store.importPendingFromBackup(before.confirmed,[first,duplicate])).rejects.toThrow(/identificador.*divergentes/);
+    expect(await store.read()).toEqual(before);
+    expect(await store.importPendingFromBackup(before.confirmed,[first,first])).toBe(1);
+    const queued=await store.read();
+    await expect(store.importPendingFromBackup(before.confirmed,[duplicate])).rejects.toThrow(/identificador.*divergentes/);
+    expect(await store.read()).toEqual(queued);
+    expect(await engine(store).run()).toBe('synced');
+    const confirmed=await store.read();
+    expect(await store.importPendingFromBackup(before.confirmed,[first])).toBe(0);
+    await expect(store.importPendingFromBackup(before.confirmed,[duplicate])).rejects.toThrow(/confirmada.*divergentes/);
+    const coveredId=bootstrap.coveredOperations[0]!.id;
+    const coveredCollision={...second,operationId:coveredId,operation:{...second.operation,id:coveredId}};
+    await expect(store.importPendingFromBackup(before.confirmed,[coveredCollision])).rejects.toThrow(/confirmada.*divergentes/);
+    expect(await store.read()).toEqual(confirmed);
+  });
+
   it('rejeita histórico divergente e dependência inexistente sem importar parcialmente',async()=>{
     const owner=await server.user();
     const sourceOwner=crypto.randomUUID();

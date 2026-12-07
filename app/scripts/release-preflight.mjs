@@ -8,6 +8,8 @@ const fail=message=>errors.push(message);
 const url=env.VITE_SUPABASE_URL??'';
 const key=env.VITE_SUPABASE_PUBLISHABLE_KEY??'';
 const origin=env.VITE_ATLAS_AUTH_ORIGIN??'';
+const realtime=env.VITE_ATLAS_REALTIME??'';
+if(realtime&&realtime!=='0'&&(target!=='staging'||realtime!=='1'))fail('Realtime experimental somente no staging aprovado.');
 if(target==='local'){
   if(url||key||origin||(env.VITE_ATLAS_REMOTE_MODE&&env.VITE_ATLAS_REMOTE_MODE!=='disabled'))fail('O ambiente local de testes não deve configurar integração hospedada.');
 }else if(target==='production'||target==='staging'){

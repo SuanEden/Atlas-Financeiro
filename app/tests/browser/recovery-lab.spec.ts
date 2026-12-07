@@ -16,6 +16,9 @@ test('laboratório I4 permite exportar e ensaiar cópia do próprio ambiente de 
  await page.getByText('Laboratório de recuperação (I4 experimental)',{exact:true}).click();
  page.once('dialog',d=>d.accept());
  await page.getByRole('button',{name:'Preparar geração isolada'}).click();
+ await page.getByRole('button',{name:'Testar restauração em base temporária'}).click();
+ await expect(page.getByText(/Restauração em base temporária conferida: 0 lançamentos, 0 pendências/)).toBeVisible();
+ expect(await page.evaluate(async()=> (await indexedDB.databases()).some(db=>db.name?.startsWith('atlas-financeiro:recovery-lab:')))).toBe(false);
  await page.getByRole('button',{name:'Selecionar para ensaio'}).click();
  await expect(page.getByRole('region',{name:'Geração em ensaio'})).toContainText('Saldo contábil da cópia: R$ 0,00');
  await page.getByRole('button',{name:'Encerrar ensaio'}).click();

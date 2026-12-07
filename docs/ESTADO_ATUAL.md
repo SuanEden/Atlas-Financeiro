@@ -1,3 +1,9 @@
+## Candidato 0.11.44 — prontidão operacional
+Recuperada também a proteção do PR #29 contra colisão de IDs dentro da importação, na fila e em recibos confirmados, incluindo cobertura de associação. 
+Gateway Pluggy publicado no Supabase de produção como função ativa v1 com JWT obrigatório; código conferido byte a byte com main. Secrets privados ainda não confirmados e não houve consulta bancária real. Migração de trava distribuída recuperada do PR #38 para CI e teste SQL sintético (aplicada em produção em 20261207154002; RLS e negação de acesso anônimo verificadas, zero itens autorizados e zero claims). Cliente Realtime privado opt-in exclusivamente staging, sem trocar polling de 10 s; produção não habilitada. Laboratório I4 reconstrói livro-caixa em IndexedDB temporário, reabre e compara registros, recibos/pendências e projeção, removendo somente a base temporária ao terminar. Módulos auxiliares seguem validação do pacote; substituição global continua bloqueada. [Roteiro e inventário](OPERACAO_20261207.md). Base oficial 0.11.43 homologada pelo usuário (9332a15).
+
+---
+
 ## Candidato 0.11.43 — atualização manual pela versão
 A versão exibida na barra superior e abaixo da logo no desktop tornou-se botão de atualização. Solicita HTML pela rede sem cache e navega à base oficial com parâmetro único, mantendo o modo atual e sem repetir callback OAuth; o worker obtém precache renovado sem forçar ativação em outras abas. Preserva IndexedDB, localStorage, sessão e pendências gravadas; impede ação enquanto o workspace está ocupado. Sem rede, não navega. Logo continua abrindo compartilhamento. Testes de navegador cobrem preservação do ambiente de teste e falha offline. Base 0.11.42 (4d358e4), gateway Pluggy ainda depende de configuração/deploy.
 
