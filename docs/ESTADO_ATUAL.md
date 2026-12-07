@@ -1,3 +1,8 @@
+## Candidato 0.11.39 — 07/12/2026
+Ajuste solicitado: remover o indicador de modo local/nuvem da barra superior (preservado o aviso de ambiente de teste e a Central de dados). Logo Atlas abre diálogo de compartilhamento inspirado no Nexo Tasks, URL oficial fixa, QR vetorial local sem serviços externos, cópia com fallback, tema e teclado. Sem mudanças financeiras. Base 0.11.38 integrada em 4462650.
+
+---
+
 ## Candidato 0.11.38 — 07/12/2026
 Barra de rolagem nativa da janela e áreas internas com cores coerentes com os temas claro e escuro, largura fina, fallback WebKit arredondado e respeito ao modo de alto contraste. Sem alterações em dados ou cálculos. A versão 0.11.37 foi integrada à main (88d69ab) após CI aprovada.
 
