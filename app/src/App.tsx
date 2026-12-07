@@ -209,7 +209,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
               <button type="button" onClick={()=>setPage('investments')}><span className="more-menu-icon"><TrendingUp size={20}/></span><span><strong>Investimentos</strong><small>Contas e saldos de investimento</small></span><ChevronRight size={20}/></button>
               <button type="button" onClick={()=>setPage('planning')}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Planejamento</strong><small>Projeções e obrigações futuras</small></span><ChevronRight size={20}/></button>
               <button type="button" onClick={()=>setPage('personal')}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Plano pessoal</strong><small>Metas, recorrências e despesas compartilhadas</small></span><ChevronRight size={20}/></button>
-              <button type="button" onClick={()=>setPage('nexos')}><span className="more-menu-icon"><ListTodo size={20}/></span><span><strong>Nexos</strong><small>Central de ações financeiras</small></span><ChevronRight size={20}/></button>
+              <button type="button" aria-label="Nexos" onClick={()=>setPage('nexos')}><span className="more-menu-icon"><ListTodo size={20}/></span><span><strong>Nexos</strong><small>Central de ações financeiras</small></span><ChevronRight size={20}/></button>
               <NexoTasksLink placement="menu" />
               <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
