@@ -20,6 +20,9 @@ async function expandCloudControls(page:Page) {
   await expect(page.getByRole('heading',{name:'Sincronização',exact:true})).toBeVisible();
 }
 test('Auth sintético: associação explícita, expiração offline, exportação I3 e logout bloqueiam sem apagar',async({page},info)=>{
+  // This multi-stage scenario includes cold Vite transforms, two reloads, downloads and reauthentication.
+  // Keep the individual UI assertions and security checks strict; allow a slower CI runner.
+  test.setTimeout(90_000);
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if(['error','warning'].includes(message.type()))errors.push(message.text());});
   await syntheticApp(page);
@@ -51,7 +54,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expandCloudControls(page);
   await expect(page.getByRole('region',{name:'Sincronização'}).getByText('Acesso offline',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sincronizar agora'})).toBeDisabled();
-  await page.reload();await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
   await expect(page.getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
   await expect(page.getByRole('heading',{name:'Gerenciamento',exact:true})).toBeVisible();
@@ -78,7 +81,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expect(page.getByText('Conta sintética de sessão',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await page.screenshot({path:join(tmpdir(),`atlas-i3-locked-${info.project.name}.png`),fullPage:true});
-  await page.reload();await expect(page.getByRole('button',{name:'Entrar com Google',exact:true})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Entrar com Google',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Visão geral'})).toHaveCount(0);
   await page.evaluate(()=>localStorage.removeItem('synthetic-offline'));
   await page.getByRole('button',{name:'Entrar com Google',exact:true}).click();

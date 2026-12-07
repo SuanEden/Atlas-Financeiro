@@ -3,7 +3,7 @@
 A versão Pages acessa `/functions/v1/atlas-pluggy` no Supabase configurado. O inventário de 07/12 encontrou a função em staging (v2) e nenhuma função no projeto de produção. A RPC distribuída `api.pluggy_claim_refresh(uuid)` existe apenas em staging. Não basta publicar o frontend para ativar Pluggy.
 
 ## Atualização operacional 07/12/2026
-O gateway da main foi publicado no projeto de produção (função atlas-pluggy ativa v1, verify_jwt=true); index.ts e handler.ts conferidos com os blobs oficiais. Não se comprovou configuração dos secrets nem consulta real. A RPC de atualização distribuída continua a depender de migração explícita; não ativar refresh ou copiar credenciais antes de homologação.
+O gateway da main foi publicado no projeto de produção (função atlas-pluggy ativa v1, verify_jwt=true); index.ts e handler.ts conferidos com os blobs oficiais. Não se comprovou configuração dos secrets nem consulta real. A RPC de atualização distribuída foi instalada em produção pela migração 20261207154002 (pluggy_refresh_gate_20261207), com RLS, zero itens e claims e execução anônima negada. Não ativar refresh ou copiar credenciais antes de homologação.
 
 ## Candidato 0.11.42
 O handler isolado usa a configuração privada do projeto, verifica o JWT no Auth, exige proprietário Google confirmado e consulta `api.i3_readiness` como o próprio usuário (sem service role) antes de qualquer consulta bancária. A lista de itens fica no servidor. A consulta de sessão não chama a Pluggy; conta e item são conferidos antes de ler extratos; não há cache de autorização de conta. Atualização externa fica desativada por padrão e, quando autorizada, exige claim atômico antes do PATCH. Falhas não liberam automaticamente a próxima tentativa. Não há operações de pagamento ou transferência.
@@ -12,9 +12,9 @@ O handler isolado usa a configuração privada do projeto, verifica o JWT no Aut
 - `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`: credenciais do aplicativo bancário autorizado.
 - `ATLAS_PLUGGY_OWNER_ID`: UUID do proprietário Google autorizado **no projeto de destino**, não copiar ID de outro ambiente.
 - `ATLAS_PLUGGY_ITEM_IDS`: lista separada por vírgulas dos UUIDs dos itens que o proprietário autorizou nesse ambiente.
-- `ATLAS_PLUGGY_REFRESH_ENABLED`: omitir (ou 0) até homologar a RPC de claim, allowlist SQL e concorrência. Em produção essa RPC ainda não existe.
+- `ATLAS_PLUGGY_REFRESH_ENABLED`: omitir (ou 0) até homologar a RPC de claim, allowlist SQL e concorrência. A RPC existe em produção, mas a allowlist permanece vazia.
 - Manter `verify_jwt=true` e verificar a política do projeto; nenhuma chave privilegiada no navegador.
 
-O deploy inclui index.ts e handler.ts. A integração falha fechada se faltar configuração ou autorização. Os testes Vitest simulam Auth, RPC e Pluggy sem credenciais reais. Antes de implantar em produção, confirmar secrets e permissões por ambiente, validar origem/CORS, rejeição sem sessão e proprietário não autorizado em staging e fazer consulta real com o próprio usuário. Não habilitar atualização ou importação automática antes de homologação. Não copiar secrets entre projetos sem autorização e verificação. Não executar migração automática para criar a RPC: reconciliar histórico primeiro.
+O deploy inclui index.ts e handler.ts. A integração falha fechada se faltar configuração ou autorização. Os testes Vitest simulam Auth, RPC e Pluggy sem credenciais reais. Antes de implantar em produção, confirmar secrets e permissões por ambiente, validar origem/CORS, rejeição sem sessão e proprietário não autorizado em staging e fazer consulta real com o próprio usuário. Não habilitar atualização ou importação automática antes de homologação. Não copiar secrets entre projetos sem autorização e verificação. Não executar db push automático nem reescrever histórico. A migração pontual instalada está registrada acima.
 
 Referências: https://supabase.com/docs/guides/functions/auth-headers e https://supabase.com/docs/guides/functions/secrets.
