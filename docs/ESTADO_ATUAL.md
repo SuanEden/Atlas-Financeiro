@@ -1,3 +1,8 @@
+## Candidato 0.11.38 — 07/12/2026
+Barra de rolagem nativa da janela e áreas internas com cores coerentes com os temas claro e escuro, largura fina, fallback WebKit arredondado e respeito ao modo de alto contraste. Sem alterações em dados ou cálculos. A versão 0.11.37 foi integrada à main (88d69ab) após CI aprovada.
+
+---
+
 ## Candidato 0.11.37 — 07/12/2026
 Revisão solicitada pelo usuário: dashboard de largura integral, sem grade principal de duas colunas, e consulta local de liquidações por descrição, categoria, conta e mês. Preservados planejamento unificado, gráfico personalizável e cálculos existentes. Consulta interpreta termos básicos, não utiliza IA nem envia dados. Versão oficial 0.11.36 confirmada via Pages 47812999495.
 
