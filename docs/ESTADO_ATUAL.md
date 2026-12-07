@@ -304,3 +304,6 @@ Próximo lote autorizado: completar contratos/RPCs/protocolo e testes locais ant
 
 ## Alternativa Realtime em homologação (candidato)
 Cliente CDC opt-in, somente INSERT/UPDATE da tabela atlas_private.sync_heads, com JWT, filtro do proprietário e RLS. Notificações apenas disparam consulta autenticada; polling continua. Script operacional restrito à publicação vazia de staging, sem DELETE/TRUNCATE; não ativar produção sem teste WebSocket e isolamento de identidades reais. O Broadcast anterior continua protegido contra falhas de partições.
+
+## Ensaio de troca de geração I4 (candidato)
+Ponteiro de recuperação isolado com CAS por revisão, tombstone após encerramento, validação da persistência de módulos antes de seleção e rollback e recusa de operações obsoletas entre abas. Não é ativação global. Realtime CDC em staging instalado como migração 20261207193829, somente sync_heads INSERT/UPDATE; produção sem publicação da tabela. Entrega real por WebSocket ainda não validada.

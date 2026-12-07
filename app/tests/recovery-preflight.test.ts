@@ -45,7 +45,16 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
    expect((await active.readLocalState()).accounts).toHaveLength(0);
    expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:recovery-lab:'+owner+':'))).toBe(false);
   }finally{active.close();await Dexie.delete(active.databaseName);}
-  await store.select(first.id);await store.select(second.id);
+  const tab=new RecoveryGenerations(owner,server);
+  try{
+   const initial=await tab.selectionSnapshot();expect(initial).toEqual({revision:null,selection:null});
+   await store.select(first.id,initial.revision);
+   await expect(tab.select(second.id,initial.revision)).rejects.toThrow(/outra aba/);
+   const firstPointer=await tab.selectionSnapshot();expect(firstPointer.selection?.current.id).toBe(first.id);
+   await store.select(second.id,firstPointer.revision);
+   await expect(tab.clearSelection(firstPointer.revision)).rejects.toThrow(/outra aba/);
+   await expect(tab.rollback(firstPointer.revision)).rejects.toThrow(/outra aba/);
+  }finally{tab.close();}
   expect((await store.selection())?.current.summary.totalCents).toBe(calculateAvailabilityBalances(state).totalCents.toString());
   expect((await store.selection())?.previous?.id).toBe(first.id);
   await expect(other.select(first.id)).rejects.toThrow();
@@ -56,7 +65,11 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
   const reopened=new RecoveryGenerations(owner,server);
   try{expect((await reopened.selection())?.previous?.id).toBe(second.id);}finally{reopened.close();}
   expect(await other.selection()).toBeNull();
-  await store.clearSelection();expect(await store.selection()).toBeNull();
+  const selectedBeforeClear=await store.selectionSnapshot();
+  await store.clearSelection(selectedBeforeClear.revision);expect(await store.selection()).toBeNull();
+  const cleared=await store.selectionSnapshot();expect(cleared.revision).not.toBeNull();expect(cleared.revision).not.toBe(selectedBeforeClear.revision);
+  await expect(store.select(second.id,null)).rejects.toThrow(/outra aba/);
+  await expect(store.select(second.id,selectedBeforeClear.revision)).rejects.toThrow(/outra aba/);
   await store.remove(first.id);await store.remove(second.id);
  }finally{store.close();other.close();}
 });
