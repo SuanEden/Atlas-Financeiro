@@ -9,3 +9,11 @@ it('matches accents, account and merchant, filters settlement month and nets rev
  expect(searchRealizedCash(data,p,'Conta digital').rows).toHaveLength(2);
  expect(searchRealizedCash(data,p,'Mercado').rows).toHaveLength(0);
 });
+
+it('preserva o cálculo líquido e limites inclusivos em mais de um mês',()=>{
+ const event:FinancialEvent={id:'e1',userId:'owner',accountId:'a',kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:100n,description:'Compra',competenceDate:'2026-10-15'};
+ const dates=['2026-10-31','2026-11-01','2026-12-31','2027-01-01'];
+ const data:FinancialDataset={accounts:[{id:'a',userId:'owner',name:'Conta',kind:'digital',availability:'free'}],categories:[],events:dates.map((d,i)=>({...event,id:'e'+i,competenceDate:d})),settlements:dates.map((d,i)=>({id:'s'+i,userId:'owner',eventId:'e'+i,amountCents:100n,paymentDate:d,settlementDate:d})),postings:[]};
+ const result=searchRealizedCash(data,{start:'2026-11-01',end:'2026-12-31'},'Compra');
+ expect(result.rows).toHaveLength(2);expect(result.totals.expenseCents).toBe(200n);
+});

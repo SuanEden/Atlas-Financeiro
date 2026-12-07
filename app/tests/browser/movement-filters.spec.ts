@@ -19,7 +19,7 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  const clear=panel.getByRole('button',{name:'Limpar filtros'});
  const account=panel.getByLabel('Filtrar por conta');
  const category=panel.getByLabel('Filtrar por categoria');
- const month=panel.getByLabel('Filtrar movimentações por mês');
+ const period=panel.getByRole('button',{name:/^Período das movimentações:/});
  const status=panel.getByLabel('Status',{exact:true});
  const purchase=page.locator('.history-row').filter({hasText:'Compra sintética filtro'});
  await expect(panel).toBeVisible();await expect(clear).toBeDisabled();await expect(purchase).toHaveCount(1);
@@ -29,12 +29,14 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  await account.selectOption({label:'Conta sintética filtro'});
  await category.selectOption('uncategorized');
  await status.selectOption('cancelled');
- await month.fill('2000-01');
+ await period.click();
+ await panel.getByLabel('Data inicial').fill('01/01/2000');await panel.getByLabel('Data final').fill('31/01/2000');
+ await panel.getByRole('button',{name:'Aplicar período'}).click();
  await search.fill('Compra');
  await expect(purchase).toHaveCount(0);
  await clear.click();
  for(const field of [account,category,status])await expect(field).toHaveValue('all');
- await expect(month).toHaveValue('');await expect(search).toHaveValue('');await expect(clear).toBeDisabled();
+ await expect(period).toHaveAccessibleName('Período das movimentações: Todos os períodos');await expect(search).toHaveValue('');await expect(clear).toBeDisabled();
  await expect(purchase).toHaveCount(1);
  for(const theme of ['dark','light'] as const){
   await expect(page.locator('.app-shell')).toHaveAttribute('data-theme',theme);

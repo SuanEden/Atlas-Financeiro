@@ -1,3 +1,6 @@
+## Candidato 0.11.54 — períodos inteligentes
+Modelo 3 aprovado: componente compartilhado em português, atalhos de mês atual/anterior, 3/6 meses e ano completos, datas personalizadas inclusivas e validadas. Consulta e resultado realizado compartilham intervalo de liquidação; extrato filtra competência e permite todos os períodos. Gráficos e previsão mantêm âncora mensal (último mês do intervalo); orçamento e segurança de gasto atual preservados. Sem alteração de registros. Branch baseada na correção 0.11.53, cuja publicação precisa ser consolidada. CI pendente.
+
 ## Candidato 0.11.53 — painel premium de movimentações
 Modelo 2 aprovado pelo proprietário: busca em largura integral, título e descrição, filtros abaixo e botão Limpar. Paleta e tokens originais. Mantém filtros e reset individual de mês; limpeza integral inclui grupo de revisão e paginação. Teste sintético de busca, filtros combinados, reset e layout em temas e larguras diferentes. CI pendente.
 
