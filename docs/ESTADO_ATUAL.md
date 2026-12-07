@@ -1,3 +1,8 @@
+## Candidato 0.11.40 — 07/12/2026
+Consolidação inicial dos 17 PRs por diferença, documentada em [CONSOLIDACAO_PR_20261207.md](CONSOLIDACAO_PR_20261207.md). Confirmação de sincronização depende de sucesso do motor, associação, sessão e ausência de operações não resolvidas; estado invalidado em alterações e falhas, aviso de rede. Preflight adaptado ao GitHub Pages e ambientes separados. Auditoria Supabase somente leitura. I4, Realtime, gate Pluggy e homologação física permanecem abertos. Base oficial 0.11.39 (500e53e). Sem modificação no banco hospedado.
+
+---
+
 ## Candidato 0.11.39 — 07/12/2026
 Ajuste solicitado: remover o indicador de modo local/nuvem da barra superior (preservado o aviso de ambiente de teste e a Central de dados). Logo Atlas abre diálogo de compartilhamento inspirado no Nexo Tasks, URL oficial fixa, QR vetorial local sem serviços externos, cópia com fallback, tema e teclado. Sem mudanças financeiras. Base 0.11.38 integrada em 4462650.
 

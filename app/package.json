@@ -1,6 +1,6 @@
 {
   "name": "atlas-financeiro",
-  "version": "0.11.39",
+  "version": "0.11.40",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "preflight": "node scripts/release-preflight.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

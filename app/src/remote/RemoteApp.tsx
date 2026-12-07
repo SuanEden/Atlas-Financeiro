@@ -174,12 +174,19 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
     return () => { active = false; };
   }, [snapshot.store, snapshot.dataRevision, snapshot.syncing]);
   const pendingCount = Math.max(finance.state.outbox.length, pendingInStore);
+  const [networkOnline,setNetworkOnline]=useState(()=>navigator.onLine!==false);
+  useEffect(()=>{
+    const update=()=>setNetworkOnline(navigator.onLine!==false);
+    window.addEventListener('online',update);window.addEventListener('offline',update);
+    return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+  },[]);
   const cloudStatus = !snapshot.session.onlineVerified ? 'Acesso offline'
+    : !networkOnline ? 'Sem conexão'
     : snapshot.syncing ? 'Sincronizando'
     : !snapshot.session.canTransmit ? 'Recebimento ativo · envio pausado'
-    : pendingCount > 0 ? 'Alterações pendentes' : 'Sincronizado';
-  const cloudTone = !snapshot.session.onlineVerified || !snapshot.session.canTransmit ? 'offline'
-    : snapshot.syncing || pendingCount > 0 ? 'pending' : 'synced';
+    : pendingCount > 0 ? 'Alterações pendentes' : snapshot.syncConfirmed ? 'Sincronizado' : 'Aguardando confirmação';
+  const cloudTone = !networkOnline || !snapshot.session.onlineVerified || !snapshot.session.canTransmit ? 'offline'
+    : snapshot.syncing || pendingCount > 0 || !snapshot.syncConfirmed ? 'pending' : 'synced';
   const cloudControls = <section className="cloud-control-card" aria-label="Sincronização">
     <div className="cloud-control-heading"><span className="cloud-control-mark" aria-hidden="true">{cloudTone==='synced'?<CheckCircle2 size={26}/>:<Cloud size={26}/>}</span><div className="data-sync-copy"><div className="cloud-control-state" data-status={cloudTone}><span className="cloud-control-dot" aria-hidden="true"/><strong>{cloudStatus}</strong></div><p>Cópia local ativa · {pendingCount} {pendingCount===1?'operação pendente':'operações pendentes'}</p><p className="cloud-control-description" role="status">{snapshot.notice || snapshot.session.message}</p></div>
     <button type="button" className="icon-button data-sync-refresh" aria-label="Atualizar status da nuvem" title="Atualizar status da nuvem" disabled={!snapshot.session.onlineVerified||snapshot.syncing} onClick={()=>void controller.sync()}><RefreshCw size={19}/></button></div>

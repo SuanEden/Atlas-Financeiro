@@ -27,6 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - run: npm run preflight -- --target=production --base=/Atlas-Financeiro/
       - run: npm run test
       - run: npm run typecheck && npx vite build --base=/Atlas-Financeiro/ && node scripts/verify-pluggy-items.mjs
       - run: grep -q '/Atlas-Financeiro/assets/' dist/index.html
