@@ -1,3 +1,8 @@
+## Candidato 0.11.37 — 07/12/2026
+Revisão solicitada pelo usuário: dashboard de largura integral, sem grade principal de duas colunas, e consulta local de liquidações por descrição, categoria, conta e mês. Preservados planejamento unificado, gráfico personalizável e cálculos existentes. Consulta interpreta termos básicos, não utiliza IA nem envia dados. Versão oficial 0.11.36 confirmada via Pages 47812999495.
+
+---
+
 ## Revisão de navegação 0.11.36 — 07/12/2026
 Por decisão do usuário, Planejamento unificado em quatro grupos com subabas; removidas as páginas redundantes Nexos e Plano pessoal; Nexo Tasks permanece externo. Alertas financeiros passam ao dashboard. Os históricos de metas e anotações são exibidos na mesma seção sem fusão ou migração de dados. Importação do planejamento acessível pela Central de dados. Novo commit exige CI completa antes de promover.
 
