@@ -1,3 +1,8 @@
+## Revisão de navegação 0.11.36 — 07/12/2026
+Por decisão do usuário, Planejamento unificado em quatro grupos com subabas; removidas as páginas redundantes Nexos e Plano pessoal; Nexo Tasks permanece externo. Alertas financeiros passam ao dashboard. Os históricos de metas e anotações são exibidos na mesma seção sem fusão ou migração de dados. Importação do planejamento acessível pela Central de dados. Novo commit exige CI completa antes de promover.
+
+---
+
 ## Incremento candidato 0.11.36 — 07/12/2026
 Dashboard desktop em duas colunas a partir de 1200 px, preservando indicadores e estúdio de gráficos; Nexos gera prioridades de ação a partir do livro-caixa, sem replicar informações ao Nexo Tasks. O repositório Nexo Tasks usa Apps Script com acesso MYSELF, sem API pública autenticada disponível. Não flexibilizar acesso; integração remota requer contrato de autenticação próprio.
 

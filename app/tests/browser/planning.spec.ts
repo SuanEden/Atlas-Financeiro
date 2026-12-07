@@ -19,9 +19,10 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await expect(view.locator('.upcoming-obligations .compact-empty')).toBeVisible();
   await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  for(const [tab,heading] of [['Orçamento','Orçamento mensal'],['Dívidas','Gerenciamento de dívidas'],['Cartões','Cartões e faturas'],['Metas','Metas financeiras']] as const){
+  for(const [group,tab,heading] of [['Organização','Orçamentos','Orçamento mensal'],['Crédito','Dívidas','Gerenciamento de dívidas'],['Crédito','Cartões','Cartões e faturas'],['Organização','Metas e reservas','Metas financeiras'],['Compromissos','Recorrências','Recorrências planejadas'],['Compromissos','Despesas compartilhadas','Despesas compartilhadas']] as const){
+    await view.getByRole('tab',{name:group,exact:true}).click();
     await view.getByRole('tab',{name:tab,exact:true}).click();
-    await expect(view.getByRole('tabpanel').getByRole('heading',{name:heading,exact:true})).toBeVisible();
+    await expect(view.locator('.planning-tab-panel').getByRole('heading',{name:heading,exact:true})).toBeVisible();
     await expect(view.getByRole('tab',{name:tab,exact:true})).toHaveAttribute('aria-selected','true');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }

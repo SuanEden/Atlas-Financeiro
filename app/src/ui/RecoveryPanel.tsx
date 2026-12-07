@@ -23,7 +23,7 @@ export function RecoveryPanel({ onRecover, busy }: { onRecover: (json: string) =
       if(candidate && typeof candidate==='object' && (
         ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
         ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')
-      )) throw new Error('Este arquivo contém planejamento pessoal. Use Mais → Plano pessoal → Importar cópia JSON.');
+      )) throw new Error('Este arquivo contém planejamento pessoal. Use Planejamento → Organização → Metas e reservas → Sincronização e cópias do planejamento.');
       const validated = validateI2Backup(text);
       setJson(text); setPreview(validated);
     } catch (reason) { if (request === reading.current) setError(reason instanceof Error ? reason.message : 'Arquivo inválido.'); }

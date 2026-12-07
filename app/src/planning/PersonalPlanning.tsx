@@ -11,7 +11,7 @@ import type { PlanningCloudPort } from './cloud-model';
 import { encryptPlanningBackup, decryptPlanningBackup, isEncryptedPlanningBackup } from './encrypted-backup';
 import { searchExpenseEvents, NECESSITY_PAGE_SIZE } from './event-needs';
 
-type Tab='goals'|'recurrences'|'shared'|'obligations'|'rules'|'accounts'|'necessities';
+export type PersonalPlanningTab='goals'|'recurrences'|'shared'|'obligations'|'rules'|'accounts'|'necessities';
 type Editor=(change:(plan:FinancialPlan)=>FinancialPlan)=>Promise<void>;
 const money=(cents:number|null|undefined)=>cents==null?'Não informado':formatBRL(BigInt(cents));
 const cents=(value:string,optional=false):number|null=>{
@@ -26,9 +26,10 @@ const frequencyLabel:Record<PlanFrequency,string>={
 };
 const necessityLabel:Record<Importance,string>={essential:'Essencial',important:'Importante',optional:'Opcional'};
 
-export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud}:{ownerId:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort}) {
+export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false}:{ownerId:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean}) {
   const [plan,setPlan]=useState<FinancialPlan>(()=>emptyPlan(ownerId));
-  const [tab,setTab]=useState<Tab>('goals');
+  const [localTab,setTab]=useState<PersonalPlanningTab>('goals');
+  const tab=section??localTab;
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -162,13 +163,14 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud}:{own
     finally{setBusy(false);}
   }
   const onFailure=(reason:unknown)=>setError(reason instanceof Error?reason.message:'Não foi possível validar o formulário.');
-  const tabs:{id:Tab;label:string}[]=[
+  const tabs:{id:PersonalPlanningTab;label:string}[]=[
     {id:'goals',label:'Metas'}, {id:'recurrences',label:'Recorrências'},
     {id:'shared',label:'Compartilhadas'}, {id:'obligations',label:'Obrigações'},
     {id:'rules',label:'Classificação'}, {id:'necessities',label:'Necessidade'}, {id:'accounts',label:'Contas'}
   ];
-  return <section className="page-content planning-page" aria-label="Planejamento pessoal">
-    <div className="page-heading"><div><p className="section-kicker">ORGANIZAÇÃO PESSOAL</p><h1>Planejamento financeiro</h1><p>Metas, compromissos e regras — sem lançar ou movimentar dinheiro automaticamente.</p></div></div>
+  return <section className={section?"planning-embedded":"page-content planning-page"} aria-label="Anotações e planejamento pessoal">
+    {!section?<div className="page-heading"><div><h1>Planejamento financeiro</h1></div></div>:null}
+    <details className="planning-data-details" open={openBackup||undefined}><summary>Sincronização e cópias do planejamento</summary>
     <p className="form-note" role="status"><strong>{cloud&&cloudEnabled?'Sincronização do Planejamento autorizada.':'Planejamento salvo neste navegador.'}</strong> {cloud&&cloudEnabled?'As alterações são conferidas ao conectar, abrir ou editar. Conflitos não são sobrescritos.':'O Planejamento não acompanha automaticamente outros aparelhos sem ativar a opção de nuvem.'} Não está incluído no backup financeiro do extrato.</p>
     {cloud?<section className="planning-cloud-panel" aria-label="Sincronização do Planejamento">
       <h2>Planejamento entre dispositivos</h2>
@@ -189,11 +191,12 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud}:{own
       <label className="button button--ghost">Importar cópia (com ou sem senha)<input type="file" accept=".json,application/json" onChange={event=>void loadBackup(event)} disabled={busy||loading} /></label>
       <button type="button" className="button button--secondary" disabled={busy||loading} onClick={download}>Exportar sem senha</button>
     </div>
+    </details>
     {error?<p className="form-error" role="alert">{error}</p>:null}
     {notice?<p role="status">{notice}</p>:null}
-    {loading?<p role="status">Carregando planejamento local…</p>:<><div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">
+    {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">
       {tabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} className={tab===item.id?'is-active':''} key={item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}
-    </div>
+    </div>:null}
     {tab==='goals'?<Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='recurrences'?<Recurrences plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='shared'?<Shared plan={plan} change={change} busy={busy} onFailure={onFailure}/>:null}
