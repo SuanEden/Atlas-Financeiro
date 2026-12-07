@@ -19,7 +19,8 @@ import {
   TrendingUp,
   CalendarDays,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { refreshAtlas } from './pwa/refresh';
 import {
   createAccountCommand,
   createCategoryCommand,
@@ -75,6 +76,20 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   // Navigation is presentation-only; financial state remains unchanged.
   const [dark, setDark] = useState(() => localStorage.getItem('atlas-financeiro:theme:v2') !== 'light');
   const today = context.today();
+  const [refreshing,setRefreshing]=useState(false);
+  const [refreshError,setRefreshError]=useState('');
+  const refreshLock=useRef(false);
+  const refreshBlocked=loading||busy||syncing||!!modal;
+  const blockedRef=useRef(refreshBlocked);
+  blockedRef.current=refreshBlocked;
+  async function refreshVersion(){
+    if(refreshLock.current||blockedRef.current)return;
+    refreshLock.current=true;setRefreshing(true);setRefreshError('');
+    try{await refreshAtlas(()=>!blockedRef.current);}
+    catch(reason){setRefreshError(reason instanceof Error?reason.message:'Não foi possível atualizar. Tente novamente.');}
+    finally{refreshLock.current=false;setRefreshing(false);}
+  }
+  const refreshProps={onRefresh:()=>void refreshVersion(),refreshing,refreshDisabled:refreshBlocked||refreshing};
 
   function toggleTheme() {
     setDark((current) => {
@@ -180,7 +195,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   return (
     <main className="app-shell" data-theme={dark ? 'dark' : 'light'}>
       <aside className="sidebar">
-        <Brand onShare={() => setModal({ type: 'share' })} />
+        <Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} />
         <div className="sidebar-section-label">ESPAÇO FINANCEIRO</div>
         <nav aria-label="Navegação principal">{[...desktopNavigation, ...(integration || bankPanel !== undefined ? [{page:'banks' as const,label:'Bancos',Icon:Landmark}] : [])].map(({ page: target, label, Icon }) => <button className={page === target ? 'is-active' : ''} key={target} aria-current={page===target?'page':undefined} onClick={() => {setReviewExpenses(false);if(target==='planning')setPlanningEntry({section:'overview',backup:false});setPage(target);}}><Icon size={19} /><span>{label}</span></button>)}</nav>
         <NexoTasksLink placement="sidebar" />
@@ -192,8 +207,9 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       </aside>
 
       <section className="workspace">
-        <header className="topbar"><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<span className="build-version" title={`Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`}><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</span>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
+        <header className="topbar"><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<button type="button" className="build-version" aria-label="Atualizar versão do Atlas" aria-busy={refreshing} disabled={refreshProps.refreshDisabled} title={`Atualizar aplicativo · Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`} onClick={refreshProps.onRefresh}>{refreshing?<span>Atualizando…</span>:<><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</>}</button>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
 
+        {refreshError?<div className="error-banner" role="alert"><span>{refreshError}</span><button type="button" onClick={()=>setRefreshError('')}>Fechar</button></div>:null}
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
         <div className="sr-only" role="status">{notice}</div>
         {loading ? <WorkspaceLoading /> : (
@@ -255,8 +271,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   );
 }
 
-function Brand({ onShare }: { onShare: () => void }) {
-  return <button type="button" className="brand brand-share-trigger" onClick={onShare} aria-label="Compartilhar Atlas Financeiro" aria-haspopup="dialog" title="Compartilhar Atlas Financeiro"><span className="brand-mark" aria-hidden="true">A</span><span className="brand-copy"><strong>Atlas Financeiro</strong><small style={{display:"block",fontSize:10,opacity:0.75}}>v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</small></span></button>;
+function Brand({onShare,onRefresh,refreshing,refreshDisabled}:{onShare:()=>void;onRefresh:()=>void;refreshing:boolean;refreshDisabled:boolean}) {
+  return <div className="brand"><div className="brand-interactions"><button type="button" className="brand-share-trigger" onClick={onShare} aria-label="Compartilhar Atlas Financeiro" aria-haspopup="dialog" title="Compartilhar Atlas Financeiro"><span className="brand-mark" aria-hidden="true">A</span><span className="brand-copy"><strong>Atlas Financeiro</strong></span></button><button type="button" className="brand-version" aria-label="Atualizar versão pela logo" aria-busy={refreshing} disabled={refreshDisabled} onClick={onRefresh} title="Buscar a versão mais recente do Atlas">{refreshing?'Atualizando…':`v${__ATLAS_BUILD_INFO__.version} · ${__ATLAS_BUILD_INFO__.commit}`}</button></div></div>;
 }
 
 function MobileNavButton({ active, label, Icon, onClick }: { active: boolean; label: string; Icon: typeof Home; onClick: () => void }) {

@@ -4,7 +4,7 @@ const CACHE_NAME = CACHE_PREFIX + '__BUILD_VERSION__';
 const APP_SHELL = [/* __PRECACHE__ */];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' })))));
   // Never skipWaiting: a form or transaction may be in progress in another tab.
 });
 
