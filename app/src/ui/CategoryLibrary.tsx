@@ -1,13 +1,16 @@
 import {useState} from 'react';
 import {BookOpen,ChevronRight} from 'lucide-react';
-import {categoryLibrary,resolveLibrarySelection,toggleLibrarySelection} from '../application/category-library';
+import {categoryLibrary,resolveLibrarySelection,toggleLibrarySelection,normalizeCategoryName} from '../application/category-library';
 export function CategoryLibrary({onImport,busy}:{onImport:(keys:string[])=>Promise<number>;busy:boolean}){
  const [selected,setSelected]=useState<string[]>([]),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
  const toggle=(key:string)=>setSelected(old=>toggleLibrarySelection(old,key));
  async function apply(){if(saving||busy||!selected.length)return;setSaving(true);setNotice('');setError('');try{const count=await onImport(selected);setNotice(count?count+' categorias adicionadas à base local. Confira a sincronização.':'As categorias escolhidas já estão cadastradas.');setSelected([]);}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir. Confira as categorias já criadas antes de repetir.');}finally{setSaving(false);}}
- const parents=categoryLibrary.filter(template=>!template.parentKey);
+ const [query,setQuery]=useState(''),[nature,setNature]=useState<'all'|'income'|'expense'>('all');
+ const parents=categoryLibrary.filter(template=>!template.parentKey&&(nature==='all'||template.kind===nature)&&[template,...categoryLibrary.filter(c=>c.parentKey===template.key)].some(c=>normalizeCategoryName(c.name).includes(normalizeCategoryName(query))));
  return <details className="category-library"><summary><span className="account-icon"><BookOpen size={21}/></span><span><strong>Biblioteca de categorias</strong><small>Selecione somente o que combina com suas finanças.</small></span><ChevronRight size={20}/></summary>
  <div className="category-library-body"><p className="form-note">Subcategorias incluem automaticamente a categoria superior. Nenhum lançamento existente será modificado. Categorias equivalentes serão reutilizadas.</p>
+ <div className="category-library-filters"><label>Buscar na biblioteca<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex.: Spotify, transporte"/></label><label>Filtrar receitas e despesas<select value={nature} onChange={e=>setNature(e.target.value as typeof nature)}><option value="all">Todas</option><option value="expense">Despesas</option><option value="income">Receitas</option></select></label></div>
+ {parents.length===0?<p>Nenhuma categoria encontrada.</p>:null}
  <div className="category-library-grid">{parents.map(parent=>{
   const children=categoryLibrary.filter(template=>template.parentKey===parent.key);
   const selectedCount=[parent,...children].filter(template=>selected.includes(template.key)).length;

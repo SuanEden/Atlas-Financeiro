@@ -1,27 +1,29 @@
 import {isEntitySelectable,type Category,type LocalFinancialState} from '../domain';
 export type CategoryTemplate={key:string;name:string;kind:'income'|'expense';parentKey?:string};
 const groups:[string,'income'|'expense',string[]][]=[
- ['Alimentação','expense',['Mercado','Lanches','Restaurantes','Delivery']],
- ['Moradia','expense',['Aluguel','Água','Energia','Internet','Manutenção']],
- ['Transporte','expense',['Transporte público','Combustível','Aplicativos','Manutenção de veículo']],
- ['Saúde','expense',['Consultas','Medicamentos','Exames']],
- ['Educação','expense',['Mensalidades','Cursos','Material']],
- ['Comunicação e tecnologia','expense',['Telefone','Assinaturas','Equipamentos']],
- ['Lazer','expense',['Passeios','Jogos','Entretenimento']],
- ['Cuidados pessoais','expense',['Higiene','Vestuário']],
- ['Obrigações financeiras','expense',['Juros e encargos','Tarifas bancárias']],
+ ['Alimentação','expense',['Mercado','Lanches','Restaurantes','Delivery','Padaria','Açaí e sobremesas','Outros alimentos']],
+ ['Moradia','expense',['Aluguel','Água','Energia','Internet','Manutenção','Produtos domésticos','Condomínio']],
+ ['Transporte','expense',['Transporte público','Combustível','Aplicativos','Manutenção de veículo','Estacionamento','Pedágio']],
+ ['Saúde','expense',['Consultas','Medicamentos','Exames','Academia','Suplementos','Plano de saúde']],
+ ['Educação','expense',['Mensalidades','Cursos','Material','Livros','Inscrições e certificados']],
+ ['Comunicação e tecnologia','expense',['Telefone','Assinaturas','Equipamentos','ChatGPT','Spotify','Streaming','Software e serviços digitais']],
+ ['Lazer','expense',['Passeios','Jogos','Entretenimento','Cinema','Viagens']],
+ ['Cuidados pessoais','expense',['Higiene','Vestuário','Barbearia','Calçados','Acessórios']],
+ ['Obrigações financeiras','expense',['Juros e encargos','Tarifas bancárias','Impostos e taxas']],
  ['Doações','expense',['Dízimos','Ofertas','Presentes']],
  ['Outras despesas','expense',[]],
- ['Renda do trabalho','income',['Salário','Estágio','Serviços']],
- ['Outras receitas','income',['Rendimentos','Receitas diversas']]
+ ['Renda do trabalho','income',['Salário','Estágio','Serviços','Trabalho autônomo','Comissões']],
+ ['Outras receitas','income',['Rendimentos','Receitas diversas','Presentes recebidos','Aluguel recebido']],
+ ['Reembolsos','income',['Transporte','Compras','Despesas profissionais']],
+ ['Patrimônio','expense',['Reparos','Seguros','Manutenção de bens']]
 ];
 export const categoryLibrary:CategoryTemplate[]=groups.flatMap(([name,kind,children],i)=>{
  const key='group-'+i;
  return [{key,name,kind},...children.map((name,j)=>({key:key+'-'+j,name,kind,parentKey:key}))];
 });
-const normalize=(value:string)=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+export const normalizeCategoryName=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
 export function findLibraryMatch(state:LocalFinancialState,template:CategoryTemplate,parentId?:string):Category|undefined{
- const matches=state.categories.filter(c=>normalize(c.name)===normalize(template.name)&&c.parentId===parentId&&(c.kind===template.kind||c.kind==='both'));
+ const matches=state.categories.filter(c=>normalizeCategoryName(c.name)===normalizeCategoryName(template.name)&&c.parentId===parentId&&(c.kind===template.kind||c.kind==='both'));
  if(matches.length>1)throw new Error('Há categorias equivalentes. Resolva a duplicidade antes de importar: '+template.name);
  if(matches[0]&&!isEntitySelectable(state.entityLifecycles??[],matches[0].userId,'category',matches[0].id))throw new Error('Reative a categoria arquivada antes de importar: '+template.name);
  return matches[0];

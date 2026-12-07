@@ -15,3 +15,14 @@ it('checks owner, package integrity and compatible empty asset destinations',asy
  expect(restorePackageModule(storage,owner,'test','assets',sections,data)).toBe(0);
  expect(()=>restorePackageModule(storage,owner,'test','assets',{...sections,assets:JSON.stringify([{...asset,symbol:'OTHER'}])},data)).toThrow(/diferente/);
 });
+
+it('package v2 includes validated owner-scoped planning while v1 remains compatible',async()=>{
+ const owner=crypto.randomUUID();
+ const sections={finance:'{}',liabilities:'{}',budget:null,localBudget:'{}',bankReconciliations:'{}',assets:'[]',billPayments:'[]'};
+ const planning=JSON.stringify({schemaVersion:1,ownerId:owner,revision:0,goals:[],recurrences:[],obligations:[],shared:[],rules:[],accountPreferences:[]});
+ const backup=await createBackupPackage(owner,'test',{...sections,planning});
+ expect(JSON.parse(backup).version).toBe(2);
+ expect((await inspectBackupPackage(backup,owner,'test')).planning).toBe(planning);
+ await expect(inspectBackupPackage(await createBackupPackage(owner,'test',{...sections,planning:planning.replace(owner,crypto.randomUUID())}),owner,'test')).rejects.toThrow();
+ expect(JSON.parse(await createBackupPackage(owner,'test',sections)).version).toBe(1);
+});

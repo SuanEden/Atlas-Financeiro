@@ -2173,3 +2173,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .planning-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin:1rem 0}
 .planning-pagination span{font-size:.88rem}
 @media(max-width:640px){.planning-pagination{justify-content:space-between}.planning-pagination .button{flex:1}}
+
+/* Shared desktop refinements and Nexos workspace — existing theme tokens. */
+.category-library-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin:16px 0}
+.category-library-filters label{display:grid;gap:6px;min-width:0}
+.category-library-filters input,.category-library-filters select{width:100%;min-width:0}
+.category-suggestion{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.nexos-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.nexos-action{display:grid;gap:10px;text-align:left;padding:22px;min-width:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;box-shadow:var(--atlas-shadow);overflow-wrap:anywhere}
+.nexos-action>svg,.nexos-action>small{color:var(--accent-dark)}
+.nexos-action>span{color:var(--muted)}
+.nexos-action:hover{border-color:var(--accent);background:var(--accent-soft)}
+.nexos-external{margin-top:24px;padding:24px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.nexos-external h2{margin:0 0 8px}
+.nexos-external .more-menu-tool{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}
+.app-shell button:focus-visible,.app-shell a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(min-width:1100px){.app-shell .page-content{padding-inline:clamp(24px,3vw,48px)}.app-shell .category-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.app-shell .category-list>article{min-width:0;flex-wrap:wrap;overflow-wrap:anywhere}.app-shell .category-list .entity-card-actions{margin-left:auto}.app-shell .more-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.app-shell .sidebar nav button[aria-current=page]{font-weight:700}}
+@media(max-width:950px){.nexos-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.nexos-grid,.category-library-filters{grid-template-columns:minmax(0,1fr)}.nexos-action,.nexos-external{padding:16px}}

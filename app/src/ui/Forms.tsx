@@ -1,3 +1,4 @@
+import {suggestExpenseCategory} from './category-suggestions';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { parseBRL, type Account, type Category, type FinancialEvent } from '../domain';
@@ -260,6 +261,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], in
   const [error, setError] = useState<string>();
 
   const compatibleCategories = categories.filter((category) => category.kind === 'both' || category.kind === kind);
+  const categorySuggestion=kind==='expense'&&!categoryId&&!initial?suggestExpenseCategory(description,compatibleCategories):undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -312,6 +314,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], in
       </div>
       {kind === 'transfer' ? <p className="form-note">Pagamento de fatura de cartão deve ser registrado como transferência para a conta do cartão, não como uma segunda despesa. Assim, o pagamento não duplica as compras já lançadas.</p> : null}
       <label>Descrição <span className="field-hint">opcional</span><input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="Adicione uma descrição" /></label>
+      {categorySuggestion?<div className="category-suggestion"><span>Sugestão: {categorySuggestion.label}</span><button type="button" className="button button--secondary" onClick={()=>setCategoryId(categorySuggestion.categoryId)}>Usar sugestão</button></div>:null}
       <label>Data<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       <details className="form-details"><summary>Mais detalhes</summary>
         <div className="form-grid">

@@ -1,3 +1,11 @@
+## Incremento candidato 0.11.35 — 07/12/2026
+
+PR #45: categorias com catálogo ampliado, filtros e sugestões explícitas; área Nexos com atalhos funcionais para revisão, planejamento, contas e central de dados; pacote de recuperação v2 com plano pessoal e ensaio de integridade sem tocar na base ativa; melhorias pontuais de layout desktop. O Nexo Tasks continua externo (sem API de tarefas ou compartilhamento de dados). O ensaio não valida orçamentos integralmente, não ativa gerações e não substitui restauração atômica I4. Sem alteração em produção.
+
+A versão 0.11.34 foi integrada pelo PR #44, commit 5458037, e publicada com sucesso (Pages 47802984448, validação main 47802984866). Migração de produção 20261207104317, contagens preservadas (258 eventos, 258 liquidações, 259 postings). As revisões de segurança e homologação física continuam pendentes.
+
+---
+
 ## Incremento em validação — 07/12/2026
 
 Candidato v0.11.34: PR #44, branch `codex/atlas-personal-planning-20261204`. O commit anterior `a5a7f8c` foi aprovado em 455 testes unitários, 70 de navegador e 3 PWA; 5 testes ignorados. O contrato do planejamento foi reforçado para rejeitar coleções obrigatórias ausentes e limitar o tamanho JSON não comprimido; ensaio transacional em staging confirmou rejeição e CAS, com rollback. A alteração foi aplicada ao staging, registro `20261207103539` (`atlas_planning_contract_hardening_20261207`). A inspeção posterior confirmou o contrato reforçado, zero documentos e zero usuários sintéticos remanescentes. O arquivo SQL no Git permanece com nome anterior, exigindo reconciliação controlada do histórico antes de db push. As RPCs SECURITY DEFINER do planejamento continuam sujeitas à revisão.
