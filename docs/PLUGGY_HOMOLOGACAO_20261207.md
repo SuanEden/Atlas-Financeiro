@@ -2,6 +2,9 @@
 
 A versão Pages acessa `/functions/v1/atlas-pluggy` no Supabase configurado. O inventário de 07/12 encontrou a função em staging (v2) e nenhuma função no projeto de produção. A RPC distribuída `api.pluggy_claim_refresh(uuid)` existe apenas em staging. Não basta publicar o frontend para ativar Pluggy.
 
+## Atualização operacional 07/12/2026
+O gateway da main foi publicado no projeto de produção (função atlas-pluggy ativa v1, verify_jwt=true); index.ts e handler.ts conferidos com os blobs oficiais. Não se comprovou configuração dos secrets nem consulta real. A RPC de atualização distribuída continua a depender de migração explícita; não ativar refresh ou copiar credenciais antes de homologação.
+
 ## Candidato 0.11.42
 O handler isolado usa a configuração privada do projeto, verifica o JWT no Auth, exige proprietário Google confirmado e consulta `api.i3_readiness` como o próprio usuário (sem service role) antes de qualquer consulta bancária. A lista de itens fica no servidor. A consulta de sessão não chama a Pluggy; conta e item são conferidos antes de ler extratos; não há cache de autorização de conta. Atualização externa fica desativada por padrão e, quando autorizada, exige claim atômico antes do PATCH. Falhas não liberam automaticamente a próxima tentativa. Não há operações de pagamento ou transferência.
 

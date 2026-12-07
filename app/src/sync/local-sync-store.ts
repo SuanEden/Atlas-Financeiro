@@ -409,7 +409,7 @@ export async function validateSyncBackup(json: string, owner: string, serverId: 
   return { meta: root.meta, confirmed, projection, pending, receipts };
 }
 
-function snapshotKey(state: {meta: SyncMeta; confirmed: FinancialDataset; pending: PendingDelivery[]; receipts: StoredReceipt[]}, owner: string): string {
+export function snapshotKey(state: {meta: SyncMeta; confirmed: FinancialDataset; pending: PendingDelivery[]; receipts: StoredReceipt[]}, owner: string): string {
   return canonicalJson({meta: state.meta, confirmed: JSON.parse(serializeFinancialDataset(state.confirmed, owner)),
     pending: [...state.pending].sort((a,b) => a.ordinal-b.ordinal), receipts: [...state.receipts].sort((a,b) => a.id.localeCompare(b.id))});
 }

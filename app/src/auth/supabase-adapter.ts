@@ -56,11 +56,13 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
   const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
   const onPages=new URL(origin).hostname.endsWith('.github.io');
   const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode);
+  // Only the isolated staging environment may opt in until server-side isolation and commit are homologated.
+  const realtimeEnabled=config.serverId==='eiqsrredrboxxhxwibyy.supabase.co'&&import.meta.env.VITE_ATLAS_REALTIME==='1'&&!localMode;
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled);
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false):{auth:AuthPort;transport:SyncTransport} {
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false):{auth:AuthPort;transport:SyncTransport} {
   const callback=new URL(new URL(origin).hostname.endsWith('.github.io')?import.meta.env.BASE_URL:'/auth/callback',origin);
   if(localMode)callback.searchParams.set('local','1');
   const callbackUrl=callback.href;
@@ -101,7 +103,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const isGoogle=!error && Boolean(data.user && !data.user.is_anonymous && data.user.identities?.some(identity=>identity.provider==='google'));
       if(!isGoogle)return false;
       const {data:session,error:sessionError}=await client.auth.getSession();
-      if(sessionError || !session.session?.access_token)return false;
+      if(sessionError || !session.session?.access_token||session.session.user.id!==data.user?.id)return false;
       try{
         const verified=await fetch(bankEndpoint+'?resource=session',{
           headers:bankHeaders(session.session.access_token),cache:'no-store',
@@ -148,6 +150,9 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
           const body=await response.json() as {upstreamStatus?:number};
           if(typeof body.upstreamStatus==='number')upstream=body.upstreamStatus;
         }catch{/* Error body may be unavailable. */}
+        if(response.status===401)throw new Error('Sessão bancária expirada. Entre novamente com Google.');
+        if(response.status===404&&!upstream)throw new Error('Gateway bancário indisponível no servidor. Confira a configuração do Atlas.');
+        if(response.status===503)throw new Error('Integração bancária indisponível. Confira a configuração do gateway e tente novamente.');
         if(response.status===403)throw new Error('A sessão Google não está autorizada a consultar os bancos (HTTP 403).');
         if(response.status===502 && upstream===403)throw new Error('A Pluggy recusou acesso à conexão (403). Confira se ela pertence ao mesmo aplicativo Pluggy.');
         if(response.status===502 && upstream===404)throw new Error('A conexão não foi encontrada na Pluggy (404).');
@@ -179,7 +184,24 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     async logout() {try {const {error}=await client.auth.signOut({scope:'local'});if(error) throw mapRemoteError(error);}finally {clearLocalSession();}},
     onChange(callback) {const {data}=client.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION')return;setTimeout(()=>callback(session?.user.id),0);});return ()=>data.subscription.unsubscribe();},
   };
-  return {auth,transport:{apply:async(envelope:SyncEnvelope)=>{assertEnvelope(envelope);return rpc<Receipt>('i3_apply',{p_envelope:envelope});},pull:(after:string,through:string|null)=>rpc<ChangePage>('i3_pull',{p_after:after,p_through:through,p_limit:10})}};
+  const watchRevisions:NonNullable<SyncTransport['watchRevisions']>=(owner,onHint)=>{
+    assertEntityId(owner);
+    let stopped=false;
+    let channel:ReturnType<typeof client.channel>|undefined;
+    void (async()=>{
+      const {data,error}=await client.auth.getSession();
+      const session=data.session;
+      if(stopped||error||session?.user.id!==owner||!session.access_token)return;
+      await client.realtime.setAuth(session.access_token);
+      if(stopped)return;
+      channel=client.channel('atlas:revision:'+owner,{config:{private:true}});
+      channel.on('broadcast',{event:'revision_changed'},({payload})=>{
+        if(!stopped&&typeof payload?.revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(payload.revision))onHint();
+      }).subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+    })().catch(()=>{/* Polling and focus remain authoritative and available. */});
+    return ()=>{stopped=true;if(channel)void client.removeChannel(channel).catch(()=>{});};
+  };
+  return {auth,transport:{apply:async(envelope:SyncEnvelope)=>{assertEnvelope(envelope);return rpc<Receipt>('i3_apply',{p_envelope:envelope});},pull:(after:string,through:string|null)=>rpc<ChangePage>('i3_pull',{p_after:after,p_through:through,p_limit:10}),...(realtimeEnabled?{watchRevisions}:{})}};
 }
 
 /** Never expose raw PostgreSQL/Auth messages (which can contain submitted data or URLs). */

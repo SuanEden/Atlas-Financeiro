@@ -7,6 +7,11 @@ import {serializeLocalBackup} from '../src/backup/local-backup';
 import {jsonDigest} from '../src/sync/protocol';
 import {recoveryFixture} from './recovery-fixture';
 import {calculateAvailabilityBalances} from '../src/domain';
+import {LocalFinancialStore} from '../src/persistence';
+import {LocalSyncStore} from '../src/sync/local-sync-store';
+import {exportSyncBackup} from '../src/sync/export-backup';
+import Dexie from 'dexie';
+import {verifyRecoveryPersistence} from '../src/application/recovery-persistence';
 it('rehearses a complete local package in isolation and rejects a mismatched nested owner',async()=>{
  const owner=crypto.randomUUID(),serverId='local';
  const data={accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]};
@@ -33,6 +38,13 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
   const first=await store.stage(await createBackupPackage(owner,server,sections));
   const second=await store.stage(await createBackupPackage(owner,server,{...sections,finance:serializeLocalBackup(state,owner)}));
   expect(await store.selection()).toBeNull();
+  const active=new LocalFinancialStore(owner);
+  try{
+   expect((await active.readLocalState()).accounts).toHaveLength(0);
+   expect(await store.verifyPersistence(second.id)).toMatchObject({events:state.events.length,pending:state.outbox.length});
+   expect((await active.readLocalState()).accounts).toHaveLength(0);
+   expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:recovery-lab:'+owner+':'))).toBe(false);
+  }finally{active.close();await Dexie.delete(active.databaseName);}
   await store.select(first.id);await store.select(second.id);
   expect((await store.selection())?.current.summary.totalCents).toBe(calculateAvailabilityBalances(state).totalCents.toString());
   expect((await store.selection())?.previous?.id).toBe(first.id);
@@ -47,4 +59,18 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
   await store.clearSelection();expect(await store.selection()).toBeNull();
   await store.remove(first.id);await store.remove(second.id);
  }finally{store.close();other.close();}
+});
+
+it('reconstrói e reabre namespace I3 temporário sem alterar a cópia padrão',async()=>{
+ const owner=crypto.randomUUID(),server='synthetic-recovery';const active=new LocalSyncStore(owner,server);
+ const liability={format:'atlas-liabilities-local',version:1,ownerId:owner,serverId:server,records:[]};
+ const bank={format:'atlas-bank-reconciliation',version:1,ownerId:owner,serverId:server,rows:[]};
+ try{
+  const before=await exportSyncBackup(active,server);
+  const sections={finance:before,liabilities:JSON.stringify({...liability,integritySha256:await jsonDigest(liability)}),budget:null,localBudget:'{"format":"atlas-budget-v2","localHistory":[]}',bankReconciliations:JSON.stringify({...bank,integritySha256:await jsonDigest(bank)}),assets:'[]',billPayments:'[]'};
+  const json=await createBackupPackage(owner,server,sections);
+  expect(await verifyRecoveryPersistence(json,owner,server)).toMatchObject({accounts:0,events:0,pending:0});
+  expect(JSON.parse(await exportSyncBackup(active,server)).integritySha256).toBe(JSON.parse(before).integritySha256);
+  expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:sync:v1:'+server+':'+owner+':recovery-lab-'))).toBe(false);
+ }finally{active.close();await Dexie.delete(active.name);}
 });

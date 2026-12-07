@@ -6,6 +6,8 @@ export interface TransmissionGrant { userId: string; epoch: number; canTransmit:
 export interface SyncTransport {
   apply(envelope: SyncEnvelope): Promise<Receipt>;
   pull(after: string, through: string | null): Promise<ChangePage>;
+  /** Optional private revision hints; authoritative data always comes from pull. */
+  watchRevisions?(owner:string,onHint:()=>void):()=>void;
 }
 export type SyncResult = 'synced'|'offline'|'login_required'|'access_denied'|'quota'|'retry_later'|'conflict'|'unassociated';
 export class SyncFailure extends Error {

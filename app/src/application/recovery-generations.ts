@@ -2,6 +2,7 @@ import Dexie,{type EntityTable} from 'dexie';
 import {assertEntityId} from '../domain';
 import {jsonDigest} from '../sync/protocol';
 import {rehearseRecovery} from './recovery-preflight';
+import {verifyRecoveryPersistence} from './recovery-persistence';
 export type RecoverySummary=Awaited<ReturnType<typeof rehearseRecovery>>;
 type Generation={id:string;scope:string;createdAt:string;digest:string;json:string;summary:RecoverySummary};
 export type RecoveryGeneration=Omit<Generation,'json'>;
@@ -41,6 +42,7 @@ export class RecoveryGenerations{
   await rehearseRecovery(row.json,this.owner,this.server);
   return row.json;
  }
+ async verifyPersistence(id:string){return verifyRecoveryPersistence(await this.read(id),this.owner,this.server);}
  private async verified(id:string):Promise<Generation>{
   const row=await this.db.generations.get(id);
   if(!row||row.scope!==this.scope)throw new Error('Geração não encontrada neste contexto.');

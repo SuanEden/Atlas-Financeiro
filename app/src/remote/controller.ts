@@ -217,6 +217,15 @@ export class RemoteController {
     if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#store)throw new Error('Entre com a conta Google correta antes de receber a base.');
     await this.#store.prepareJoin();await this.sync();
   }
+  /** Hints may only request the normal validated pull for this verified session. */
+  watchRevisions(onHint:()=>void):()=>void {
+    const initial=this.policy.snapshot;
+    if(this.#disposed||!initial.canView||!initial.onlineVerified||initial.blocked||!initial.userId)return ()=>{};
+    return this.transport.watchRevisions?.(initial.userId,()=>{
+      const current=this.policy.snapshot;
+      if(!this.#disposed&&current.canView&&current.onlineVerified&&!current.blocked&&current.userId===initial.userId&&current.epoch===initial.epoch)onHint();
+    })??(()=>{});
+  }
   async sync():Promise<SyncResult> {
     if(this.#recovering) return 'retry_later';
     if(this.#syncing) return this.#syncing;

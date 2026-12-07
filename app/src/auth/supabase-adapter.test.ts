@@ -97,3 +97,26 @@ describe('fronteira Auth local sem acesso a serviços',()=>{
     expect(error.reason).toBe(reason);expect(error.message).not.toContain('payload');
   });
 });
+
+describe('Realtime privado opt-in',()=>{
+ it('assina apenas a identidade da sessão, aceita somente revisões e ignora eventos após encerrar',async()=>{
+  const f=sdk(),token='synthetic-session';
+  const callbacks:{event?:(value:{payload:unknown})=>void;status?:(value:string)=>void}={};
+  const channel={on:vi.fn((_type:string,_filter:object,callback:(value:{payload:unknown})=>void)=>{callbacks.event=callback;return channel;}),subscribe:vi.fn((callback:(value:string)=>void)=>{callbacks.status=callback;return channel;})};
+  const client={...f.client,auth:{...f.client.auth,getSession:vi.fn(async()=>({data:{session:{user:f.user,access_token:token}},error:null}))},realtime:{setAuth:vi.fn(async()=>{})},channel:vi.fn(()=>channel),removeChannel:vi.fn(async()=>{})};
+  const adapter=adapterFromClient(client as unknown as Parameters<typeof adapterFromClient>[0],'https://staging.example.invalid',()=>{},'/api/pluggy',undefined,false,true);
+  const hint=vi.fn();
+  const stopWrong=adapter.transport.watchRevisions!(crypto.randomUUID(),hint);
+  await Promise.resolve();stopWrong();expect(client.channel).not.toHaveBeenCalled();
+  const stop=adapter.transport.watchRevisions!(f.user.id,hint);
+  await vi.waitFor(()=>expect(client.channel).toHaveBeenCalledWith('atlas:revision:'+f.user.id,{config:{private:true}}));
+  expect(client.realtime.setAuth).toHaveBeenCalledWith(token);
+  callbacks.status?.('SUBSCRIBED');
+  callbacks.event?.({payload:{revision:'12'}});
+  callbacks.event?.({payload:{revision:'invalid'}});
+  expect(hint).toHaveBeenCalledTimes(2);
+  stop();callbacks.event?.({payload:{revision:'13'}});
+  expect(hint).toHaveBeenCalledTimes(2);expect(client.removeChannel).toHaveBeenCalledWith(channel);
+  expect(f.transport.watchRevisions).toBeUndefined();
+ });
+});
