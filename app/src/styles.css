@@ -2299,3 +2299,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .app-shell .brand-version:focus-visible,.app-shell .build-version:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .app-shell .brand-version:disabled,.app-shell .build-version:disabled{cursor:default;opacity:.75}
 @media(max-width:760px){.app-shell .mobile-brand .brand-version{display:none}.app-shell .mobile-brand .brand-interactions .brand-share-trigger{gap:8px;min-height:28px}}
+
+/* Keep exactly one Central de dados region; automatic backup remains mounted across navigation. */
+.app-shell .cloud-hub:has(+ .automatic-backup-container){padding-bottom:12px;}
+.app-shell .automatic-backup-container{width:min(1250px,100%);min-width:0;margin:0 auto;padding:0 clamp(18px,3.6vw,58px) 78px;}
+.app-shell .automatic-backup-container .cloud-hub-section{padding:0;background:transparent;border:0;box-shadow:none;}
+@media(max-width:760px){.app-shell .automatic-backup-container{padding:0 14px 78px;}}
