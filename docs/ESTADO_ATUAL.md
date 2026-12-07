@@ -1,3 +1,11 @@
+## Incremento em validação — 07/12/2026
+
+Candidato v0.11.34: PR #44, branch `codex/atlas-personal-planning-20261204`. O commit anterior `a5a7f8c` foi aprovado em 455 testes unitários, 70 de navegador e 3 PWA; 5 testes ignorados. O contrato do planejamento foi reforçado para rejeitar coleções obrigatórias ausentes e limitar o tamanho JSON não comprimido; ensaio transacional em staging confirmou rejeição e CAS, com rollback. A alteração ainda não foi aplicada permanentemente ao staging. As RPCs SECURITY DEFINER do planejamento continuam sujeitas à revisão.
+
+**Bloqueio de publicação:** o acesso administrativo ao Supabase de produção retornou PostgreSQL 28P01 (password authentication failed). Não houve modificação em produção, nem tentativa de redefinir credenciais. A versão oficial permanece 0.11.33. Antes de promover, confirmar acesso, revisar migração e seu histórico remoto, validar o contrato SQL e a ausência de alterações financeiras, concluir a nova CI e verificar GitHub Pages.
+
+---
+
 ## Estado verificado em 04/12/2026 — versão 0.11.33
 
 A referência oficial é o commit `14f2bfd` da `main`. O PR #43 foi integrado e publicado no GitHub Pages; a etapa de publicação e a verificação HTTPS pública concluíram com sucesso. O PR #41 foi encerrado como substituído.
