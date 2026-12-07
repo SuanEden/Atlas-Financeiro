@@ -49,3 +49,17 @@ describe('acesso local associado e sessão para transmissão',()=>{
     expect(new SessionPolicy('synthetic',storage,()=>1000).snapshot.canView).toBe(false);
   });
 });
+
+it('congelamento confirmado mantém bloqueio local offline e em outra aba; só readiness explícito libera',()=>{
+ const storage=memoryStorage(),user=owner(),policy=new SessionPolicy('synthetic',storage,()=>1000);
+ policy.verify(user,2000,true);policy.markAssociated(user);
+ const second=new SessionPolicy('synthetic',storage,()=>1000);
+ policy.verify(user,2000,false,false,4,true);
+ expect(policy.snapshot).toMatchObject({canView:true,canWriteLocal:false,canTransmit:false,recoveryFrozen:true});
+ second.reloadFromStorage();expect(second.snapshot.recoveryFrozen).toBe(true);expect(second.snapshot.canWriteLocal).toBe(false);
+ policy.expire();expect(policy.snapshot.canWriteLocal).toBe(false);
+ const reopened=new SessionPolicy('synthetic',storage,()=>1000);
+ expect(reopened.snapshot.recoveryFrozen).toBe(true);
+ reopened.verify(user,2000,true,false,4);expect(reopened.snapshot.canTransmit).toBe(false);
+ reopened.verify(user,2000,true,false,4,false);expect(reopened.snapshot).toMatchObject({canWriteLocal:true,canTransmit:true,recoveryFrozen:false});
+});

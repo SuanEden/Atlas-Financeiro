@@ -10,7 +10,7 @@ import { assertEnvelope } from '../sync/protocol';
 import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
 import {validatePlan,type FinancialPlan} from '../planning/model';
 
-export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
+export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
   readBankReconciliations?():Promise<BankReconciliation[]>;
@@ -117,13 +117,15 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const user=data.user;
       assertEntityId(user.id);
       if(user.is_anonymous||!user.identities?.some((identity)=>identity.provider==='google')) throw new SyncFailure('access_denied','GOOGLE_IDENTITY_REQUIRED');
-      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number}>('i3_readiness');
+      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean}>('i3_readiness');
       if(readiness.protocolVersion!==1||typeof readiness.financialWritesEnabled!=='boolean'||
-         (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion))))
+         (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion)))||
+         (readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||
+         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))
         throw new SyncFailure('access_denied','UNSUPPORTED_SERVER');
       const session=await client.auth.getSession();
       if(session.error||!session.data.session||session.data.session.user.id!==user.id||!session.data.session.expires_at) throw new SyncFailure('login_required','SESSION_CHANGED');
-      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2};
+      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{})};
     },
     async login() {
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});
@@ -208,6 +210,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
 export function mapRemoteError(error:{code?:string|undefined;status?:number|undefined;message?:string|undefined;name?:string|undefined}):SyncFailure {
   const code=error.code??'';const status=error.status??0;
   if(status===401||error.name==='AuthSessionMissingError'||['PGRST301','PGRST302','bad_jwt','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(code)) return new SyncFailure('login_required','AUTHENTICATE_AGAIN');
+  if(code==='42501'&&error.message==='RECOVERY_WRITE_FROZEN')return new SyncFailure('retry_later','RECOVERY_WRITE_FROZEN');
   if(status===403||code==='42501') return new SyncFailure('access_denied','REMOTE_ACCESS_BLOCKED');
   if(status===402||status===429||code==='PGRST003'||code==='53300') return new SyncFailure('quota','REMOTE_LIMIT');
   if(status===409||['23505','23514','23503','22023'].includes(code)) return new SyncFailure('conflict',code==='22023'?'INVALID_OR_REUSED_OPERATION':'CONCURRENT_FINANCIAL_CHANGE');

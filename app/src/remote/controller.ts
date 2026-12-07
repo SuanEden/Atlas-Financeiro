@@ -122,13 +122,13 @@ export class RemoteController {
         if(!interactive&&this.policy.snapshot.blocked) return;
         const identity=await this.auth.verify();
         if(generation!==this.#generation) return;
-        this.policy.verify(identity.userId,identity.expiresAt,identity.writesEnabled,interactive,identity.financialSchemaVersion??2);
+        this.policy.verify(identity.userId,identity.expiresAt,identity.writesEnabled,interactive,identity.financialSchemaVersion??2,identity.recoveryFrozen);
         await this.openStore();
         const store=this.#store;
         const state=await store?.read();
         if(generation!==this.#generation||store!==this.#store)return;
         if(state?.meta.binding==='active') this.policy.markAssociated(identity.userId);
-        this.publish({notice:identity.writesEnabled?'':'Login verificado. O envio remoto aguarda liberação.'});
+        this.publish({notice:this.policy.snapshot.recoveryFrozen?'Recuperação em preparação. Edições suspensas até nova conferência online.':identity.writesEnabled?'':'Login verificado. O envio remoto aguarda liberação.'});
       } catch(reason) {
         if(generation!==this.#generation) return;
         if(reason instanceof SyncFailure&&reason.reason==='access_denied') {try {this.policy.deny();}catch { /* Publish the closed policy even if storage fails. */ }}else this.policy.expire();

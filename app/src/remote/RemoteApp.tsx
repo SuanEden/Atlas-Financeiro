@@ -41,6 +41,7 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
   if(snapshot.loading)return snapshot.session.onlineVerified&&!snapshot.session.blocked?<WorkspaceLoadingShell/>:<AccessShell busy/>;
+  if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <AccessShell><h2>Recuperação em preparação</h2><p role="status">{snapshot.session.message}</p><p>A base local permanece preservada. Para evitar alterações concorrentes, o espaço de trabalho fica suspenso. Uma nova conferência online é necessária para liberá-lo.</p><button className="button button--primary" disabled={snapshot.syncing} onClick={()=>void controller.verify(false)}>Conferir liberação no servidor</button><button className="button button--ghost" onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button></AccessShell>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
 }

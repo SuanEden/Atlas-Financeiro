@@ -120,3 +120,14 @@ describe('Realtime privado opt-in',()=>{
   expect(f.transport.watchRevisions).toBeUndefined();
  });
 });
+
+it('valida estado de recuperação e não trata bloqueio temporário como revogação da conta',async()=>{
+ const f=sdk();
+ f.rpc.mockResolvedValueOnce({data:{protocolVersion:1,financialWritesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true},error:null} as never);
+ expect(await f.auth.verify()).toMatchObject({writesEnabled:false,recoveryFrozen:true});
+ for(const recoveryFrozen of ['true',true]){
+  f.rpc.mockResolvedValueOnce({data:{protocolVersion:1,financialWritesEnabled:true,financialSchemaVersion:4,recoveryFrozen},error:null} as never);
+  await expect(f.auth.verify()).rejects.toMatchObject({reason:'access_denied'});
+ }
+ expect(mapRemoteError({code:'42501',message:'RECOVERY_WRITE_FROZEN'}).reason).toBe('retry_later');
+});
