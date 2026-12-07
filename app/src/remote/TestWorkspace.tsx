@@ -7,7 +7,7 @@ export default function TestWorkspace() {
     <div className="test-environment-banner" role="status">
       <strong>Modo de teste · apenas neste navegador</strong>
       <span>Sem sincronização com a nuvem ou importação bancária. Seus dados reais permanecem separados.</span>
-      <a href="/?cloud=1">Voltar ao Atlas real</a>
+      <a href={`${import.meta.env.BASE_URL}?cloud=1`}>Voltar ao Atlas real</a>
     </div>
     <FinancialWorkspace finance={finance} testMode />
   </div>;

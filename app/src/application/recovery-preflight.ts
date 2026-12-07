@@ -1,5 +1,6 @@
 import {validateBudgetBackup} from './budget-sync';
-import {assertEntityId} from '../domain';
+import {assertEntityId,sumCents} from '../domain';
+import type {FinancialPlan} from '../planning/model';
 import {inspectBackupPackage,restorePackageModule} from './complete-backup';
 import {validateI2Backup} from '../backup/validate-i2-backup';
 import {validateSyncBackup} from '../sync/local-sync-store';
@@ -41,5 +42,11 @@ export async function rehearseRecovery(json:string,owner:string,server:string){
  const cloud=s.budget?await validateBudgetBackup(s.budget,owner,server):null;
  const categoryIds=new Set(state.categories.map(c=>c.id));
  const missingBudgetReferences=[...local.localHistory,...(cloud?.confirmed??[]),...(cloud?.pending??[]),...(cloud?.dismissed??[])].filter(row=>!categoryIds.has(row.categoryId)).length;
- return {localBudgets:local.localHistory.length,cloudBudgets:(cloud?.confirmed?.length??0)+(cloud?.pending.length??0)+(cloud?.dismissed.length??0),missingBudgetReferences,accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
+ const accountIds=new Set(state.accounts.map(a=>a.id));
+ const eventIds=new Set(state.events.map(e=>e.id));
+ const plan=s.planning?JSON.parse(s.planning) as FinancialPlan:null;
+ const missingPlanningReferences=plan?plan.goals.flatMap(g=>g.allocations).filter(a=>!accountIds.has(a.accountId)).length+plan.recurrences.filter(r=>r.categoryId!==null&&!categoryIds.has(r.categoryId)).length+plan.rules.filter(r=>!categoryIds.has(r.categoryId)).length+plan.accountPreferences.filter(p=>!accountIds.has(p.accountId)).length+plan.obligations.filter(o=>o.linkedEventId!==null&&!eventIds.has(o.linkedEventId)).length+(plan.eventNecessities??[]).filter(n=>!eventIds.has(n.eventId)).length:0;
+ // Monetary values remain exact integer centavos, serialized without floating-point conversion.
+ const totalCents=sumCents(state.postings.map(p=>p.amountCents)).toString();
+ return {totalCents,missingPlanningReferences,localBudgets:local.localHistory.length,cloudBudgets:(cloud?.confirmed?.length??0)+(cloud?.pending.length??0)+(cloud?.dismissed.length??0),missingBudgetReferences,accounts:state.accounts.length,events:state.events.length,pending,liabilities:records.length,assets,links,bank,planning:!!s.planning,budgetPresent:!!s.budget};
 }

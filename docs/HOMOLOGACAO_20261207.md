@@ -1,0 +1,10 @@
+# Homologação Atlas 0.11.41
+Base 0.11.40 homologada pelo usuário. Candidato 0.11.41: laboratório I4 com seleção e reversão atômica de ponteiros no mesmo IndexedDB de gerações, comparação de saldo em centavos e referências de orçamento/planejamento. A seleção não ativa o livro-caixa nem altera a sessão, os saldos, o servidor ou a base de produção. O modo de teste permite exportar e ensaiar seu próprio pacote; não aceita pacote de outro proprietário. O caminho de retorno respeita a base do GitHub Pages.
+
+## Roteiro de homologação
+1. Em instalação publicada, conferir versão na logo. Abrir Central de dados → Ambiente de testes. Confirmar aviso de isolamento e criar uma conta fictícia.
+2. Central de dados → Exportar backup → Pacote consolidado → Baixar pacote. Conferir esse arquivo e preparar geração isolada. Selecionar para ensaio e conferir saldo/contagens. Alterar uma conta fictícia, exportar nova cópia e preparar outra geração. Selecionar a segunda, reverter e conferir que a primeira reaparece; a conta ativa de teste não deve mudar.
+3. Encerrar ensaio; conferir que cópias permanecem disponíveis e que o retorno abre /Atlas-Financeiro/ e não a raiz do domínio.
+4. Em dois aparelhos autenticados, primeiro guardar exportação privada fora dos aparelhos. Conferir igualdade de saldos, última confirmação e revisões; comparar categoria ou anotação não financeira criada explicitamente pelo usuário, sem F5, e repetir no sentido inverso. Testar offline/reconexão com dados de homologação e verificar conflitos preservados. Não afirmar sincronização física sem confirmação do usuário.
+5. Pluggy: somente consultar conexão autorizada e conferir períodos/paginação; não confirmar importação real, atualizar banco ou ativar automatização durante ensaio. Guardar status HTTP e mensagem sem identificadores ou tokens.
+6. I4 final: ainda requer geração de servidor coordenada com todos os módulos e bloqueio de clientes antigos. Não permitir substituir base real enquanto isso não for implementado e testado em staging. Avisos de senha vazada e reconciliação de timestamps permanecem pendentes; não executar db push automático.

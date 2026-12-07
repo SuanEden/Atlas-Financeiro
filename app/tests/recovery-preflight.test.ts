@@ -5,6 +5,8 @@ import {createBackupPackage} from '../src/application/complete-backup';
 import {rehearseRecovery} from '../src/application/recovery-preflight';
 import {serializeLocalBackup} from '../src/backup/local-backup';
 import {jsonDigest} from '../src/sync/protocol';
+import {recoveryFixture} from './recovery-fixture';
+import {calculateAvailabilityBalances} from '../src/domain';
 it('rehearses a complete local package in isolation and rejects a mismatched nested owner',async()=>{
  const owner=crypto.randomUUID(),serverId='local';
  const data={accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]};
@@ -17,4 +19,32 @@ it('rehearses a complete local package in isolation and rejects a mismatched nes
  const store=new RecoveryGenerations(owner,serverId);const other=crypto.randomUUID();const foreign=new RecoveryGenerations(other,serverId);
  try{const saved=await store.stage(valid);expect((await store.stage(valid)).id).toBe(saved.id);expect(await store.read(saved.id)).toBe(valid);expect(await foreign.list()).toHaveLength(0);await expect(foreign.read(saved.id)).rejects.toThrow();await expect(foreign.remove(saved.id)).rejects.toThrow();await expect(store.stage(valid.replace('atlas-budget-v2','bad'))).rejects.toThrow();expect(await store.list()).toHaveLength(1);await store.remove(saved.id);expect(await store.list()).toHaveLength(0);}finally{store.close();foreign.close();}
  await expect(rehearseRecovery(await createBackupPackage(owner,serverId,{...sections,finance:serializeLocalBackup(data,other)}),owner,serverId)).rejects.toThrow(/incompatível/);
+});
+
+it('seleciona e reverte gerações atomicamente apenas no laboratório, com valores exatos e isolamento',async()=>{
+ const owner=crypto.randomUUID(),server='local';
+ const state=recoveryFixture(owner);
+ const empty={accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]};
+ const liability={format:'atlas-liabilities-local',version:1,ownerId:owner,serverId:server,records:[]};
+ const bank={format:'atlas-bank-reconciliation',version:1,ownerId:owner,serverId:server,rows:[]};
+ const sections={finance:serializeLocalBackup(empty,owner),liabilities:JSON.stringify({...liability,integritySha256:await jsonDigest(liability)}),budget:null,localBudget:'{"format":"atlas-budget-v2","localHistory":[]}',bankReconciliations:JSON.stringify({...bank,integritySha256:await jsonDigest(bank)}),assets:'[]',billPayments:'[]'};
+ const store=new RecoveryGenerations(owner,server),other=new RecoveryGenerations(crypto.randomUUID(),server);
+ try{
+  const first=await store.stage(await createBackupPackage(owner,server,sections));
+  const second=await store.stage(await createBackupPackage(owner,server,{...sections,finance:serializeLocalBackup(state,owner)}));
+  expect(await store.selection()).toBeNull();
+  await store.select(first.id);await store.select(second.id);
+  expect((await store.selection())?.current.summary.totalCents).toBe(calculateAvailabilityBalances(state).totalCents.toString());
+  expect((await store.selection())?.previous?.id).toBe(first.id);
+  await expect(other.select(first.id)).rejects.toThrow();
+  await expect(store.select(crypto.randomUUID())).rejects.toThrow();
+  expect((await store.selection())?.current.id).toBe(second.id);
+  await expect(store.remove(first.id)).rejects.toThrow();
+  await store.rollback();expect((await store.selection())?.current.id).toBe(first.id);
+  const reopened=new RecoveryGenerations(owner,server);
+  try{expect((await reopened.selection())?.previous?.id).toBe(second.id);}finally{reopened.close();}
+  expect(await other.selection()).toBeNull();
+  await store.clearSelection();expect(await store.selection()).toBeNull();
+  await store.remove(first.id);await store.remove(second.id);
+ }finally{store.close();other.close();}
 });
