@@ -1,0 +1,11 @@
+# Encerramento operacional do Atlas
+Versão 0.11.45 publicada (1799cce; Pages #104), com CI #366/#433. Candidato 0.11.46: relatório mensal ampliado e migração Realtime em CI. Não confundir mês encerrado no calendário com bloqueio contábil.
+## Critérios que ainda dependem de homologação
+1. PC e Android, mesma conta Google, sem limpar dados: conferir contas, saldos e extrato, testar nova alteração sintética em ambiente isolado, retorno da conexão e igualdade de registros.
+2. Pluggy: função ativa com JWT e gate instalado; configurar secrets no painel privado de produção, sem copiar valores ao repositório; validar consulta real e item autorizado, somente então avaliar ativar atualização automática.
+3. I4: exportar pacote protegido e ensaiar em base temporária; conferir todos os módulos. Substituição global requer protocolo de geração do servidor, rollback e proteção de cliente antigo. Não ativar por atalho.
+4. Realtime: testar migração com simulador SQL em CI, depois homologar em staging (isolamento, perda/reconexão, falha de broadcast). Não ativar flag em produção antes de comprovar RLS e testes reais. Polling de 10 segundos permanece.
+5. Supabase: manter grants existentes; revisitar advisors de SECURITY DEFINER, proteção de senhas vazadas e divergências no histórico de migrações. Nunca db push em produção sem revisão.
+6. PR #29: polling/foco e importação idempotente com teste incorporados em #54, Web Locks incorporado em #55. A documentação histórica não prevalece sobre o estado vigente.
+7. Backup automático: não persistir senha ou chave para simular proteção; requer escolha de armazenamento, desbloqueio e política de retenção. Cópia manual protegida já funciona.
+Não declarar 0.12.0 estável antes dos critérios essenciais. Relatórios e lembretes existentes não exigem duplicação de funcionalidades.

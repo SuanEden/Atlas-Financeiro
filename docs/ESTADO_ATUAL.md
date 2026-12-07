@@ -1,3 +1,8 @@
+## Candidato 0.11.46 — fechamento mensal e preparação Realtime
+Relatório mensal existente ampliado com saldo contábil reconstruído na data de corte, cobertura de conciliação, investimentos/aportes/resgates e exportação JSON de centavos exatos. Sem bloqueio de mês ou escrita financeira. Notificações de vencimento e exportação de calendário já existentes. Migração Realtime recuperada do PR #28 e adaptada para falha não bloquear recibos, com teste SQL de infraestrutura simulada; não aplicada a ambientes hospedados. Roteiro final e limites em HOMOLOGACAO_FINAL_20261207.md. Base 0.11.45 publicada (1799cce, Pages #104). PR #29 incorporado por diferença em #54 e #55.
+
+---
+
 ## Candidato 0.11.45 — consolidação final e proteção de cópias
 Recuperação I3 exige Web Locks no navegador, preservando os dados quando a coordenação entre abas não está disponível. Extrato usa pesquisa diferida, índices locais e visualização incremental de 80 movimentos sem truncar o conjunto de dados; recuperação do PR #32. Testes de navegador verificam exportação criptografada, recusa de senha incorreta e abertura do arquivo.
 Diagnóstico somente leitura da estrutura financeira e fila local, indicação de rede do navegador e armazenamento; histórico de versões na Central de dados. Pacote consolidado com exportação/importação criptografada AES-256-GCM/PBKDF2-SHA256 600 mil iterações, senha nunca persistida, validação de proprietário e servidor antes de disponibilizar módulos. Não automatiza backup sem senha, não substitui a base ativa. Base 0.11.44 publicada (3e150f9, Pages #103 e CI #431 aprovadas). Pendências: homologação real PC/Android/Pluggy, I4 global, Realtime produção e revisão PRs/migrações. Sem alteração remota de dados.
