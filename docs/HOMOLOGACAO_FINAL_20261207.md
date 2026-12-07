@@ -28,3 +28,7 @@ Migração de barreira por proprietário: congelamento/aborto por operador admin
 
 ### Proteção do cliente durante preparação I4
 O readiness aceita recoveryFrozen somente booleano e não aceita congelamento simultâneo com envio habilitado. Uma confirmação de congelamento bloqueia a edição local, a transmissão e desmonta o workspace, incluindo módulos auxiliares; o bloqueio conhecido persiste após expiração/reabertura e se propaga via evento de armazenamento. Somente readiness verificado com recoveryFrozen=false libera esse bloqueio (servidores antigos sem campo não o liberam). O servidor continua responsável por rejeitar clientes antigos/offline que ainda desconheçam o congelamento. Nenhuma ativação global foi adicionada.
+
+### Realtime: alternativa CDC
+A documentação oficial de Postgres Changes confirma a aplicação da RLS aos INSERT/UPDATE e a exceção de DELETE. O script `ops/sql/staging_realtime_sync_heads.sql` só altera a publicação vazia (ou aceita o estado final exato), exclui DELETE/TRUNCATE e inclui exclusivamente user_id/revision de sync_heads. Não concede novos privilégios. O cliente usa Postgres Changes com JWT e filtro por proprietário, apenas em staging opt-in. Teste unitário simula evento válido, proprietário divergente, payload inválido e encerramento. Ainda é necessário testar entrega real entre dois navegadores e isolamento de outra identidade. A sincronização por polling permanece como fallback.
+Fonte: https://supabase.com/docs/guides/realtime/postgres-changes

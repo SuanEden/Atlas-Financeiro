@@ -301,3 +301,6 @@ Clonar o GitHub e selecionar `codex/incremento-3-local-foundation`. Ler AGENTS, 
 Com Node >=22.12 e Edge instalado, entrar em `app/`, executar `npm ci` e `npm run check`. Desenvolvimento: `npm run dev` em `http://127.0.0.1:5173`. Produção local: `npm run build`, depois `npm run preview` em `http://127.0.0.1:4173`. As origens/perfis têm bases distintas. Para conferir a recuperação, usar somente arquivo sintético em perfil vazio; não apagar perfis pessoais.
 
 Próximo lote autorizado: completar contratos/RPCs/protocolo e testes locais antes de abrir escrita, seguindo [PROXIMA_ETAPA.md](PROXIMA_ETAPA.md). Próximas ações do usuário e limites estão em [PENDENCIAS_INCREMENTO_3.md](PENDENCIAS_INCREMENTO_3.md). I4 continua sem início automático.
+
+## Alternativa Realtime em homologação (candidato)
+Cliente CDC opt-in, somente INSERT/UPDATE da tabela atlas_private.sync_heads, com JWT, filtro do proprietário e RLS. Notificações apenas disparam consulta autenticada; polling continua. Script operacional restrito à publicação vazia de staging, sem DELETE/TRUNCATE; não ativar produção sem teste WebSocket e isolamento de identidades reais. O Broadcast anterior continua protegido contra falhas de partições.

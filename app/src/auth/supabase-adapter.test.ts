@@ -131,3 +131,28 @@ it('valida estado de recuperação e não trata bloqueio temporário como revoga
  }
  expect(mapRemoteError({code:'42501',message:'RECOVERY_WRITE_FROZEN'}).reason).toBe('retry_later');
 });
+
+it('CDC opt-in escuta somente INSERT/UPDATE do cabeçalho do proprietário; evento é apenas aviso',async()=>{
+ const f=sdk(),token='synthetic-cdc-session';
+ const subscriptions:{type:string;filter:Record<string,unknown>;callback:(value:{new:Record<string,unknown>})=>void}[]=[];
+ let status:((value:string)=>void)|undefined;
+ const channel={on:vi.fn((type:string,filter:Record<string,unknown>,callback:(value:{new:Record<string,unknown>})=>void)=>{subscriptions.push({type,filter,callback});return channel;}),subscribe:vi.fn((callback:(value:string)=>void)=>{status=callback;return channel;})};
+ const client={...f.client,auth:{...f.client.auth,getSession:vi.fn(async()=>({data:{session:{user:f.user,access_token:token}},error:null}))},realtime:{setAuth:vi.fn(async()=>{})},channel:vi.fn(()=>channel),removeChannel:vi.fn(async()=>{})};
+ const adapter=adapterFromClient(client as unknown as Parameters<typeof adapterFromClient>[0],'https://staging.example.invalid',()=>{},'/api/pluggy',undefined,false,true,'postgres_changes');
+ const hint=vi.fn();
+ const wrong=adapter.transport.watchRevisions!(crypto.randomUUID(),hint);
+ await Promise.resolve();wrong();expect(client.channel).not.toHaveBeenCalled();
+ const stop=adapter.transport.watchRevisions!(f.user.id,hint);
+ await vi.waitFor(()=>expect(subscriptions).toHaveLength(2));
+ expect(client.realtime.setAuth).toHaveBeenCalledWith(token);
+ expect(subscriptions.map(({type,filter})=>({type,filter}))).toEqual(['INSERT','UPDATE'].map(event=>({type:'postgres_changes',filter:{schema:'atlas_private',table:'sync_heads',filter:'user_id=eq.'+f.user.id,event}})));
+ status?.('SUBSCRIBED');
+ subscriptions[0]!.callback({new:{user_id:f.user.id,revision:1}});
+ subscriptions[1]!.callback({new:{user_id:f.user.id,revision:'2'}});
+ subscriptions[1]!.callback({new:{user_id:crypto.randomUUID(),revision:'3'}});
+ subscriptions[1]!.callback({new:{user_id:f.user.id,revision:'bad'}});
+ subscriptions[1]!.callback({new:{user_id:f.user.id,revision:NaN}});
+ expect(hint).toHaveBeenCalledTimes(3);expect(f.rpc).not.toHaveBeenCalled();
+ stop();subscriptions[1]!.callback({new:{user_id:f.user.id,revision:4}});
+ expect(hint).toHaveBeenCalledTimes(3);expect(client.removeChannel).toHaveBeenCalledWith(channel);
+});

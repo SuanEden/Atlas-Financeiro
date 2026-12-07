@@ -58,11 +58,11 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
   const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
   // Only the isolated staging environment may opt in until server-side isolation and commit are homologated.
   const realtimeEnabled=config.serverId==='eiqsrredrboxxhxwibyy.supabase.co'&&import.meta.env.VITE_ATLAS_REALTIME==='1'&&!localMode;
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled);
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled,'postgres_changes');
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false):{auth:AuthPort;transport:SyncTransport} {
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false,realtimeMode:'broadcast'|'postgres_changes'='broadcast'):{auth:AuthPort;transport:SyncTransport} {
   const callback=new URL(new URL(origin).hostname.endsWith('.github.io')?import.meta.env.BASE_URL:'/auth/callback',origin);
   if(localMode)callback.searchParams.set('local','1');
   const callbackUrl=callback.href;
@@ -196,10 +196,28 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(stopped||error||session?.user.id!==owner||!session.access_token)return;
       await client.realtime.setAuth(session.access_token);
       if(stopped)return;
-      channel=client.channel('atlas:revision:'+owner,{config:{private:true}});
-      channel.on('broadcast',{event:'revision_changed'},({payload})=>{
-        if(!stopped&&typeof payload?.revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(payload.revision))onHint();
-      }).subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      if(realtimeMode==='postgres_changes'){
+        // CDC only: the owner-restricted sync head contains no financial records.
+        // The subscription uses an authenticated JWT and RLS, not Broadcast.
+        channel=client.channel('atlas:sync-head:'+owner);
+        const filter={schema:'atlas_private',table:'sync_heads',filter:'user_id=eq.'+owner};
+        const changed=(event:{new:Record<string,unknown>})=>{
+          const row=event.new;
+          if(stopped||!row||row.user_id!==owner)return;
+          const revision=row.revision;
+          // Do not interpret or apply the payload as a financial operation.
+          if((typeof revision==='number'&&Number.isSafeInteger(revision)&&revision>=0)||
+             (typeof revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(revision)))onHint();
+        };
+        channel.on('postgres_changes',{...filter,event:'INSERT'},changed)
+          .on('postgres_changes',{...filter,event:'UPDATE'},changed)
+          .subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      }else{
+        channel=client.channel('atlas:revision:'+owner,{config:{private:true}});
+        channel.on('broadcast',{event:'revision_changed'},({payload})=>{
+          if(!stopped&&typeof payload?.revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(payload.revision))onHint();
+        }).subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      }
     })().catch(()=>{/* Polling and focus remain authoritative and available. */});
     return ()=>{stopped=true;if(channel)void client.removeChannel(channel).catch(()=>{});};
   };
