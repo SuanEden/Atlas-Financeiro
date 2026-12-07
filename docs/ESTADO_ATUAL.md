@@ -1,3 +1,8 @@
+## Candidato 0.11.48 — últimos PRs legados
+Biblioteca de categorias com prévia de itens existentes/ausentes, verificação de duplicidade e confirmação. Realtime: staging recebeu patch não bloqueante 20261207164039 e política por tópico/linha 20261207164357. Teste SQL real com duas identidades sintéticas em transação revertida, usando partição histórica, passou; zero registros sintéticos restantes. A partição atual de Realtime não existe em staging, portanto envio WebSocket real não homologado. Não ativar Realtime em produção. 10 PRs antigos encerrados; #36/#38 ainda em revisão. Base 0.11.47 integrada em f691553.
+
+---
+
 ## Candidato 0.11.47 — consolidação I3
 Diagnóstico de associação com proteção de leituras obsoletas e opções condicionadas ao estado local; erros de sincronização sanitizados por etapa; redução de republicação de projeções inalteradas sem reduzir polling. Testes de não-regressão, proteção contra segundo bootstrap e divergência de origem. Consolidação por diferença documentada. Base 0.11.46 integrada em bfeec9d. Não altera produção SQL nem registros financeiros.
 

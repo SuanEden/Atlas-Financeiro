@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {categoryLibrary,resolveLibrarySelection,findLibraryMatch,toggleLibrarySelection} from './category-library';
+import {categoryLibrary,resolveLibrarySelection,findLibraryMatch,toggleLibrarySelection,previewCategoryLibrary} from './category-library';
 import type {LocalFinancialState} from '../domain';
 const state:LocalFinancialState={accounts:[],events:[],settlements:[],postings:[],outbox:[],categories:[{id:'parent',userId:'owner',name:'  ALIMENTAÇÃO ',kind:'expense'}]};
 describe('biblioteca de categorias',()=>{
@@ -20,4 +20,13 @@ describe('biblioteca de categorias',()=>{
   expect(categoryLibrary.some(t=>t.name==='Pagamento de fatura')).toBe(false);
  });
  it('rejeita seleção desconhecida',()=>expect(()=>resolveLibrarySelection(['invalid'])).toThrow());
+});
+
+it('prévia distingue reutilização, subcategoria ausente e pai ainda não criado',()=>{
+ const child=categoryLibrary.find(t=>t.name==='Mercado')!;
+ expect(previewCategoryLibrary(state,[child.key]).map(r=>[r.name,r.existingId])).toEqual([['Alimentação','parent'],['Mercado',null]]);
+ const complete={...state,categories:[...state.categories,{id:'child',userId:'owner',name:'Mercado',kind:'expense' as const,parentId:'parent'}]};
+ expect(previewCategoryLibrary(complete,[child.key]).map(r=>r.existingId)).toEqual(['parent','child']);
+ expect(previewCategoryLibrary({...complete,categories:[]},[child.key]).every(r=>r.existingId===null)).toBe(true);
+ expect(()=>previewCategoryLibrary({...state,categories:[...state.categories,{...state.categories[0]!,id:'duplicate'}]},[child.key])).toThrow(/duplicidade/);
 });

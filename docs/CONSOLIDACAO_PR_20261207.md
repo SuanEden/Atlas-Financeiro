@@ -1,3 +1,8 @@
+# Consolidação atualizada — 07/12/2026
+Dos 12 PRs antigos abertos no início desta rodada, dez foram encerrados por substituição: #7, #39, #5, #28, #37, #33, #35, #31, #32 e #34. Evidências registradas individualmente nos PRs. #36: prévia idempotente e confirmação recuperadas neste candidato. #38: revisar configuração privada de conexões. A base 0.11.47 foi integrada (f691553, CI #369/#438). Nenhum PR cumulativo antigo foi mesclado integralmente.
+
+---
+
 # Revisão dos 12 PRs antigos — 07/12/2026
 Base 0.11.46 (bfeec9d); revisão das descrições e diffs cumulativos.
 | PR | Encaminhamento |

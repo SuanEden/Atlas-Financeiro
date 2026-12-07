@@ -9,3 +9,6 @@ Versão 0.11.45 publicada (1799cce; Pages #104), com CI #366/#433. Candidato 0.1
 6. PR #29: polling/foco e importação idempotente com teste incorporados em #54, Web Locks incorporado em #55. A documentação histórica não prevalece sobre o estado vigente.
 7. Backup automático: não persistir senha ou chave para simular proteção; requer escolha de armazenamento, desbloqueio e política de retenção. Cópia manual protegida já funciona.
 Não declarar 0.12.0 estável antes dos critérios essenciais. Relatórios e lembretes existentes não exigem duplicação de funcionalidades.
+
+## Atualização Realtime de homologação
+Staging: função não bloqueante aplicada sob 20261207164039; política de linha/tópico sob 20261207164357. Catálogo: trigger ativo, função não executável por anon/authenticated. Teste real da RLS com mensagens sintéticas em partição histórica, duas identidades, transação revertida, zero registros remanescentes. O serviço não possui partições atuais (só novembro de 2026), portanto envio realtime.send com data atual não produziu a mensagem de teste. Não criar partição de serviço manualmente nem declarar teste WebSocket aprovado. Produção segue polling.
