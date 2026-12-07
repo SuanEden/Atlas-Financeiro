@@ -28,6 +28,9 @@ export class RemoteController {
   #verification:Promise<void>|undefined;
   #generation=0;
   #localMutation=0;
+  // Last state reported to subscribers, not the state at the start of a poll:
+  // another tab may already have committed changes before this round.
+  #publishedProjection:string|undefined;
   #syncing:Promise<SyncResult>|undefined;
   #disposed=false;
   #handlingCallback=false;
@@ -270,10 +273,13 @@ export class RemoteController {
         if(result==='login_required')this.policy.expire();
         if(result==='access_denied')this.policy.deny();
         const incompatiblePending=latestState.pending.some((row)=>row.status==='pending'&&!isI3SchemaCompatible(row.envelope,this.policy.snapshot.serverSchemaVersion));
-        const notice=incompatiblePending?'A cópia local contém recorrências ou conciliações ainda não suportadas pelo esquema remoto. A sincronização permanece pendente até uma migração versionada do servidor; não considere estes dados replicados. A cópia local e as pendências continuam preservadas.':syncMessage(result,latestState.meta.binding==='active');
-        this.publish({dataRevision:this.#snapshot.dataRevision+1,notice,syncConfirmed:result==='synced'&&latestState.meta.binding==='active'&&!latestState.pending.some(row=>row.status!=='resolved')&&mutation===this.#localMutation});
+        const notice=incompatiblePending?'A cópia local contém recorrências ou conciliações ainda não suportadas pelo esquema remoto. A sincronização permanece pendente até uma migração versionada do servidor; não considere estes dados replicados. A cópia local e as pendências continuam preservadas.':result==='retry_later'&&this.#engine.lastFailureStage?syncStageMessage(this.#engine.lastFailureStage):syncMessage(result,latestState.meta.binding==='active');
+        const version=syncProjectionVersion(latestState);
+        const changed=version!==this.#publishedProjection;
+        this.#publishedProjection=version;
+        this.publish({...(changed?{dataRevision:this.#snapshot.dataRevision+1}:{}),notice,syncConfirmed:result==='synced'&&latestState.meta.binding==='active'&&!latestState.pending.some(row=>row.status!=='resolved')&&mutation===this.#localMutation});
         return result;
-      } catch {this.publish({syncConfirmed:false,notice:'A sincronização precisa de conferência. Os registros, a origem e as pendências foram preservados.'});return 'retry_later';}
+      } catch(reason) {this.#publishedProjection=undefined;this.publish({syncConfirmed:false,notice:safeAssociationFailureMessage(reason)});return 'retry_later';}
       finally {this.publish({syncing:false});}
     })().finally(()=>{this.#syncing=undefined;});return this.#syncing;
   }
@@ -360,7 +366,7 @@ export class RemoteController {
   private async openStore() {
     const owner=this.policy.snapshot.userId;if(!owner)return;
     if(this.#store?.userId!==owner) {
-      const previous=this.#store;this.#store=new LocalSyncStore(owner,this.serverId,this.deviceNamespace);
+      const previous=this.#store;this.#publishedProjection=undefined;this.#store=new LocalSyncStore(owner,this.serverId,this.deviceNamespace);
       this.#engine=new SyncEngine(this.#store,this.transport,()=>this.policy.snapshot);
       // Old handles are closed only after their pending IDB transaction can settle; namespaces remain on disk.
       previous?.close();
@@ -369,6 +375,7 @@ export class RemoteController {
   }
   private publish(patch:Partial<RemoteSnapshot>) {
     const session=this.policy.snapshot;
+    if((patch.dataRevision!==undefined&&patch.syncConfirmed===undefined)||session.epoch!==this.#snapshot.session.epoch||this.#store!==this.#snapshot.store)this.#publishedProjection=undefined;
     const invalidated=session.epoch!==this.#snapshot.session.epoch||!session.onlineVerified||this.#store!==this.#snapshot.store||patch.dataRevision!==undefined;
     const syncConfirmed=session.onlineVerified&&(patch.syncConfirmed??(!invalidated&&this.#snapshot.syncConfirmed));
     this.#snapshot={...this.#snapshot,...patch,session,store:this.#store,syncConfirmed};
@@ -380,4 +387,18 @@ function syncMessage(result:SyncResult,active:boolean):string {
   return result==='synced'||(result==='unassociated'&&active)?'Alterações confirmadas até a última revisão recebida.':{
     offline:'Sem conexão. Os registros locais e as pendências foram preservados.',login_required:'Entre novamente antes de sincronizar.',access_denied:'O acesso remoto foi bloqueado. Dados locais preservados.',quota:'O serviço atingiu um limite. As pendências foram preservadas; não ative plano pago.',retry_later:'Não foi possível confirmar tudo. Tente novamente mais tarde.',conflict:'Há alterações para revisar antes de continuar.',unassociated:'A associação inicial ainda não foi concluída.',synced:'',
   }[result];
+}
+
+function syncProjectionVersion(state:Awaited<ReturnType<LocalSyncStore['read']>>):string {
+ return JSON.stringify([state.meta.cursor,state.meta.binding,state.receipts.length,state.pending.map(row=>[row.id,row.status,row.digest,row.error])]);
+}
+function syncStageMessage(stage:'read'|'validate'|'send'):string {
+ return {read:'A consulta das revisões no servidor falhou. A base local e as pendências foram preservadas.',validate:'A conferência de uma revisão ou recibo não foi concluída. Confira a cópia local antes de continuar.',send:'O envio não pôde ser confirmado. A operação original foi preservada para retomada.'}[stage];
+}
+function safeAssociationFailureMessage(reason:unknown):string {
+ if(reason instanceof Error){
+  if(reason.message==='Confirmação da associação ausente.')return 'O recibo da associação ainda não foi confirmado. Não inicie outra base.';
+  if(reason.message==='A origem ativa mudou.'||reason.message.startsWith('A origem mudou ou o recibo ainda não foi conferido.'))return 'A origem local não corresponde à cópia que iniciou a associação. Preserve as duas bases para conferência.';
+ }
+ return 'A sincronização precisa de conferência. Os registros, a origem e as pendências foram preservados.';
 }
