@@ -35,6 +35,19 @@ test('Atlas Glass: tokens e dimensões consistentes em todas as áreas, nos dois
   await open('Início','Visão geral');
   await expect(page.locator('.money-summary > div').first()).toHaveCSS('border-radius','18px');
   await expect(page.locator('.money-summary > div').first()).toHaveCSS('background-image',/linear-gradient/);
+  await expect(page.locator('.money-summary > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  if(mobile){
+   const viewport=page.viewportSize()!;
+   for(const width of [320,360,390,430]){
+    await page.setViewportSize({width,height:viewport.height});
+    const rail=page.locator('.money-summary');
+    const bounds=await rail.evaluate(el=>({right:el.getBoundingClientRect().right,width:document.documentElement.clientWidth,documentWidth:document.documentElement.scrollWidth,scrollable:el.scrollWidth>el.clientWidth}));
+    expect(bounds.right).toBeLessThanOrEqual(bounds.width+1);
+    expect(bounds.documentWidth).toBeLessThanOrEqual(bounds.width+1);
+    expect(bounds.scrollable).toBe(true);
+   }
+   await page.setViewportSize(viewport);
+  }
   await open(mobile?'Extrato':'Movimentações','Movimentações');
   await open('Contas','Contas');
   await page.getByRole('button',{name:'Nova conta'}).click();
@@ -44,6 +57,9 @@ test('Atlas Glass: tokens e dimensões consistentes em todas as áreas, nos dois
   await expect(dialog).toHaveCount(0);
   await open('Investimentos','Investimentos');
   await open('Planejamento','Planejamento financeiro');
+  const planningCard=page.locator('#planning-panel-overview > section[aria-labelledby="planning-summary-title"] > .forecast-grid > div').first();
+  await expect(planningCard).toHaveCSS('background-image',/linear-gradient/);
+  await expect(planningCard).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await open('Categorias','Categorias');
   await open('Bancos','Bancos conectados');
   await open('Central de dados','Central de dados');

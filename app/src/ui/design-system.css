@@ -119,7 +119,10 @@ body {background:var(--scroll-track)}
   .dashboard-alerts,.dashboard-quality-count,.insight-prompt,.empty-panel,.compact-empty,
   .mobile-cloud-controls,.atlas-skeleton-grid > div
 ) {
-  background:var(--atlas-glass);border-color:var(--line);color:var(--ink);
+  background:var(--atlas-glass);
+  /* Nontransparent fallback under the translucent gradient, including planning cards. */
+  background-color:color-mix(in srgb,var(--surface) 60%,transparent);
+  border-color:var(--line);color:var(--ink);
   border-radius:var(--atlas-radius-card);box-shadow:var(--atlas-shadow);
 }
 .app-shell[data-theme] :is(.money-summary > div:last-child,.money-summary > div:first-child) {border-color:var(--line)}
@@ -220,6 +223,14 @@ body {background:var(--scroll-track)}
   .app-shell[data-theme] .topbar {height:65px}
   .app-shell[data-theme] .icon-button {width:40px;height:40px}
   .app-shell[data-theme] :is(.money-summary,.flow-band,.forecast-grid) {gap:8px}
+  /* The swipeable rail extends only into the actual shared page gutter.
+     Keep overflow local to the rail; never hide overflow on the document. */
+  .app-shell[data-theme] .money-summary {
+    width:calc(100% + var(--atlas-page-gutter));
+    margin-right:calc(-1 * var(--atlas-page-gutter));
+    padding-right:var(--atlas-page-gutter);
+    min-width:0;
+  }
   .app-shell[data-theme] :is(.stack-form,.transaction-form,.liability-form,.planning-grid) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea) {font-size:16px}
   .app-shell[data-theme] :is(.dialog-sheet,.dialog-sheet--wide) {border-radius:var(--atlas-radius-dialog) var(--atlas-radius-dialog) 0 0}
   .app-shell[data-theme] .dialog-sheet:has(.atlas-share-content) {border-radius:var(--atlas-radius-dialog)}

@@ -8,3 +8,6 @@ Fonte canônica: app/src/ui/design-system.css, carregada depois dos estilos lega
 
 ## Validação
 Testes Playwright para ambos os temas, navegação, diálogos e ausência de overflow; captura do dashboard anexada à execução. Regressão completa e inspeção visual ainda necessárias antes da publicação. O tema de acesso mantém a arte GIF original e paleta escura independente da preferência de interface. Nenhuma mudança nas migrações, autorização ou dados financeiros.
+
+### Correção da primeira validação
+A execução 47906895862 aprovou 86 testes de navegador, ignorou 4 e encontrou 4 falhas: duas asserções de fundo no planejamento e duas regressões de largura a 430px. Fundo translúcido explícito sob os degradês e extensão do carrossel vinculada ao token de gutter corrigem as causas. Testes antigos mantidos; nova cobertura verifica 320/360/390/430px e fundo dos cartões nos dois temas. Nova validação necessária.
