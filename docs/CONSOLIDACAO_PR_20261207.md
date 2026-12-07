@@ -1,3 +1,8 @@
+# Encerramento dos 17 PRs legados — 07/12/2026
+PRs #36 e #38 encerrados após integração da 0.11.48 (daee278), CI #371/#441 aprovadas, gateway atualizado com JWT obrigatório nos dois ambientes. 17 de 17 PRs legados encerrados por substituição ou consolidação por diferença. Pendências operacionais permanecem em HOMOLOGACAO_FINAL_20261207.md, não são resolvidas pelo fechamento dos PRs.
+
+---
+
 # Consolidação atualizada — 07/12/2026
 Dos 12 PRs antigos abertos no início desta rodada, dez foram encerrados por substituição: #7, #39, #5, #28, #37, #33, #35, #31, #32 e #34. Evidências registradas individualmente nos PRs. #36: prévia idempotente e confirmação recuperadas neste candidato. #38: configuração privada de conexões recuperada neste candidato, endpoint connections autenticado, descoberta dinâmica nos cartões e bancos e adaptador Node compartilhado com Edge. Testes e publicação pendentes. A base 0.11.47 foi integrada (f691553, CI #369/#438). Nenhum PR cumulativo antigo foi mesclado integralmente.
 

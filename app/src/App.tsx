@@ -22,6 +22,8 @@ import {
 import { useRef, useState, type ReactNode } from 'react';
 import { refreshAtlas } from './pwa/refresh';
 import {DiagnosticsPanel} from './ui/DiagnosticsPanel';
+import {AutomaticBackupPanel} from './ui/AutomaticBackupPanel';
+import {serializeLocalBackup} from './backup/local-backup';
 import {
   createAccountCommand,
   createCategoryCommand,
@@ -250,6 +252,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             </div> : null}
           </>
         )}
+        <AutomaticBackupPanel key={(serverId??'local')+':'+userId} owner={userId} server={serverId??'local'} visible={page==='backup'&&!loading} disabled={loading||busy||syncing||!!modal||refreshing} finance={async()=>exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),JSON.parse(localStorage.getItem('atlas:pluggy-mappings:v1:'+userId)??'{}'))} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
       </section>
 
       <nav className="bottom-nav" aria-label="Navegação móvel">

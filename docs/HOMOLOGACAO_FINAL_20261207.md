@@ -12,3 +12,7 @@ Não declarar 0.12.0 estável antes dos critérios essenciais. Relatórios e lem
 
 ## Atualização Realtime de homologação
 Staging: função não bloqueante aplicada sob 20261207164039; política de linha/tópico sob 20261207164357. Catálogo: trigger ativo, função não executável por anon/authenticated. Teste real da RLS com mensagens sintéticas em partição histórica, duas identidades, transação revertida, zero registros remanescentes. O serviço não possui partições atuais (só novembro de 2026), portanto envio realtime.send com data atual não produziu a mensagem de teste. Não criar partição de serviço manualmente nem declarar teste WebSocket aprovado. Produção segue polling.
+
+## Atualização 0.11.49 (candidato)
+Backup automático protegido local enquanto a sessão está aberta e visível, opt-in por sessão, até três cópias, senha nunca persistida, sem chave de recuperação remota. Guardar cópias externas. Teste físico: ativar, baixar, recarregar (pausa esperada), abrir pacote protegido e ensaiar em modo isolado. O backup não é transação simultânea de todos os módulos; restauração global de produção segue bloqueada.
+0.11.48: gateway atualizado e código conferido (produção v2, staging v3), PRs legados encerrados, sem credenciais reais conferidas.
