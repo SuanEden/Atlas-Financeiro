@@ -1,3 +1,6 @@
+## Candidato 0.11.53 — painel premium de movimentações
+Modelo 2 aprovado pelo proprietário: busca em largura integral, título e descrição, filtros abaixo e botão Limpar. Paleta e tokens originais. Mantém filtros e reset individual de mês; limpeza integral inclui grupo de revisão e paginação. Teste sintético de busca, filtros combinados, reset e layout em temas e larguras diferentes. CI pendente.
+
 ## Candidato 0.11.52 — acabamento CSS com identidade Atlas
 Correção explícita do escopo pelo proprietário: preservar as cores originais Noir/Daylight/Midnight e aproveitar o estilo/qualidade do HTML, sem copiar sua paleta. Restauração das cores de abertura, manifesto e scrollbar, organização em tokens/componentes e aprimoramento de foco, campos, estados de interação, superfícies e transições leves; manter regressões de responsividade e dados. CI pendente.
 

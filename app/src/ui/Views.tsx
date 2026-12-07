@@ -40,6 +40,8 @@ import {
   CreditCard,
   CalendarDays,
   PieChart,
+  Search,
+  RotateCcw,
 } from 'lucide-react';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
@@ -219,6 +221,10 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
   const [accountFilter,setAccountFilter]=useState('all');
   const [reviewOpen,setReviewOpen]=useState(initialReview);
   const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
+  const hasFilters=selectedMonth!=='all'||statusFilter!=='all'||categoryFilter!=='all'||accountFilter!=='all'||query!==''||!!groupFilter;
+  function clearFilters(){
+    setSelectedMonth('all');setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPageLimit({key:'',count:80});
+  }
   const queue=useMemo(()=>classificationQueue(state),[state]);
   const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
   const groups = useMemo(()=>groupMovementHistory(state.events),[state.events]);
@@ -260,14 +266,24 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
         {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setSelectedMonth('all');setQuery('');}}>Conferir grupo</button></article>)}</div>}
         <p className="form-note">A fila é de conferência. Para despesas realizadas/importadas, a reclassificação sem alterar o histórico de caixa ainda será implementada; não use edição ou estorno apenas para categorizar registros antigos.</p></>:null}
       </section>
-      <div className="movement-filters">
-        <label>Período <input aria-label="Filtrar movimentações por mês" type="month" value={selectedMonth === 'all' ? '' : selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || 'all')} /></label>
+      <section className="movement-filters movement-filters--premium" aria-labelledby="movement-filters-title">
+        <header className="movement-filter-header">
+          <h2 id="movement-filters-title">Encontrar movimentações</h2>
+          <p>Pesquise e refine seus lançamentos financeiros.</p>
+        </header>
+        <label className="movement-search">
+          <span className="sr-only">Buscar</span>
+          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por descrição, conta ou categoria..." /></span>
+        </label>
+        <div className="movement-filter-controls">
+        <label><span className="movement-filter-label">Período{selectedMonth==='all'?<small>Todos os meses</small>:null}</span><input aria-label="Filtrar movimentações por mês" type="month" value={selectedMonth === 'all' ? '' : selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || 'all')} /></label>
         <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
         <label>Categoria<select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option key={c.id} value={'category:'+c.id}>{c.name}</option>)}</select></label>
         <label>Conta<select aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        <label className="movement-search">Buscar<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Descrição, conta ou categoria" /></label>
-        {selectedMonth !== 'all' ? <button className="text-button" onClick={() => setSelectedMonth('all')}>Todos os meses</button> : null}
-      </div>
+          <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
+        </div>
+        {selectedMonth !== 'all' ? <button type="button" className="text-button movement-filter-month-reset" onClick={() => setSelectedMonth('all')}>Todos os meses</button> : null}
+      </section>
       {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
         <><p className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+Math.min(visibleCount,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(0,visibleCount).map(({ current: event, history, cancelled }) => (
