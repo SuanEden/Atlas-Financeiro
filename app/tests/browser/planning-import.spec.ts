@@ -32,7 +32,9 @@ test('arquivo de planejamento entra na área correta, sem importar como backup f
   await input.setInputFiles({name:'planejamento-protegido.json',mimeType:'application/json',buffer:Buffer.from(encrypted)});
   await expect(page.locator('.planning-record strong').getByText('Meta de teste importada',{exact:true})).toHaveCount(1);
   await page.reload();
-  await page.locator('.sidebar').getByRole('button',{name:'Plano pessoal'}).click();
+  await page.locator('.sidebar').getByRole('button',{name:'Planejamento',exact:true}).click();
+  await page.getByRole('tab',{name:'Organização',exact:true}).click();
+  await page.getByRole('tab',{name:'Metas e reservas',exact:true}).click();
   await expect(page.locator('.planning-record strong').getByText('Meta de teste importada', { exact: true })).toBeVisible();
 });
 
@@ -46,6 +48,6 @@ test('backup I2 rejeita arquivo de planejamento com orientação específica',as
   await page.getByLabel('Arquivo JSON de I2').setInputFiles({
     name:'atlas-planejamento.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))
   });
-  await expect(page.getByRole('alert')).toContainText('Mais → Plano pessoal → Importar cópia JSON');
+  await expect(page.getByRole('alert')).toContainText('Planejamento → Organização → Metas e reservas → Sincronização e cópias do planejamento');
   await expect(page.getByRole('button',{name:'Confirmar recuperação'})).toHaveCount(0);
 });

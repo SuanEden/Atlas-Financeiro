@@ -29,7 +29,7 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
       if(candidate && typeof candidate==='object' && (
         ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
         ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')
-      )) throw new Error('Este arquivo contém planejamento pessoal. Use Mais → Plano pessoal → Importar cópia JSON.');
+      )) throw new Error('Este arquivo contém planejamento pessoal. Use Planejamento → Organização → Metas e reservas → Sincronização e cópias do planejamento.');
       const copy = await validateSyncBackup(contents, userId, serverId);
       if (token !== request.current) return;
       if (copy.pending.length > 0) {

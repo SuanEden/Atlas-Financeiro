@@ -20,7 +20,8 @@ test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia c
  await page.getByRole('dialog').getByRole('button',{name:'Criar categoria',exact:true}).click();
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await navigate(page,'Planejamento');
- await page.getByRole('tab',{name:'Orçamento',exact:true}).click();
+ await page.getByRole('tab',{name:'Organização',exact:true}).click();
+ await page.getByRole('tab',{name:'Orçamentos',exact:true}).click();
  await expect(page.getByText('Histórico local recebido',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).expireAndDisconnect();});
  await expect(page.getByText('Cópia local · offline',{exact:true})).toBeVisible();
@@ -33,7 +34,8 @@ test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia c
  await page.reload();
  await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
  await navigate(page,'Planejamento');
- await page.getByRole('tab',{name:'Orçamento',exact:true}).click();
+ await page.getByRole('tab',{name:'Organização',exact:true}).click();
+ await page.getByRole('tab',{name:'Orçamentos',exact:true}).click();
  await expect(page.locator('.budget-pending')).toContainText('R$ 250,00');
  await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).reconnect();});
  await expect(page.locator('.budget-pending')).toHaveCount(0);

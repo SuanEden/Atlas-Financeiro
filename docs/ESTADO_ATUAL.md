@@ -1,3 +1,15 @@
+## Revisão de navegação 0.11.36 — 07/12/2026
+Por decisão do usuário, Planejamento unificado em quatro grupos com subabas; removidas as páginas redundantes Nexos e Plano pessoal; Nexo Tasks permanece externo. Alertas financeiros passam ao dashboard. Os históricos de metas e anotações são exibidos na mesma seção sem fusão ou migração de dados. Importação do planejamento acessível pela Central de dados. Novo commit exige CI completa antes de promover.
+
+---
+
+## Incremento candidato 0.11.36 — 07/12/2026
+Dashboard desktop em duas colunas a partir de 1200 px, preservando indicadores e estúdio de gráficos; Nexos gera prioridades de ação a partir do livro-caixa, sem replicar informações ao Nexo Tasks. O repositório Nexo Tasks usa Apps Script com acesso MYSELF, sem API pública autenticada disponível. Não flexibilizar acesso; integração remota requer contrato de autenticação próprio.
+
+A versão 0.11.35 foi integrada na main via PR #45 (f35f6a0), após CI aprovada. Publicação acionada. I4: ensaio de orçamentos, referências ausentes reportadas e gerações isoladas com verificação de integridade, limite de três cópias, leitura e remoção explícitas. Sem troca de geração ativa ou sincronização de candidatos. A troca de geração global e homologação física continuam abertas.
+
+---
+
 ## Incremento candidato 0.11.35 — 07/12/2026
 
 PR #45: categorias com catálogo ampliado, filtros e sugestões explícitas; área Nexos com atalhos funcionais para revisão, planejamento, contas e central de dados; pacote de recuperação v2 com plano pessoal e ensaio de integridade sem tocar na base ativa; melhorias pontuais de layout desktop. O Nexo Tasks continua externo (sem API de tarefas ou compartilhamento de dados). O ensaio não valida orçamentos integralmente, não ativa gerações e não substitui restauração atômica I4. Sem alteração em produção.

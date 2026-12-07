@@ -1,3 +1,6 @@
+import {PersonalPlanning,type PersonalPlanningTab} from '../planning/PersonalPlanning';
+import type {PlanningCloudPort} from '../planning/cloud-model';
+import {financialActions} from '../application/nexos-actions';
 import type {AuxiliarySnapshotSyncView} from './use-auxiliary-sync';
 import {CompleteBackupPanel} from './CompleteBackupPanel';
 import {AssetPositionsPanel} from './AssetPositionsPanel';
@@ -66,15 +69,17 @@ interface DashboardProps {
   onAddTransaction: () => void;
   onNavigate: (page: Page) => void;
   onReviewExpenses?:()=>void;
+  onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses, integration=false }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false }: DashboardProps) {
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
   const [quickInsight, setQuickInsight] = useState<'expense'|'income'|'pending'>('expense');
   const period = financialMonthPeriod(`${selectedMonth}-01`);
   const cash = calculateCashTotals(state, period);
   const forecast = calculateFinancialForecast(state, selectedMonth, 6);
   const safe = calculateSafeSpend(state,today);
+  const actions=financialActions(state,today);
   const activeIds = activeEventIds(state);
   const uncategorized=state.events.filter(e=>activeIds.has(e.id)&&e.kind==='expense'&&!e.categoryId&&!e.recurrenceJson);
   const recent = [...state.events]
@@ -114,9 +119,9 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   });
 
   return (
-    <div className="page-content">
+    <div className="page-content dashboard-workspace">
       <PageHeading title="Visão geral" subtitle="Seu dinheiro, suas decisões. Tudo em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
-      <section className="balance-hero" aria-labelledby="balance-hero-title">
+      <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
           <span className="balance-hero-kicker"><span className="balance-hero-dot" />Seu dinheiro disponível</span>
           <h2 id="balance-hero-title">{freeComplete ? formatBRL(available) : 'Saldo a conciliar'}</h2>
@@ -125,13 +130,13 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><span className="balance-hero-symbol">A</span></div>
       </section>
-      <section className="flow-section safe-spend" aria-labelledby="safe-spend-title">
+      <section className="flow-section safe-spend dashboard-spending" aria-labelledby="safe-spend-title">
         <div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(safe.through)} · posição de {formatFinancialDate(safe.asOf)}</p><h2 id="safe-spend-title">Quanto posso gastar?</h2></div></div>
         <div className="forecast-grid"><MoneyStat label="Disponível imediato conciliado" value={safe.complete?formatBRL(safe.availableCents):'A conciliar'}/><MoneyStat label="Compromissos em aberto" value={safe.committedCents}/><MoneyStat label="Cobertura de reservas vinculadas" value={safe.reservedCoverageCents}/><MoneyStat label="Estimativa segura para gastar" value={safe.safeCents===undefined?'A conciliar':formatBRL(safe.safeCents)}/></div>
         {safe.shortfallCents!==undefined&&safe.shortfallCents>0n?<p className="warning-copy">Insuficiência prevista: {formatBRL(safe.shortfallCents)}.</p>:null}
         <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
       </section>
-      <section className="insight-prompt" aria-labelledby="insight-title">
+      <section className="insight-prompt dashboard-insight" aria-labelledby="insight-title">
         <div className="insight-prompt-heading"><span className="insight-prompt-spark" aria-hidden="true">✳</span><div><p className="section-kicker">SEU DINHEIRO EM FOCO</p><h2 id="insight-title">O que você quer entender?</h2><p>Explore respostas reais, calculadas a partir dos seus lançamentos.</p></div></div>
         <div className="insight-prompt-options" role="group" aria-label="Perguntas financeiras rápidas">
           <button type="button" aria-pressed={quickInsight==='expense'} onClick={()=>setQuickInsight('expense')}>Quanto gastei?</button>
@@ -162,7 +167,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       </section>
       <p className="dashboard-data-note">{integration ? `Cópia local · ${state.outbox.length} operações aguardando conferência. Mantenha um backup atualizado.` : `Dados neste dispositivo · ${state.outbox.length} operações aguardando sincronização. Faça backup regularmente.`}</p>
 
-      <section className="flow-section" aria-labelledby="flow-title">
+      <section className="flow-section dashboard-realized" aria-labelledby="flow-title">
         <div className="section-heading">
           <div><p className="section-kicker">{monthLabel(`${selectedMonth}-01`)}</p><h2 id="flow-title">Resultado realizado</h2></div>
           <label className="period-filter">Período <input aria-label="Mês do dashboard" type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || today.slice(0, 7))} /></label>
@@ -175,10 +180,11 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>
       </section>
 
-      {uncategorized.length>0?<section className="flow-section" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onReviewExpenses?onReviewExpenses():onNavigate('movements')}>Revisar movimentações</button></div><div className="forecast-grid"><MoneyStat label="Despesas ativas sem classificação" value={String(uncategorized.length)}/></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
+      {uncategorized.length>0?<section className="flow-section dashboard-quality" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onReviewExpenses?onReviewExpenses():onNavigate('movements')}>Revisar movimentações</button></div><div className="dashboard-quality-count"><strong>{uncategorized.length}</strong><span>Despesas ativas sem classificação</span></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
+      {actions.length&&onFinancialAction?<details className="dashboard-alerts"><summary>Pendências financeiras · {actions.length}</summary><div className="nexos-task-list">{actions.map(action=><article key={action.id}><div><strong>{action.title} · {action.count}</strong><small>{action.description}</small></div><button type="button" className="button button--secondary" onClick={()=>onFinancialAction(action.destination)}>Conferir</button></article>)}</div></details>:null}
       <FinanceCharts key={userId} ownerId={userId} state={state} month={selectedMonth} />
 
-      <section className="flow-section" aria-labelledby="forecast-title">
+      <section className="flow-section dashboard-forecast" aria-labelledby="forecast-title">
         <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
         <div className="forecast-grid">
           <MoneyStat label="Receitas previstas (caixa)" value={formatBRL(forecast.plannedIncomeCents)} />
@@ -490,23 +496,36 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode}) {
+export type PlanningSection='overview'|'budget'|'goals'|'cards'|'debt'|'recurrences'|'shared'|'forecast'|'rules'|'necessities'|'accounts';
+export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel,planningCloud,initialSection='overview',openBackup=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;planningCloud?:PlanningCloudPort;initialSection?:PlanningSection;openBackup?:boolean}) {
   const [month,setMonth]=useState(today.slice(0,7));
-  const tabs=[{id:'overview',label:'Visão geral',Icon:LayoutDashboard},{id:'budget',label:'Orçamento',Icon:PieChart},{id:'debt',label:'Dívidas',Icon:CalendarDays},{id:'cards',label:'Cartões',Icon:CreditCard},{id:'goals',label:'Metas',Icon:Target}] as const;
-  const [tab,setTab]=useState<(typeof tabs)[number]['id']>('overview');
+  const groups=[
+    {id:'overview',label:'Visão geral',Icon:LayoutDashboard,sections:[{id:'overview',label:'Resumo financeiro'}]},
+    {id:'organization',label:'Organização',Icon:PieChart,sections:[{id:'budget',label:'Orçamentos'},{id:'goals',label:'Metas e reservas'},{id:'rules',label:'Classificação'},{id:'necessities',label:'Necessidade das despesas'},{id:'accounts',label:'Preferências de conta'}]},
+    {id:'commitments',label:'Compromissos',Icon:CalendarDays,sections:[{id:'recurrences',label:'Recorrências'},{id:'shared',label:'Despesas compartilhadas'},{id:'forecast',label:'Previsões e compromissos'}]},
+    {id:'credit',label:'Crédito',Icon:CreditCard,sections:[{id:'cards',label:'Cartões'},{id:'debt',label:'Dívidas'}]},
+  ] as const;
+  const [tab,setTab]=useState<PlanningSection>(initialSection);
+  const group=groups.find(g=>g.sections.some(s=>s.id===tab))??groups[0];
+  const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
+  function selectGroup(id:string){const next=groups.find(g=>g.id===id);if(next)setTab(next.sections[0].id);}
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
   const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
   return <section className="page-content planning-page" aria-label="Planejamento financeiro">
     <PageHeading title="Planejamento financeiro" subtitle="Organize suas previsões e acompanhe os compromissos dos próximos seis meses." />
-    <div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento" onKeyDown={event=>{
-      const index=tabs.findIndex(item=>item.id===tab);
-      const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
-      if(next>=0){event.preventDefault();const id=tabs[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
-    }}>{tabs.map(({id,label,Icon})=><button key={id} type="button" id={'planning-tab-'+id} role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
-    <div role="tabpanel" id={'planning-panel-'+tab} aria-labelledby={'planning-tab-'+tab} className="planning-tab-panel">
+    <div className="planning-tabs planning-primary-tabs" role="tablist" aria-label="Grupos do planejamento" onKeyDown={event=>{
+      const i=groups.findIndex(g=>g.id===group.id),next=event.key==='ArrowRight'?(i+1)%groups.length:event.key==='ArrowLeft'?(i+groups.length-1)%groups.length:event.key==='Home'?0:event.key==='End'?groups.length-1:-1;
+      if(next>=0){event.preventDefault();const id=groups[next]!.id;selectGroup(id);document.getElementById('planning-group-'+id)?.focus();}
+    }}>{groups.map(({id,label,Icon})=><button key={id} id={'planning-group-'+id} type="button" role="tab" aria-selected={group.id===id} aria-controls="planning-group-panel" tabIndex={group.id===id?0:-1} onClick={()=>selectGroup(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
+    <div id="planning-group-panel" role="tabpanel" aria-labelledby={'planning-group-'+group.id}>
+    {group.id!=='overview'?<div className="planning-secondary-tabs" role="tablist" aria-label="Seções do grupo" onKeyDown={event=>{
+      const i=group.sections.findIndex(s=>s.id===tab),next=event.key==='ArrowRight'?(i+1)%group.sections.length:event.key==='ArrowLeft'?(i+group.sections.length-1)%group.sections.length:event.key==='Home'?0:event.key==='End'?group.sections.length-1:-1;
+      if(next>=0){event.preventDefault();const id=group.sections[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
+    }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
+    <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
-    {tab==='overview'?<><section className="flow-section" aria-labelledby="planning-summary-title">
+    {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <label className="period-filter">Mês inicial <input aria-label="Mês inicial do planejamento" type="month" value={month} onChange={event=>setMonth(event.target.value||today.slice(0,7))}/></label>
       </div>
@@ -523,7 +542,8 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    </section><PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:<GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/>}
-    </div>
+    </section><PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:tab==='goals'?<><p className="form-note">Metas financeiras com histórico de aportes.</p><GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></>:null}
+    {personalTab?<PersonalPlanning key={ownerId} ownerId={ownerId} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
+    </div></div>
   </section>;
 }

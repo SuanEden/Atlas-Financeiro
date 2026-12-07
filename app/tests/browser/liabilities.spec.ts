@@ -4,6 +4,7 @@ test('dívidas consolidam faturas manuais e cartões preservam compras',async({p
  const mobile=(page.viewportSize()?.width??1280)<761;
  const navigate=async()=>{if(mobile){await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();await page.locator('.more-menu > button').filter({hasText:'Planejamento'}).click();}else await page.getByRole('button',{name:'Planejamento',exact:true}).click();};
  await navigate();
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Dívidas',exact:true}).click();
  const panel=page.getByRole('tabpanel');
  await panel.getByRole('button',{name:'Nova dívida',exact:true}).click();
@@ -16,6 +17,7 @@ test('dívidas consolidam faturas manuais e cartões preservam compras',async({p
  await expect(dialog).toHaveCount(0);
  await expect(panel.getByRole('status')).toContainText('Nenhum lançamento de caixa');
  await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 600,00');
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  await panel.getByRole('button',{name:'Novo cartão',exact:true}).click();
  await dialog.getByLabel('Nome do compromisso').fill('Cartão sintético');
@@ -33,9 +35,11 @@ test('dívidas consolidam faturas manuais e cartões preservam compras',async({p
  await expect(panel.getByText('Credor sintético',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.reload();await navigate();
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Dívidas',exact:true}).click();
  await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 900,00');
  await expect(panel.getByText('Cartão sintético · Fatura',{exact:true})).toHaveCount(3);
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  await expect(panel.locator('.forecast-grid > div').first()).toContainText('R$ 300,00');
 });
@@ -46,6 +50,7 @@ test('configurações de cartão entram no histórico, arquivam e preservam venc
  const mobile=(page.viewportSize()?.width??1280)<761;
  const navigate=async()=>{if(mobile){await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();await page.locator('.more-menu > button').filter({hasText:'Planejamento'}).click();}else await page.getByRole('button',{name:'Planejamento',exact:true}).click();};
  await navigate();
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  const panel=page.getByRole('tabpanel');
  await panel.getByRole('button',{name:'Novo cartão',exact:true}).click();
@@ -89,6 +94,7 @@ test('configurações de cartão entram no histórico, arquivam e preservam venc
  await expect(panel.getByText('10/03/2027')).toBeVisible();
 
  await page.reload();await navigate();
+ await page.getByRole('tab',{name:'Crédito',exact:true}).click();
  await page.getByRole('tab',{name:'Cartões',exact:true}).click();
  await expect(panel.getByText('Cartão atualizado',{exact:true})).toBeVisible();
  await expect(panel.getByText('18 / 10',{exact:false})).toBeVisible();
