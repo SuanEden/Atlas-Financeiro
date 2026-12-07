@@ -7,10 +7,10 @@ export interface LiabilitySyncState{count:number;confirmed:number;enabled:boolea
 interface Row{scope:string;records:LiabilityRecord[];confirmed?:number;enabled?:boolean;remoteConflict?:LiabilityRecord[]}
 const canonical=(r:LiabilityRecord)=>JSON.stringify(Object.entries(r).sort(([a],[b])=>a.localeCompare(b)));
 export const liabilityPrefix=(prefix:LiabilityRecord[],history:LiabilityRecord[])=>prefix.length<=history.length&&prefix.every((r,i)=>canonical(r)===canonical(history[i]!));
-class DB extends Dexie{rows!:EntityTable<Row,'scope'>;constructor(){super('atlas-financeiro:liabilities:v1');this.version(1).stores({rows:'scope'});}}
+class DB extends Dexie{rows!:EntityTable<Row,'scope'>;constructor(name:string){super(name);this.version(1).stores({rows:'scope'});}}
 export class LiabilityStore{
- readonly scope:string;private db=new DB();
- constructor(readonly ownerId:string,readonly serverId:string){assertEntityId(ownerId);if(!/^[a-z0-9.-]{1,100}$/.test(serverId))throw new Error('Contexto inválido.');this.scope=serverId+':'+ownerId;}
+ readonly scope:string;readonly databaseName:string;private db:DB;
+ constructor(readonly ownerId:string,readonly serverId:string,labId?:string){assertEntityId(ownerId);if(!/^[a-z0-9.-]{1,100}$/.test(serverId)||labId!==undefined&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(labId))throw new Error('Contexto inválido.');this.scope=serverId+':'+ownerId;this.databaseName=labId?'atlas-financeiro:recovery-lab:liabilities:'+labId:'atlas-financeiro:liabilities:v1';this.db=new DB(this.databaseName);}
  async read(){return validateLiabilities((await this.db.rows.get(this.scope))?.records??[]);}
  async update(fn:(records:LiabilityRecord[])=>LiabilityRecord[]){return this.db.transaction('rw',this.db.rows,async()=>{const row=await this.db.rows.get(this.scope);const before=validateLiabilities(row?.records??[]);const next=validateLiabilities(fn(before));if(!liabilityPrefix(before,next))throw new Error('O histórico existente não pode ser reescrito.');await this.db.rows.put({...row,scope:this.scope,records:next});return next;});}
  async syncState():Promise<LiabilitySyncState>{

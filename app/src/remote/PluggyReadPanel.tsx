@@ -1,7 +1,7 @@
 import {readApprovedBankLinks,setApprovedBankLink,removeApprovedBankLink,bankImportChangedEvent,type ApprovedBankLink} from './approved-bank-imports';
 import {filterReconciledCandidates,reconcileExistingBankEvent} from './bank-reconciliation';
-import {validateBankConnections,type BankConnection} from './bank-connections';
-import { useEffect,useState } from 'react';
+import {validateBankConnections,checkBankConnection,type BankConnection,type BankReadProbe} from './bank-connections';
+import { useEffect,useRef,useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Landmark, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { CommandContext, LocalCommand } from '../application';
 import type { LocalFinancialState } from '../domain';
@@ -55,18 +55,28 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
   const [progress,setProgress]=useState('');
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const probeEpoch=useRef(0);
+  const [probes,setProbes]=useState<BankReadProbe[]>([]),[probing,setProbing]=useState(false);
   const [banks,setBanks]=useState<BankConnection[]>([]),[connectionError,setConnectionError]=useState(false),[connectionLoading,setConnectionLoading]=useState(false),[connectionCheck,setConnectionCheck]=useState(0);
   useEffect(()=>{
-    let active=true;setBanks([]);setConnectionError(false);setConnectionLoading(false);setItem(null);setSelected('');setAccounts([]);setTransactions([]);setReview(null);setConfirmed(false);setAutoConsent(false);setMapping('');
+    let active=true;probeEpoch.current++;setProbes([]);setProbing(false);setBanks([]);setConnectionError(false);setConnectionLoading(false);setItem(null);setSelected('');setAccounts([]);setTransactions([]);setReview(null);setConfirmed(false);setAutoConsent(false);setMapping('');
     if(online){setConnectionLoading(true);void controller.readBank('connections').then(validateBankConnections).then(list=>{if(active)setBanks(list);}).catch(()=>{if(active)setConnectionError(true);}).finally(()=>{if(active)setConnectionLoading(false);});}
-    return()=>{active=false;};
+    return()=>{active=false;probeEpoch.current++;};
   },[controller,online,connectionCheck]);
+  async function probeConnections(){
+    if(!online||busy||probing||connectionLoading||connectionError||!banks.length)return;
+    const epoch=++probeEpoch.current;
+    const current=()=>probeEpoch.current===epoch;
+    setProbing(true);setProbes([]);
+    try{const result:BankReadProbe[]=[];for(const bank of banks){if(!current())return;const row=await checkBankConnection(bank,(resource,id)=>controller.readBank(resource,id),current);if(!row||!current())return;result.push(row);setProbes([...result]);}}
+    finally{if(current())setProbing(false);}
+  }
 
   function invalidate(){
     setAutoConsent(false);setDistinct([]);setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
   }
   async function run(kind:NonNullable<typeof busy>,operation:()=>Promise<void>){
-    if(busy||!online)return;
+    if(busy||probing||!online)return;
     setBusy(kind);setError('');setNotice('');
     try{await operation();}
     catch(reason){if(kind!=='commit')setReview(null);setConfirmed(false);setError(reason instanceof Error?reason.message:'Não foi possível concluir a operação.');}
@@ -168,6 +178,7 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
       <span className={item?'is-done':''}>1. Banco</span><span className={selected?'is-done':''}>2. Conta</span><span className={review?'is-done':''}>3. Conferência</span><span>4. Importação</span>
     </div>
     {importTarget&&autoLinks.length>0?<section className="bank-import-match-review"><h3>Importação automática autorizada neste navegador</h3>{autoLinks.map(link=><div className="bank-import-match" key={link.pluggyAccountId}><strong>{banks.find(b=>b.id===link.itemId)?.name??'Conexão vinculada'} · {importTarget.accounts.find(a=>a.id===link.atlasAccountId)?.name??'Conta indisponível'}</strong><small>Somente movimentações após {link.activatedOn}</small><button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>deactivateAutomatic(link.pluggyAccountId)}>Desativar importação automática</button></div>)}</section>:null}
+    <section className="bank-import-match-review" aria-label="Homologação bancária em leitura"><h3>Conferência das conexões</h3><p className="form-note">Verifica a situação de cada conexão autorizada e se a lista de contas responde. Não atualiza bancos, importa transações nem registra valores.</p><button type="button" className="button button--secondary" disabled={!online||!!busy||probing||connectionLoading||connectionError||!banks.length} onClick={()=>void probeConnections()}>Testar conexões em leitura</button>{probing?<p role="status">Verificando conexões…</p>:null}{probes.map((p,i)=><p key={i}><strong>{p.name}</strong> — {p.state==='consulted'?'Consulta respondida: '+p.accounts+' conta(s)':p.state==='authorization_required'?'Nova autorização necessária':'Consulta não confirmada'}</p>)}<p className="form-note">Uma consulta respondida não comprova importação, sincronização entre dispositivos ou autorização de atualização.</p></section>
     <h3>Escolha o banco</h3>
     {!online?<p>Entre online para consultar as conexões autorizadas.</p>:connectionLoading?<p role="status">Consultando conexões autorizadas…</p>:connectionError?<p role="alert">Não foi possível consultar as conexões. Confira a configuração do gateway. <button type="button" disabled={!!busy} onClick={()=>setConnectionCheck(n=>n+1)}>Tentar novamente</button></p>:banks.length===0?<p>Nenhuma conexão retornada pelo gateway.</p>:null}
     <div className="bank-import-banks">{banks.map(bank=><button key={bank.id} type="button" className={'bank-import-bank'+(item?.id===bank.id?' is-selected':'')} disabled={!!busy} aria-pressed={item?.id===bank.id} onClick={()=>chooseBank(bank)}><span className="bank-import-bank-mark">{bank.name==='Nubank'?'nu':bank.name.toLowerCase().includes('infinite')?'∞':'•'}</span><span><strong>{bank.name}</strong><small>{item?.id===bank.id?'Conexão '+item.status:'Consultar conexão'}</small></span><ArrowRight size={17} aria-hidden="true"/></button>)}</div>

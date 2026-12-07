@@ -11,3 +11,25 @@ export function validateBankConnections(raw:unknown):BankConnection[]{
   seen.add(id.toLowerCase());return {id:id.toLowerCase(),name:name.trim()};
  });
 }
+
+export type BankReadProbe={name:string;state:'consulted'|'authorization_required'|'unavailable';accounts:number|null};
+/** Explicit read-only check. Never call refresh, transactions, import, or persist data.
+ * Provider details, account IDs, balances and raw errors do not enter the report. */
+export async function checkBankConnection(connection:BankConnection,read:(resource:'item'|'accounts',id:string)=>Promise<unknown>,isCurrent:()=>boolean):Promise<BankReadProbe|null>{
+ if(!isCurrent())return null;
+ try{
+  const item=await read('item',connection.id);
+  if(!isCurrent())return null;
+  if(!item||typeof item!=='object')throw new Error('Invalid response');
+  const status=(item as {status?:unknown}).status;
+  if(status==='LOGIN_ERROR'||status==='WAITING_USER_INPUT')return {name:connection.name,state:'authorization_required',accounts:null};
+  // A successful transport response alone does not establish provider health.
+  if(status!=='UPDATED')return {name:connection.name,state:'unavailable',accounts:null};
+  const accounts=await read('accounts',connection.id);
+  if(!isCurrent())return null;
+  if(!accounts||typeof accounts!=='object'||!Array.isArray((accounts as {results?:unknown}).results))throw new Error('Invalid account list');
+  const rows=(accounts as {results:unknown[]}).results;
+  if(rows.length>10000||rows.some(r=>!r||typeof r!=='object'||typeof (r as {id?:unknown}).id!=='string'))throw new Error('Invalid account record');
+  return {name:connection.name,state:'consulted',accounts:rows.length};
+ }catch{return isCurrent()?{name:connection.name,state:'unavailable',accounts:null}:null;}
+}

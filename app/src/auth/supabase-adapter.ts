@@ -10,7 +10,7 @@ import { assertEnvelope } from '../sync/protocol';
 import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
 import {validatePlan,type FinancialPlan} from '../planning/model';
 
-export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number }
+export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
   readBankReconciliations?():Promise<BankReconciliation[]>;
@@ -58,11 +58,11 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
   const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
   // Only the isolated staging environment may opt in until server-side isolation and commit are homologated.
   const realtimeEnabled=config.serverId==='eiqsrredrboxxhxwibyy.supabase.co'&&import.meta.env.VITE_ATLAS_REALTIME==='1'&&!localMode;
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled);
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled,'postgres_changes');
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false):{auth:AuthPort;transport:SyncTransport} {
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false,realtimeMode:'broadcast'|'postgres_changes'='broadcast'):{auth:AuthPort;transport:SyncTransport} {
   const callback=new URL(new URL(origin).hostname.endsWith('.github.io')?import.meta.env.BASE_URL:'/auth/callback',origin);
   if(localMode)callback.searchParams.set('local','1');
   const callbackUrl=callback.href;
@@ -117,13 +117,15 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const user=data.user;
       assertEntityId(user.id);
       if(user.is_anonymous||!user.identities?.some((identity)=>identity.provider==='google')) throw new SyncFailure('access_denied','GOOGLE_IDENTITY_REQUIRED');
-      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number}>('i3_readiness');
+      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean}>('i3_readiness');
       if(readiness.protocolVersion!==1||typeof readiness.financialWritesEnabled!=='boolean'||
-         (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion))))
+         (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion)))||
+         (readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||
+         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))
         throw new SyncFailure('access_denied','UNSUPPORTED_SERVER');
       const session=await client.auth.getSession();
       if(session.error||!session.data.session||session.data.session.user.id!==user.id||!session.data.session.expires_at) throw new SyncFailure('login_required','SESSION_CHANGED');
-      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2};
+      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{})};
     },
     async login() {
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});
@@ -194,10 +196,28 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(stopped||error||session?.user.id!==owner||!session.access_token)return;
       await client.realtime.setAuth(session.access_token);
       if(stopped)return;
-      channel=client.channel('atlas:revision:'+owner,{config:{private:true}});
-      channel.on('broadcast',{event:'revision_changed'},({payload})=>{
-        if(!stopped&&typeof payload?.revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(payload.revision))onHint();
-      }).subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      if(realtimeMode==='postgres_changes'){
+        // CDC only: the owner-restricted sync head contains no financial records.
+        // The subscription uses an authenticated JWT and RLS, not Broadcast.
+        channel=client.channel('atlas:sync-head:'+owner);
+        const filter={schema:'atlas_private',table:'sync_heads',filter:'user_id=eq.'+owner};
+        const changed=(event:{new:Record<string,unknown>})=>{
+          const row=event.new;
+          if(stopped||!row||row.user_id!==owner)return;
+          const revision=row.revision;
+          // Do not interpret or apply the payload as a financial operation.
+          if((typeof revision==='number'&&Number.isSafeInteger(revision)&&revision>=0)||
+             (typeof revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(revision)))onHint();
+        };
+        channel.on('postgres_changes',{...filter,event:'INSERT'},changed)
+          .on('postgres_changes',{...filter,event:'UPDATE'},changed)
+          .subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      }else{
+        channel=client.channel('atlas:revision:'+owner,{config:{private:true}});
+        channel.on('broadcast',{event:'revision_changed'},({payload})=>{
+          if(!stopped&&typeof payload?.revision==='string'&&/^(0|[1-9]\d{0,18})$/.test(payload.revision))onHint();
+        }).subscribe(status=>{if(!stopped&&status==='SUBSCRIBED')onHint();});
+      }
     })().catch(()=>{/* Polling and focus remain authoritative and available. */});
     return ()=>{stopped=true;if(channel)void client.removeChannel(channel).catch(()=>{});};
   };
@@ -208,6 +228,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
 export function mapRemoteError(error:{code?:string|undefined;status?:number|undefined;message?:string|undefined;name?:string|undefined}):SyncFailure {
   const code=error.code??'';const status=error.status??0;
   if(status===401||error.name==='AuthSessionMissingError'||['PGRST301','PGRST302','bad_jwt','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(code)) return new SyncFailure('login_required','AUTHENTICATE_AGAIN');
+  if(code==='42501'&&error.message==='RECOVERY_WRITE_FROZEN')return new SyncFailure('retry_later','RECOVERY_WRITE_FROZEN');
   if(status===403||code==='42501') return new SyncFailure('access_denied','REMOTE_ACCESS_BLOCKED');
   if(status===402||status===429||code==='PGRST003'||code==='53300') return new SyncFailure('quota','REMOTE_LIMIT');
   if(status===409||['23505','23514','23503','22023'].includes(code)) return new SyncFailure('conflict',code==='22023'?'INVALID_OR_REUSED_OPERATION':'CONCURRENT_FINANCIAL_CHANGE');

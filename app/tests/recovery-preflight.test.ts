@@ -45,7 +45,16 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
    expect((await active.readLocalState()).accounts).toHaveLength(0);
    expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:recovery-lab:'+owner+':'))).toBe(false);
   }finally{active.close();await Dexie.delete(active.databaseName);}
-  await store.select(first.id);await store.select(second.id);
+  const tab=new RecoveryGenerations(owner,server);
+  try{
+   const initial=await tab.selectionSnapshot();expect(initial).toEqual({revision:null,selection:null});
+   await store.select(first.id,initial.revision);
+   await expect(tab.select(second.id,initial.revision)).rejects.toThrow(/outra aba/);
+   const firstPointer=await tab.selectionSnapshot();expect(firstPointer.selection?.current.id).toBe(first.id);
+   await store.select(second.id,firstPointer.revision);
+   await expect(tab.clearSelection(firstPointer.revision)).rejects.toThrow(/outra aba/);
+   await expect(tab.rollback(firstPointer.revision)).rejects.toThrow(/outra aba/);
+  }finally{tab.close();}
   expect((await store.selection())?.current.summary.totalCents).toBe(calculateAvailabilityBalances(state).totalCents.toString());
   expect((await store.selection())?.previous?.id).toBe(first.id);
   await expect(other.select(first.id)).rejects.toThrow();
@@ -56,7 +65,11 @@ it('seleciona e reverte gerações atomicamente apenas no laboratório, com valo
   const reopened=new RecoveryGenerations(owner,server);
   try{expect((await reopened.selection())?.previous?.id).toBe(second.id);}finally{reopened.close();}
   expect(await other.selection()).toBeNull();
-  await store.clearSelection();expect(await store.selection()).toBeNull();
+  const selectedBeforeClear=await store.selectionSnapshot();
+  await store.clearSelection(selectedBeforeClear.revision);expect(await store.selection()).toBeNull();
+  const cleared=await store.selectionSnapshot();expect(cleared.revision).not.toBeNull();expect(cleared.revision).not.toBe(selectedBeforeClear.revision);
+  await expect(store.select(second.id,null)).rejects.toThrow(/outra aba/);
+  await expect(store.select(second.id,selectedBeforeClear.revision)).rejects.toThrow(/outra aba/);
   await store.remove(first.id);await store.remove(second.id);
  }finally{store.close();other.close();}
 });
@@ -73,4 +86,30 @@ it('reconstrói e reabre namespace I3 temporário sem alterar a cópia padrão',
   expect(JSON.parse(await exportSyncBackup(active,server)).integritySha256).toBe(JSON.parse(before).integritySha256);
   expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:sync:v1:'+server+':'+owner+':recovery-lab-'))).toBe(false);
  }finally{active.close();await Dexie.delete(active.name);}
+});
+
+it('persiste todos os módulos presentes, inclusive orçamentos, obrigações e planejamento não vazios',async()=>{
+ const owner=crypto.randomUUID(),server='synthetic-full-recovery';
+ const active=new LocalSyncStore(owner,server);
+ const {LiabilityStore}=await import('../src/application/liability-store');
+ const {BudgetStore}=await import('../src/application/budget-sync');
+ const {emptyPlan}=await import('../src/planning/model');
+ const {readPlanning}=await import('../src/planning/store');
+ const obligations=new LiabilityStore(owner,server),budget=new BudgetStore(owner,server);
+ const card={id:crypto.randomUUID(),kind:'card',name:'Cartão sintético',limitCents:'10000',closingDay:5,dueDay:12};
+ const liability={format:'atlas-liabilities-local',version:1,ownerId:owner,serverId:server,records:[card]};
+ const bank={format:'atlas-bank-reconciliation',version:1,ownerId:owner,serverId:server,rows:[]};
+ const revision={id:crypto.randomUUID(),categoryId:crypto.randomUUID(),month:'2026-12',limitCents:'5000',recordedAt:'2026-12-07T12:00:00Z'};
+ const change={id:crypto.randomUUID(),categoryId:revision.categoryId,month:revision.month,limitCents:'6000',previousId:revision.id};
+ const cloud={format:'atlas-budget-sync-backup',version:1,ownerId:owner,serverId:server,snapshot:{confirmed:[revision],pending:[change],dismissed:[]}};
+ const plan={...emptyPlan(owner),revision:4,goals:[{id:crypto.randomUUID(),name:'Meta sintética',targetCents:10000,deadline:null,priority:'high',status:'active',allocations:[]}]};
+ try{
+  const before=await exportSyncBackup(active,server);
+  const raw=await createBackupPackage(owner,server,{finance:before,liabilities:JSON.stringify({...liability,integritySha256:await jsonDigest(liability)}),budget:JSON.stringify({...cloud,integritySha256:await jsonDigest(cloud)}),localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:[{categoryId:revision.categoryId,month:revision.month,limitCents:'4000',recordedAt:revision.recordedAt}]}),bankReconciliations:JSON.stringify({...bank,integritySha256:await jsonDigest(bank)}),assets:'[]',billPayments:'[]',planning:JSON.stringify(plan)});
+  const result=await verifyRecoveryPersistence(raw,owner,server);
+  expect(result).toMatchObject({liabilities:1,cloudBudgets:2,localBudgets:1,planning:true,missingBudgetReferences:3,persistedModules:['finance','liabilities','budget','planning','localBudget','bankReconciliations','assets','billPayments']});
+  expect(await obligations.read()).toEqual([]);expect(await budget.read()).toEqual({confirmed:null,pending:[],dismissed:[]});expect(await readPlanning(owner)).toEqual(emptyPlan(owner));
+  expect(JSON.parse(await exportSyncBackup(active,server)).integritySha256).toBe(JSON.parse(before).integritySha256);
+  expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:recovery-lab:'))).toBe(false);
+ }finally{obligations.close();budget.close();active.close();await Dexie.delete(active.name);}
 });

@@ -6,8 +6,13 @@ import {verifyRecoveryPersistence} from './recovery-persistence';
 export type RecoverySummary=Awaited<ReturnType<typeof rehearseRecovery>>;
 type Generation={id:string;scope:string;createdAt:string;digest:string;json:string;summary:RecoverySummary};
 export type RecoveryGeneration=Omit<Generation,'json'>;
-type Selection={scope:string;current:string;previous?:string};
+type Selection={scope:string;current?:string;previous?:string;revision?:string};
 export type RecoverySelection={current:RecoveryGeneration;previous?:RecoveryGeneration};
+export type RecoverySelectionSnapshot={revision:string|null;selection:RecoverySelection|null};
+// Existing v2 rows remain readable. A cleared pointer is a tombstone with a new token,
+// so a stale tab cannot exploit a select/clear/select (ABA) transition.
+function selectionRevision(row:Selection|undefined):string|null{return row?row.revision??('legacy:'+String(row.current??'')+':'+String(row.previous??'')):null;}
+function assertSelectionRevision(row:Selection|undefined,expected:string|null){if(selectionRevision(row)!==expected)throw new Error('A seleção mudou em outra aba. Consulte novamente antes de continuar.');}
 class RecoveryDB extends Dexie{
  generations!:EntityTable<Generation,'id'>;
  selections!:EntityTable<Selection,'scope'>;
@@ -50,37 +55,60 @@ export class RecoveryGenerations{
   return {...row,summary:await rehearseRecovery(row.json,this.owner,this.server)};
  }
  private metadata(row:Generation):RecoveryGeneration{const {json:_json,...meta}=row;return meta;}
- async selection():Promise<RecoverySelection|null>{
-  const selected=await this.db.selections.get(this.scope);
-  if(!selected)return null;
-  const current=this.metadata(await this.verified(selected.current));
-  if(!selected.previous)return {current};
-  return {current,previous:this.metadata(await this.verified(selected.previous))};
+ async selectionSnapshot():Promise<RecoverySelectionSnapshot>{
+  const selected=await this.db.selections.get(this.scope),revision=selectionRevision(selected);
+  let selection:RecoverySelection|null=null;
+  if(selected?.current){
+   const current=this.metadata(await this.verified(selected.current));
+   selection=selected.previous?{current,previous:this.metadata(await this.verified(selected.previous))}:{current};
+  }
+  assertSelectionRevision(await this.db.selections.get(this.scope),revision);
+  return {revision,selection};
  }
- /** Validate outside the IDB transaction, then compare the exact candidate inside it.
-  * Selection and previous pointer commit together or not at all. */
- async select(id:string):Promise<void>{
+ async selection():Promise<RecoverySelection|null>{return (await this.selectionSnapshot()).selection;}
+ /** Reconstruct all present modules before moving the isolated pointer.
+  * Validation is outside IDB; compare the exact candidate and observed pointer in one transaction.
+  * No active financial workspace, sync identity, or server is switched here. */
+ async select(id:string,expectedRevision?:string|null):Promise<void>{
+  const observed=await this.db.selections.get(this.scope);
+  const expected=expectedRevision===undefined?selectionRevision(observed):expectedRevision;
+  assertSelectionRevision(observed,expected);
+  if(observed?.current===id)return;
   const candidate=await this.verified(id);
+  await verifyRecoveryPersistence(candidate.json,this.owner,this.server);
   await this.db.transaction('rw',this.db.generations,this.db.selections,async()=>{
+   const old=await this.db.selections.get(this.scope);
+   assertSelectionRevision(old,expected);
    const row=await this.db.generations.get(id);
    if(!row||row.scope!==this.scope||row.digest!==candidate.digest||row.json!==candidate.json)throw new Error('A geração mudou durante a conferência.');
-   const old=await this.db.selections.get(this.scope);
-   if(old?.current===id)return;
-   await this.db.selections.put(old?{scope:this.scope,current:id,previous:old.current}:{scope:this.scope,current:id});
+   await this.db.selections.put({scope:this.scope,current:id,revision:crypto.randomUUID(),...(old?.current?{previous:old.current}:{})});
   });
  }
- async rollback():Promise<void>{
+ async rollback(expectedRevision?:string|null):Promise<void>{
   const old=await this.db.selections.get(this.scope);
-  if(!old?.previous)throw new Error('Não existe geração anterior para reverter.');
+  const expected=expectedRevision===undefined?selectionRevision(old):expectedRevision;
+  assertSelectionRevision(old,expected);
+  if(!old?.current||!old.previous)throw new Error('Não existe geração anterior para reverter.');
   const candidate=await this.verified(old.previous);
+  await verifyRecoveryPersistence(candidate.json,this.owner,this.server);
   await this.db.transaction('rw',this.db.generations,this.db.selections,async()=>{
    const current=await this.db.selections.get(this.scope);
+   assertSelectionRevision(current,expected);
    const row=await this.db.generations.get(candidate.id);
-   if(!current||current.current!==old.current||current.previous!==old.previous||!row||row.scope!==this.scope||row.digest!==candidate.digest||row.json!==candidate.json)throw new Error('A seleção mudou durante a conferência.');
-   await this.db.selections.put({scope:this.scope,current:candidate.id,previous:old.current});
+   if(!current?.current||current.current!==old.current||current.previous!==old.previous||!row||row.scope!==this.scope||row.digest!==candidate.digest||row.json!==candidate.json)throw new Error('A seleção mudou durante a conferência.');
+   await this.db.selections.put({scope:this.scope,current:candidate.id,previous:current.current,revision:crypto.randomUUID()});
   });
  }
- async clearSelection():Promise<void>{await this.db.selections.delete(this.scope);}
+ async clearSelection(expectedRevision?:string|null):Promise<void>{
+  const observed=await this.db.selections.get(this.scope);
+  const expected=expectedRevision===undefined?selectionRevision(observed):expectedRevision;
+  await this.db.transaction('rw',this.db.selections,async()=>{
+   const current=await this.db.selections.get(this.scope);
+   assertSelectionRevision(current,expected);
+   // Keep a revision even when the selection is cleared.
+   await this.db.selections.put({scope:this.scope,revision:crypto.randomUUID()});
+  });
+ }
  async remove(id:string):Promise<void>{
   await this.db.transaction('rw',this.db.generations,this.db.selections,async()=>{
    const row=await this.db.generations.get(id);
