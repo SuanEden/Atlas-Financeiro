@@ -213,7 +213,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
               <NexoTasksLink placement="menu" />
               <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
-            {page === 'nexos' ? <NexosView state={state} onNavigate={target=>{setReviewExpenses(target==='review');setPage(target==='review'?'movements':target);}}/> : null}
+            {page === 'nexos' ? <NexosView state={state} today={today} onNavigate={target=>{setReviewExpenses(target==='review');setPage(target==='review'?'movements':target);}}/> : null}
             {page === 'personal' ? <PersonalPlanning key={userId} ownerId={userId} accounts={state.accounts} categories={state.categories} ledger={state} {...(planningCloud?{cloud:planningCloud}:{})}/> : null}
             {page === 'planning' ? <PlanningView state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} /> : null}
