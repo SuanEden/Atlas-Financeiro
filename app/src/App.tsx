@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { refreshAtlas } from './pwa/refresh';
+import {DiagnosticsPanel} from './ui/DiagnosticsPanel';
 import {
   createAccountCommand,
   createCategoryCommand,
@@ -242,6 +243,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
                 <button type="button" className="button button--secondary" onClick={()=>{setPlanningEntry({section:'goals',backup:true});setPage('planning');}}>Abrir importação de Planejamento</button>
                 {sessionControls ?? <div className="cloud-hub-local"><HardDrive size={20}/><div><strong>Dados armazenados neste dispositivo</strong><p>A sincronização remota não está ativa. Você ainda pode exportar e restaurar cópias locais abaixo.</p></div></div>}
               </section>
+              <section className="cloud-hub-section" aria-label="Diagnóstico do aplicativo"><DiagnosticsPanel key={userId+':'+String(serverId)} owner={userId} readState={readState} integration={integration} testMode={testMode} disabled={busy||syncing}/></section>
               <section className="cloud-hub-section cloud-hub-section--backup" aria-label="Backup e recuperação">
                 <BackupView {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionManagement={sessionManagement} testMode={testMode} integration={integration} {...(serverId?{serverId}:{})} {...(exportJson?{exportJson}:{})} {...(importJson?{importJson}:{})} onRecover={recover} busy={busy} readState={readState} state={state} userId={userId} today={today} />
               </section>
