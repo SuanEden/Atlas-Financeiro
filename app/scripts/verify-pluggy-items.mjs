@@ -1,11 +1,10 @@
 /** Explicitly opt-in, read-only deployment diagnostic. Never print tokens, IDs or bank data. */
-const banks = [
-  ['Nubank','71c06153-0d24-45ac-81f6-9de6f0d04282'],
-  ['InfinitePay','1c91ee97-e614-494f-b41a-5e203d5fa7ee'],
-];
 if (process.env.ATLAS_BANK_DIAGNOSE !== '1') {
   process.exit(0);
 }
+const ids=(process.env.ATLAS_PLUGGY_ITEM_IDS??'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
+if(!ids.length||ids.length>50||new Set(ids).size!==ids.length||ids.some(id=>!(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)))){console.log('BANK_DIAGNOSTIC configuration=missing_or_invalid');process.exit(0);}
+const banks=ids.map((id,i)=>['connection-'+(i+1),id]);
 const {PLUGGY_CLIENT_ID: clientId, PLUGGY_CLIENT_SECRET: clientSecret} = process.env;
 if (!clientId || !clientSecret) {
   console.log('BANK_DIAGNOSTIC credentials=missing');

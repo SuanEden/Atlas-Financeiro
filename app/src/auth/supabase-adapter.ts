@@ -28,7 +28,7 @@ export interface AuthPort {
   logout():Promise<void>;
   callback(code:string):Promise<void>;
   onChange(callback:(userId?:string)=>void):()=>void;
-  readBank?(resource:'item'|'accounts'|'transactions'|'balance'|'bills', id?:string, after?:string, dateFrom?:string, continuation?:string):Promise<unknown>;
+  readBank?(resource:'connections'|'item'|'accounts'|'transactions'|'balance'|'bills', id?:string, after?:string, dateFrom?:string, continuation?:string):Promise<unknown>;
   refreshBank?(itemId:string):Promise<{started:boolean;status?:string;lastUpdatedAt?:string|null}>;
 }
 export interface RemoteConfig { url:string; publishableKey:string; serverId:string }

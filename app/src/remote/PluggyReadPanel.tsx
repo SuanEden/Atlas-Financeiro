@@ -1,13 +1,13 @@
 import {readApprovedBankLinks,setApprovedBankLink,removeApprovedBankLink,bankImportChangedEvent,type ApprovedBankLink} from './approved-bank-imports';
 import {filterReconciledCandidates,reconcileExistingBankEvent} from './bank-reconciliation';
-import {banks} from './bank-connections';
-import { useState } from 'react';
+import {validateBankConnections,type BankConnection} from './bank-connections';
+import { useEffect,useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Landmark, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { CommandContext, LocalCommand } from '../application';
 import type { LocalFinancialState } from '../domain';
 import { classifyBankImportCandidates, commitBankImportPreview, previewLinkedBankAccount, type BankImportPreflight, type BankImportPreview, type BankLink } from './bank-auto-import';
 
-type BankReader = { readBank(resource:'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> };
+type BankReader = { readBank(resource:'connections'|'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> };
 export type CloudBankImport = {
   accounts: LocalFinancialState['accounts'];
   readState: () => Promise<LocalFinancialState>;
@@ -39,7 +39,7 @@ function thirtyDaysAgo(today:string):string{
 }
 const money=(amount:number)=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Review={preview:BankImportPreview;preflight:BankImportPreflight;link:BankLink;accountName:string;period:string;linked:number};
-export function PluggyReadPanel({controller,importTarget}:{controller:BankReader;importTarget?:CloudBankImport}){
+export function PluggyReadPanel({controller,importTarget,online}:{controller:BankReader;importTarget?:CloudBankImport;online:boolean}){
   const [autoLinks,setAutoLinks]=useState<ApprovedBankLink[]>(()=>{try{return importTarget?readApprovedBankLinks(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local'):[];}catch{return [];}});
   const [autoConsent,setAutoConsent]=useState(false);
   const [item,setItem]=useState<{id:string;name:string;status:string}|null>(null);
@@ -55,18 +55,24 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
   const [progress,setProgress]=useState('');
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const [banks,setBanks]=useState<BankConnection[]>([]),[connectionError,setConnectionError]=useState(false),[connectionLoading,setConnectionLoading]=useState(false),[connectionCheck,setConnectionCheck]=useState(0);
+  useEffect(()=>{
+    let active=true;setBanks([]);setConnectionError(false);setConnectionLoading(false);setItem(null);setSelected('');setAccounts([]);setTransactions([]);setReview(null);setConfirmed(false);setAutoConsent(false);setMapping('');
+    if(online){setConnectionLoading(true);void controller.readBank('connections').then(validateBankConnections).then(list=>{if(active)setBanks(list);}).catch(()=>{if(active)setConnectionError(true);}).finally(()=>{if(active)setConnectionLoading(false);});}
+    return()=>{active=false;};
+  },[controller,online,connectionCheck]);
 
   function invalidate(){
     setAutoConsent(false);setDistinct([]);setReview(null);setConfirmed(false);setError('');setNotice('');setProgress('');
   }
   async function run(kind:NonNullable<typeof busy>,operation:()=>Promise<void>){
-    if(busy)return;
+    if(busy||!online)return;
     setBusy(kind);setError('');setNotice('');
     try{await operation();}
     catch(reason){if(kind!=='commit')setReview(null);setConfirmed(false);setError(reason instanceof Error?reason.message:'Não foi possível concluir a operação.');}
     finally{setBusy(null);}
   }
-  function chooseBank(bank:typeof banks[number]){
+  function chooseBank(bank:BankConnection){
     void run('bank',async()=>{
       invalidate();
       setSelected('');setAccounts([]);setTransactions([]);setMapping('');
@@ -161,9 +167,10 @@ export function PluggyReadPanel({controller,importTarget}:{controller:BankReader
     <div className="bank-import-steps" aria-label="Etapas da importação">
       <span className={item?'is-done':''}>1. Banco</span><span className={selected?'is-done':''}>2. Conta</span><span className={review?'is-done':''}>3. Conferência</span><span>4. Importação</span>
     </div>
-    {importTarget&&autoLinks.length>0?<section className="bank-import-match-review"><h3>Importação automática autorizada neste navegador</h3>{autoLinks.map(link=><div className="bank-import-match" key={link.pluggyAccountId}><strong>{banks.find(b=>b.id===link.itemId)?.name} · {importTarget.accounts.find(a=>a.id===link.atlasAccountId)?.name??'Conta indisponível'}</strong><small>Somente movimentações após {link.activatedOn}</small><button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>deactivateAutomatic(link.pluggyAccountId)}>Desativar importação automática</button></div>)}</section>:null}
+    {importTarget&&autoLinks.length>0?<section className="bank-import-match-review"><h3>Importação automática autorizada neste navegador</h3>{autoLinks.map(link=><div className="bank-import-match" key={link.pluggyAccountId}><strong>{banks.find(b=>b.id===link.itemId)?.name??'Conexão vinculada'} · {importTarget.accounts.find(a=>a.id===link.atlasAccountId)?.name??'Conta indisponível'}</strong><small>Somente movimentações após {link.activatedOn}</small><button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>deactivateAutomatic(link.pluggyAccountId)}>Desativar importação automática</button></div>)}</section>:null}
     <h3>Escolha o banco</h3>
-    <div className="bank-import-banks">{banks.map(bank=><button key={bank.id} type="button" className={'bank-import-bank'+(item?.id===bank.id?' is-selected':'')} disabled={!!busy} aria-pressed={item?.id===bank.id} onClick={()=>chooseBank(bank)}><span className="bank-import-bank-mark">{bank.name==='Nubank'?'nu':'∞'}</span><span><strong>{bank.name}</strong><small>{item?.id===bank.id?'Conexão '+item.status:'Consultar conexão'}</small></span><ArrowRight size={17} aria-hidden="true"/></button>)}</div>
+    {!online?<p>Entre online para consultar as conexões autorizadas.</p>:connectionLoading?<p role="status">Consultando conexões autorizadas…</p>:connectionError?<p role="alert">Não foi possível consultar as conexões. Confira a configuração do gateway. <button type="button" disabled={!!busy} onClick={()=>setConnectionCheck(n=>n+1)}>Tentar novamente</button></p>:banks.length===0?<p>Nenhuma conexão retornada pelo gateway.</p>:null}
+    <div className="bank-import-banks">{banks.map(bank=><button key={bank.id} type="button" className={'bank-import-bank'+(item?.id===bank.id?' is-selected':'')} disabled={!!busy} aria-pressed={item?.id===bank.id} onClick={()=>chooseBank(bank)}><span className="bank-import-bank-mark">{bank.name==='Nubank'?'nu':bank.name.toLowerCase().includes('infinite')?'∞':'•'}</span><span><strong>{bank.name}</strong><small>{item?.id===bank.id?'Conexão '+item.status:'Consultar conexão'}</small></span><ArrowRight size={17} aria-hidden="true"/></button>)}</div>
     {item?<div className="bank-import-section">
       <h3>Selecione uma conta bancária</h3>
       {accounts.length===0?<p>Nenhuma conta bancária BRL disponível para importação de caixa. Cartões são consultados em Cartões e faturas.</p>:<div className="bank-import-account-list">{accounts.map(a=><button key={a.id} type="button" disabled={!a.id||!!busy} className={'bank-import-account'+(selected===a.id?' is-selected':'')} onClick={()=>a.id&&chooseAccount(a.id)}><span><strong>{a.name||a.type||'Conta bancária'}</strong><small>Ver movimentações e selecionar conta</small></span>{selected===a.id?<CheckCircle2 size={18}/>:<ArrowRight size={17}/>}</button>)}</div>}

@@ -25,7 +25,15 @@ function config(env:Env){
  try{const parsed=new URL(url);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||parsed.pathname!=='/'||parsed.search||parsed.hash||!parsed.hostname.endsWith('.supabase.co'))return null;}catch{return null;}
  // Never accept an explicit secret/service-role key as the public request key.
  if(publishable.startsWith('sb_secret_'))return null;
- return {owner:owner.toLowerCase(),items:new Set(items),url,publishable,clientId,clientSecret};
+ let names:Record<string,unknown>={};
+ try{const raw:unknown=JSON.parse(env('ATLAS_PLUGGY_ITEM_NAMES')??'{}');if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;names=raw as Record<string,unknown>;}catch{return null;}
+ const labels=new Map<string,string>();
+ for(const [id,name] of Object.entries(names)){
+  if(!items.includes(id.toLowerCase())||labels.has(id.toLowerCase())||typeof name!=='string'||!name.trim()||name.length>80||/[\x00-\x1f\x7f]/.test(name))return null;
+  labels.set(id.toLowerCase(),name.trim());
+ }
+ const connections=items.map((id,i)=>({id,name:labels.get(id)??'Conexão '+(i+1)}));
+ return {owner:owner.toLowerCase(),items:new Set(items),connections,url,publishable,clientId,clientSecret};
 }
 type Config=NonNullable<ReturnType<typeof config>>;
 export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Options){
@@ -72,7 +80,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    if(!await authorized(c,token))return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
    const resource=q.get('resource'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
-   const allowed:Record<string,string[]>={session:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId']};
+   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId']};
    if(!resource||!Object.hasOwn(allowed,resource)||[...q.keys()].some(k=>q.getAll(k).length!==1||!['resource',...allowed[resource]!].includes(k)))return reply(400,{error:'Parâmetros inválidos.'});
    if(req.method==='POST'){
     if(resource!=='refresh'||!uuid(item)||!c.items.has(item.toLowerCase()))return reply(403,{error:'Atualização não autorizada.'});
@@ -87,6 +95,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
     return reply(202,{started:true,status:typeof result.status==='string'?result.status:'UPDATING',lastUpdatedAt:typeof result.lastUpdatedAt==='string'?result.lastUpdatedAt:null});
    }
    if(resource==='session')return reply(200,{authorized:true});
+   if(resource==='connections')return reply(200,{results:c.connections});
    if(resource==='refresh')return reply(405,{error:'Método não permitido.'});
    let endpoint:URL;
    if(resource==='item'||resource==='accounts'){

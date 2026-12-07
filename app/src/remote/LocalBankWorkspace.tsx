@@ -5,6 +5,7 @@ import { createSupabaseAdapter } from '../auth/supabase-adapter';
 import { consumeAuthReturn } from '../auth/callback';
 import { createAccountCommand } from '../application';
 import { syncLinkedBankAccount, type BankLink } from './bank-auto-import';
+import {validateBankConnections} from './bank-connections';
 
 type BankAccount={id?:string;name?:string;type?:string;balance?:number;currencyCode?:string};
 type BankSnapshot={accounts:BankAccount[];lastUpdated:string;bankUpdatedAt?:string;status?:string;error?:string};
@@ -13,10 +14,6 @@ const bankAccounts=(list:BankAccount[])=>list.filter(a=>(!a.type||a.type==='BANK
 const balanceText=(list:BankAccount[])=>{const known=bankAccounts(list).filter(a=>typeof a.balance==='number'&&Number.isFinite(a.balance));return known.length?money(known.reduce((sum,a)=>sum+a.balance!,0)):'Saldo indisponível';};
 type BankItem={id?:string;name?:string;status?:string;lastUpdatedAt?:string};
 type BankTransaction={id?:string;date?:string;description?:string;amount?:number};
-const BANKS=[
-  {name:'Nubank',itemId:'71c06153-0d24-45ac-81f6-9de6f0d04282'},
-  {name:'Infinite',itemId:'1c91ee97-e614-494f-b41a-5e203d5fa7ee'},
-] as const;
 function records<T>(body:unknown):T[]{
   if(!body||typeof body!=='object')return [];
   const results=(body as {results?:unknown}).results;
@@ -35,6 +32,8 @@ export default function LocalBankWorkspace(){
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [bankName,setBankName]=useState('');
+  const [bankId,setBankId]=useState('');
+  const [BANKS,setBanks]=useState<{name:string;itemId:string}[]>([]);
   const [accounts,setAccounts]=useState<BankAccount[]>([]);
   const [transactions,setTransactions]=useState<BankTransaction[]>([]);
   const [selected,setSelected]=useState('');
@@ -63,7 +62,8 @@ export default function LocalBankWorkspace(){
         if(result.kind==='error')throw new Error('O provedor recusou o retorno.');
         if(result.kind==='code')await adapter.auth.callback(result.code);
         const ok=await adapter.auth.verifyBankLogin?.();
-        if(live)setSession(ok?'connected':'disconnected');
+        const banks=ok?validateBankConnections(await adapter.auth.readBank?.('connections')).map(b=>({name:b.name,itemId:b.id})):[];
+        if(live){setBanks(banks);setSession(ok?'connected':'disconnected');}
       }catch{
         if(live){setSession('disconnected');setMessage('Não foi possível concluir a autenticação bancária.');}
       }
@@ -73,7 +73,7 @@ export default function LocalBankWorkspace(){
 
   async function refreshBank(name:string,itemId:string,visible=false){
     if(!adapter)return;
-    if(visible){setBusy(true);setMessage('Consultando '+name+'…');setAccounts([]);setTransactions([]);setBankName(name);}
+    if(visible){setBusy(true);setMessage('Consultando '+name+'…');setAccounts([]);setTransactions([]);setBankName(name);setBankId(itemId);}
     try{
       const info=await adapter.auth.readBank?.('item',itemId) as BankItem|undefined;
       if(!info||typeof info!=='object'||(!info.id&&!info.status))throw new Error('Conexão bancária não disponível.');
@@ -116,9 +116,9 @@ export default function LocalBankWorkspace(){
     const onVisible=()=>{if(document.visibilityState==='visible')void refresh();};
     document.addEventListener('visibilitychange',onVisible);
     return()=>{alive=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};
-  },[session,adapter]);
+  },[session,adapter,BANKS]);
   async function activateImport(bankAccount:BankAccount,itemId:string){
-    if(!bankAccount.id||busy||importing)return;
+    if(!bankAccount.id||busy||importing||!BANKS.some(b=>b.itemId===itemId))return;
     const choice=mappingTarget[bankAccount.id];
     if(!choice){setMessage('Selecione uma conta do Atlas ou escolha criar uma nova.');return;}
     setBusy(true);
@@ -172,7 +172,7 @@ export default function LocalBankWorkspace(){
       syncRunning.current=true;
       setImporting(true);
       let imported=0;let firstError='';
-      for(const link of Object.values(links)){
+      for(const link of Object.values(links).filter(link=>BANKS.some(b=>b.itemId===link.itemId))){
         try{
           imported+=await syncLinkedBankAccount(link,{
             readPage:(accountId,after,dateFrom,continuation)=>adapter.auth.readBank!('transactions',accountId,after,dateFrom,continuation),
@@ -194,7 +194,7 @@ export default function LocalBankWorkspace(){
     const onVisible=()=>{if(document.visibilityState==='visible')void sync();};
     document.addEventListener('visibilitychange',onVisible);
     return()=>{alive=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);triggerBankSync.current=()=>{};};
-  },[session,adapter,links]);
+  },[session,adapter,links,BANKS]);
   async function realTimeBalance(accountId:string){
     if(!adapter)return;
     setBusy(true);setMessage('Solicitando saldo em tempo real…');
@@ -246,7 +246,7 @@ export default function LocalBankWorkspace(){
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:16,margin:'18px 0 24px'}}>
       {BANKS.map(b=><button key={b.itemId} type="button" disabled={busy} className="button button--secondary" style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12,minHeight:132,borderRadius:16}}
         onClick={()=>{if(session==='connected')void consult(b.name,b.itemId);else if(session==='disconnected')void connectBank();else setMessage('Aguarde a verificação da conexão bancária.');}}>
-        <span aria-hidden="true" style={{width:58,height:58,display:'grid',placeItems:'center',borderRadius:16,background:b.name==='Nubank'?'#820ad1':'#1b2434',color:'#fff',fontSize:30,fontWeight:700}}>{b.name==='Nubank'?'nu':'∞'}</span>
+        <span aria-hidden="true" style={{width:58,height:58,display:'grid',placeItems:'center',borderRadius:16,background:b.name==='Nubank'?'#820ad1':'#1b2434',color:'#fff',fontSize:30,fontWeight:700}}>{b.name==='Nubank'?'nu':b.name.toLowerCase().includes('infinite')?'∞':'•'}</span>
         <strong>{b.name}</strong>
         {session==='connected' && snapshots[b.itemId]?.lastUpdated ? <span style={{display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
           <strong>{balanceText(snapshots[b.itemId]!.accounts)}</strong>
@@ -258,12 +258,12 @@ export default function LocalBankWorkspace(){
     {importing?<p role="status">Sincronizando movimentações autorizadas…</p>:null}
     {session==='connected'&&Object.keys(links).length>0?<p><button className="button button--secondary" disabled={importing||finance.busy} onClick={()=>triggerBankSync.current()}>Sincronizar movimentações agora</button> A importação também é executada automaticamente ao abrir e retornar ao aplicativo e a cada 10 minutos enquanto estiver aberto.</p>:null}
     {session==='connected'?<p role="status">{refreshing?'Atualizando saldos…':'Saldos consultados automaticamente ao abrir, retornar à aba e a cada 5 minutos enquanto o Atlas estiver aberto.'}</p>:null}
-    {session==='disconnected'?<p>Toque em Nubank ou Infinite para autorizar a consulta pelo Google. Nenhuma senha bancária é solicitada pelo Atlas.</p>:null}
+    {session==='disconnected'?<div><p>Autorize a consulta pelo Google. Nenhuma senha bancária é solicitada pelo Atlas.</p><button type="button" className="button button--primary" onClick={()=>void connectBank()}>Conectar bancos pelo Google</button></div>:null}
     {session==='unavailable'?<p role="alert">Serviço de autenticação bancária indisponível nesta publicação.</p>:null}
     {message?<p role="status">{message}</p>:null}
     {accounts.length>0?<section><h3>Contas de {bankName}</h3>
       <button className="button button--secondary" disabled={busy||importing||refreshing} onClick={()=>{
-        const item=BANKS.find(b=>b.name===bankName);if(item)void requestBankRefresh(item.name,item.itemId);
+        const item=BANKS.find(b=>b.itemId===bankId);if(item)void requestBankRefresh(item.name,item.itemId);
       }}>Solicitar atualização do banco na Pluggy</button>
       <p className="warning-copy">Esta ação atualiza a conexão na Pluggy, não altera diretamente o saldo ou os lançamentos do Atlas. Pode depender de autorização adicional do banco.</p>
       {accounts.map(a=><div key={a.id} style={{padding:'12px 0'}}> 
@@ -277,7 +277,7 @@ export default function LocalBankWorkspace(){
           <option value="__new">Criar uma conta com saldo inicial</option>
           {finance.state.accounts.map(local=><option key={local.id} value={local.id}>{local.name}</option>)}
         </select>
-        <button className="button button--secondary" disabled={busy||importing} onClick={()=>void activateImport(a, BANKS.find(b=>b.name===bankName)?.itemId||'')}>Ativar importação automática</button>
+        <button className="button button--secondary" disabled={busy||importing} onClick={()=>void activateImport(a, BANKS.find(b=>b.itemId===bankId)?.itemId||'')}>Ativar importação automática</button>
       </div>:null}
     </div>)}</section>:null}
     {selected?<section><h3>Movimentações da conta {selected}</h3><p>{transactions.length} movimentação(ões) na primeira página do extrato. Consultar não registra os dados no Atlas.</p><ul>{transactions.slice(0,30).map((tx,i)=><li key={tx.id||i}>{tx.date||'Sem data'} · {tx.description||'Sem descrição'} · {typeof tx.amount==='number'?tx.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Sem valor'}</li>)}</ul>
