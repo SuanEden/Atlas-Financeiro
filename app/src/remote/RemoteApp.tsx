@@ -1,3 +1,4 @@
+import {validateBankConnections} from './bank-connections';
 import {readAssetPositions,writeAssetPositionsSnapshot,validateAssetPositions,type AssetPosition} from '../domain/asset-positions';
 import {readConfirmedBillPayments,writeConfirmedBillPaymentsSnapshot,validateConfirmedBillPayments,type ConfirmedBillPayment} from '../application/connected-bills';
 import type {AuxiliarySnapshotAdapter} from '../application/auxiliary-snapshot';
@@ -146,7 +147,9 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
       if(!canRun())return;
       const result=await syncBankReconciliations(localStorage,owner,scope,bankPort,canRun,canRun);
       if(result.pending||!canRun())return;
-      const n=await runApprovedBankImports(localStorage,owner,scope,{readPage:(id,after,from,continuation)=>controller.readBank('transactions',id,after,from,continuation),readState:finance.readState,execute:finance.execute,context:finance.context},canRun);
+      const allowed=new Set(validateBankConnections(await controller.readBank('connections')).map(b=>b.id));
+      if(!canRun())return;
+      const n=await runApprovedBankImports(localStorage,owner,scope,{readPage:(id,after,from,continuation)=>controller.readBank('transactions',id,after,from,continuation),readState:finance.readState,execute:finance.execute,context:finance.context},canRun,allowed);
       if(active)setAutomaticBankStatus(n?n+' movimentação(ões) importada(s) automaticamente.':'Consulta automática concluída; possíveis duplicidades exigem conferência.');
      };
      if(navigator.locks)await navigator.locks.request('atlas-bank-auto:'+scope+':'+owner,work);else await work();

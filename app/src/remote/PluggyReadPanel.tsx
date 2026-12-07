@@ -152,7 +152,7 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
       if(!current.accounts.some(a=>a.id===mapping&&a.userId===importTarget.context.userId&&a.kind!=='investment'))throw new Error('Selecione uma conta de caixa válida.');
       if(!accounts.some(a=>a.id===selected&&a.type==='BANK'&&a.currencyCode==='BRL'))throw new Error('Conta bancária inválida.');
       const owner=importTarget.context.userId,scope=importTarget.reconciliationScope??'local';
-      setApprovedBankLink(localStorage,owner,scope,{itemId:item.id,pluggyAccountId:selected,atlasAccountId:mapping,activatedOn:importTarget.context.today(),strictDateCutoff:true});
+      setApprovedBankLink(localStorage,owner,scope,{itemId:item.id,pluggyAccountId:selected,atlasAccountId:mapping,activatedOn:importTarget.context.today(),strictDateCutoff:true},new Set(banks.map(b=>b.id)));
       setAutoLinks(readApprovedBankLinks(localStorage,owner,scope));setAutoConsent(false);window.dispatchEvent(new Event(bankImportChangedEvent));
       setNotice('Importação automática autorizada para os próximos dias. O saldo inicial e os lançamentos anteriores foram preservados.');
     });
