@@ -134,8 +134,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     async callback(code) { const {error}=await client.auth.exchangeCodeForSession(code);if(error) throw mapRemoteError(error); },
     async readBank(resource, id, after, dateFrom, continuation) {
       const session=await client.auth.getSession();
-      const token=session.data.session?.access_token;
-      if(session.error||!token) throw new SyncFailure('login_required','NO_SESSION');
+      const token=session.data.session?.access_token,owner=session.data.session?.user.id;
+      if(session.error||!token||!owner) throw new SyncFailure('login_required','NO_SESSION');
       const query=new URLSearchParams({resource});
       if(resource==='item'&&id)query.set('itemId',id);
       if(resource==='accounts'&&id)query.set('itemId',id);
@@ -145,16 +145,23 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(resource==='transactions'&&dateFrom)query.set('dateFrom',dateFrom);
       if(resource==='balance'&&id)query.set('accountId',id);
       if(resource==='bills'&&id){query.set('accountId',id);if(after)query.set('after',after);}
-      const response=await fetch(bankEndpoint+'?'+query.toString(),{headers:bankHeaders(token),cache:'no-store'});
+      const request=async (accessToken:string)=>{try{return await fetch(bankEndpoint+'?'+query.toString(),{headers:bankHeaders(accessToken),cache:'no-store',signal:AbortSignal.timeout(20000)});}catch{throw new Error('Não foi possível alcançar o gateway bancário. Verifique a conexão e tente novamente.');}};
+      let response=await request(token);
+      // A GET is read-only. Retry once after token renewal, never as another user.
+      if(response.status===401){
+        const fresh=await client.auth.refreshSession();
+        if(fresh.error||!fresh.data.session?.access_token||fresh.data.session.user.id!==owner)throw new Error('Sessão bancária expirada. Entre novamente com Google (HTTP 401).');
+        response=await request(fresh.data.session.access_token);
+      }
       if(!response.ok){
         let upstream: number|undefined;
         try{
           const body=await response.json() as {upstreamStatus?:number};
           if(typeof body.upstreamStatus==='number')upstream=body.upstreamStatus;
         }catch{/* Error body may be unavailable. */}
-        if(response.status===401)throw new Error('Sessão bancária expirada. Entre novamente com Google.');
-        if(response.status===404&&!upstream)throw new Error('Gateway bancário indisponível no servidor. Confira a configuração do Atlas.');
-        if(response.status===503)throw new Error('Integração bancária indisponível. Confira a configuração do gateway e tente novamente.');
+        if(response.status===401)throw new Error('Sessão bancária expirada. Entre novamente com Google (HTTP 401).');
+        if(response.status===404&&!upstream)throw new Error('Gateway bancário indisponível no servidor (HTTP 404).');
+        if(response.status===503)throw new Error('Integração bancária indisponível. Confira a configuração do gateway (HTTP 503).');
         if(response.status===403)throw new Error('A sessão Google não está autorizada a consultar os bancos (HTTP 403).');
         if(response.status===502 && upstream===403)throw new Error('A Pluggy recusou acesso à conexão (403). Confira se ela pertence ao mesmo aplicativo Pluggy.');
         if(response.status===502 && upstream===404)throw new Error('A conexão não foi encontrada na Pluggy (404).');
