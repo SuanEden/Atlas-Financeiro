@@ -26,12 +26,11 @@ async function expectNoMobileOverflow(page:Page,label:string){
   expect(metrics.outside, label+' clipped layout elements').toEqual([]);
 }
 
-test('todas as áreas principais se adaptam a larguras móveis sem rolagem horizontal',async({page},testInfo)=>{
+for(const width of [320,360,390,430])test('todas as áreas principais sem rolagem horizontal em '+width+' px',async({page},testInfo)=>{
   test.skip(testInfo.project.name!=='mobile-edge','Somente interface móvel');
+  await page.setViewportSize({width,height:844});
   await page.goto('/');
   const nav=page.getByRole('navigation',{name:'Navegação móvel'});
-  for(const width of [320,360,390,430]){
-    await page.setViewportSize({width,height:844});
     await nav.getByRole('button',{name:'Início',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Início '+width);
@@ -53,7 +52,6 @@ test('todas as áreas principais se adaptam a larguras móveis sem rolagem horiz
     await openMoreDestination(page,'Central de dados');
     await expect(page.getByRole('heading',{name:'Central de dados',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Central de dados '+width);
-  }
 });
 
 test('formulários e biblioteca de categorias continuam utilizáveis em 320 px',async({page},testInfo)=>{
