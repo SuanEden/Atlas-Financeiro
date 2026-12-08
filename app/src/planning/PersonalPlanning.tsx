@@ -1,3 +1,4 @@
+import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { Account, Category, LocalFinancialState } from '../domain';
 import { calculateAccountBalance, hasReconciledOpeningBalance, formatBRL, parseBRL } from '../domain';
@@ -79,7 +80,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
   }
   async function enableCloud(){
     if(!cloud||busy||loading)return;
-    if(!window.confirm('Sincronizar metas e anotações pessoais com sua conta Atlas? Os dados serão enviados ao Supabase autorizado; não são criptografados ponta a ponta. O livro-caixa e os saldos não serão modificados. Faça uma cópia de segurança antes de continuar.'))return;
+    if(!window.confirm('Sincronizar metas e anotações pessoais com sua conta NEXO Bank? Os dados serão enviados ao Supabase autorizado; não são criptografados ponta a ponta. O livro-caixa e os saldos não serão modificados. Faça uma cópia de segurança antes de continuar.'))return;
     try{
       await setPlanningCloudEnabled(ownerId,true);
       setCloudEnabled(true);
@@ -184,7 +185,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       {cloudNotice?<p role="status">{cloudNotice}</p>:null}
       {cloudError?<p className="form-error" role="alert">{cloudError} Exporte o planejamento antes de tentar resolver conflitos.</p>:null}
     </section>:null}
-    <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo Atlas.</p>
+    <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo NEXO Bank.</p>
     <label className="planning-backup-passphrase">Senha da cópia protegida (mínimo de 12 caracteres)
       <input type="password" autoComplete="new-password" value={backupPassword} maxLength={256} onChange={e=>setBackupPassword(e.target.value)} placeholder="Use uma senha forte; não será armazenada"/>
     </label>
@@ -252,7 +253,7 @@ function Goals({plan,accounts,ledger,change,busy,onFailure}:{plan:FinancialPlan;
     <div className="planning-grid">
       <label>Nome da meta<input value={name} onChange={e=>setName(e.target.value)} maxLength={200}/></label>
       <label>Valor-alvo (opcional)<input inputMode="decimal" placeholder="Desconhecido" value={target} onChange={e=>setTarget(e.target.value)}/></label>
-      <label>Prazo (opcional)<input type="date" value={deadline} onChange={e=>setDeadline(e.target.value)}/></label>
+      <NexoDateField label="Prazo (opcional)" value={deadline} onChange={setDeadline}/>
       <label>Prioridade<select value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></select></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void addGoal().catch(onFailure)}>Adicionar meta</button>
@@ -284,7 +285,7 @@ function GoalEditor({goal,change,busy,onFailure}:{goal:Goal;change:Editor;busy:b
   return <details className="planning-edit"><summary>Editar meta e prazo</summary>
     <div className="planning-grid">
       <label>Valor-alvo (vazio se desconhecido)<input inputMode="decimal" value={target} onChange={e=>setTarget(e.target.value)}/></label>
-      <label>Prazo (opcional)<input type="date" value={deadline} onChange={e=>setDeadline(e.target.value)}/></label>
+      <NexoDateField label="Prazo (opcional)" value={deadline} onChange={setDeadline}/>
       <label>Prioridade<select value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></select></label>
     </div>
     <button type="button" className="button button--secondary" disabled={busy} onClick={()=>void save().catch(onFailure)}>Salvar alterações da meta</button>
@@ -359,7 +360,7 @@ function Obligations({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Edi
       <label>Descrição<input value={name} onChange={e=>setName(e.target.value)}/></label>
       <label>Valor (opcional)<input value={amount} inputMode="decimal" onChange={e=>setAmount(e.target.value)}/></label>
       <label>Situação<select value={status} onChange={e=>setStatus(e.target.value as PlannedObligation['status'])}><option value="needs_confirmation">Precisa confirmar</option><option value="historical">Referência histórica</option><option value="planned">Planejamento futuro</option></select></label>
-      <label>Vencimento (opcional)<input type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
+      <NexoDateField label="Vencimento (opcional)" value={dueDate} onChange={setDueDate}/>
       <label>Observações<input value={notes} maxLength={1000} onChange={e=>setNotes(e.target.value)}/></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Registrar referência</button>

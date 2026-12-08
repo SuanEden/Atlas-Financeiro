@@ -16,7 +16,7 @@ test('dashboard local renderiza, alterna tema e mantém o primeiro uso vazio', a
 
   await page.goto('/');
   await expect(page).toHaveURL(new URL('/', testInfo.project.use.baseURL!).href);
-  await expect(page).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| Atlas Financeiro$/);
+  await expect(page).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| NEXO Bank$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   await expect(page.getByText('Comece criando sua primeira conta')).toBeVisible();
   await expect(page.getByText('R$ 0,00').first()).toBeVisible();
@@ -45,7 +45,7 @@ test('modo local preservado e nuvem acessível apenas por escolha explícita',as
     await cloud.click();
   }
   await expect(page.getByRole('heading',{name:'Central de dados',exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Atlas Financeiro'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'NEXO Bank'})).toHaveCount(0);
 });
 
 test('aba Bancos aparece e funciona na navegação móvel sem perder Ajustes',async({page},testInfo)=>{
@@ -85,5 +85,11 @@ test('documentos, cópias privadas e Git não são servidos', async ({ request }
   expect((await request.get(`/@fs/${workspace}/.gitignore`)).status()).toBe(403);
   const manifest = await request.get('/manifest.webmanifest');
   expect(manifest.status()).toBe(200);
-  expect(await manifest.json()).toMatchObject({ name: 'Atlas Financeiro', display: 'standalone' });
+  expect(await manifest.json()).toMatchObject({ name: 'NEXO Bank', display: 'standalone' });
+});
+
+
+test('campo de data usa calendário compartilhado sem perder entrada ISO e retorno de foco',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Criar minha primeira conta'}).click();await page.getByLabel('Nome da conta').fill('Conta calendário');await page.getByPlaceholder('R$ 0,00').fill('100,00');await page.getByRole('button',{name:'Criar conta'}).click();
+ await page.getByRole('button',{name:'Novo lançamento',exact:true}).last().click();const dialog=page.getByRole('dialog');const input=dialog.locator('input[type=date]').first();const field=input.locator('../..');const trigger=field.getByRole('button',{name:'Abrir calendário'});await trigger.click();const panel=field.getByRole('group',{name:'Calendário de data'});await expect(panel).toBeVisible();const chosen=panel.locator('[data-chart-date]:not(:disabled)').first();const value=await chosen.getAttribute('data-chart-date');if(!value)throw Error('Data ausente');await chosen.click();await expect(input).toHaveValue(value);await expect(trigger).toBeFocused();await expect(panel).toHaveCount(0);await trigger.click();await page.keyboard.press('Escape');await expect(dialog).toBeVisible();await expect(trigger).toBeFocused();await expect(panel).toHaveCount(0);
 });

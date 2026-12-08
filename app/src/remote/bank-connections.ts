@@ -1,4 +1,4 @@
-export type BankConnection={id:string;name:string};
+export type BankConnection={id:string;name:string;imageUrl?:string};
 export function validateBankConnections(raw:unknown):BankConnection[]{
  if(!raw||typeof raw!=='object'||!Array.isArray((raw as {results?:unknown}).results))throw new Error('Lista de conexões inválida.');
  const rows=(raw as {results:unknown[]}).results;
@@ -32,4 +32,22 @@ export async function checkBankConnection(connection:BankConnection,read:(resour
   if(rows.length>10000||rows.some(r=>!r||typeof r!=='object'||typeof (r as {id?:unknown}).id!=='string'))throw new Error('Invalid account record');
   return {name:connection.name,state:'consulted',accounts:rows.length};
  }catch{return isCurrent()?{name:connection.name,state:'unavailable',accounts:null}:null;}
+}
+
+/** Institution identity comes only from the authorized Item's connector. Never infer from card order. */
+export function withBankInstitution(connection:BankConnection,raw:unknown):BankConnection{
+ if(!raw||typeof raw!=='object')return connection;
+ const item=raw as {id?:unknown;connector?:unknown};
+ if(typeof item.id!=='string'||item.id.toLowerCase()!==connection.id||!item.connector||typeof item.connector!=='object')return connection;
+ const {name,imageUrl}=item.connector as Record<string,unknown>;
+ if(typeof name!=='string'||!name.trim()||name.length>80||/[\x00-\x1f\x7f]/.test(name))return connection;
+ let image:string|undefined;
+ if(typeof imageUrl==='string'&&/^https:\/\/cdn\.pluggy\.ai\/assets\/connector-icons\/[a-zA-Z0-9_-]+\.(?:svg|png|webp|jpg)$/.test(imageUrl))image=imageUrl;
+ return {id:connection.id,name:name.trim(),...(image?{imageUrl:image}:{})};
+}
+/** Bounded read-only enrichment; unavailable metadata never blocks the existing connection list. */
+export async function enrichBankConnections(connections:BankConnection[],read:(id:string)=>Promise<unknown>):Promise<BankConnection[]>{
+ const result:BankConnection[]=[];
+ for(let i=0;i<connections.length;i+=4){result.push(...await Promise.all(connections.slice(i,i+4).map(async bank=>{try{return withBankInstitution(bank,await read(bank.id));}catch{return bank;}})));}
+ return result;
 }

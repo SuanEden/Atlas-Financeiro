@@ -12,8 +12,8 @@ import {bankTheme,cardThemeStyle,cardThemes} from '../ui/card-themes';
 import {useCardAppearance} from '../ui/use-card-appearance';
 import {DialogFrame} from '../ui/Forms';
 import {CardPalette} from '../ui/CardPalette';
-import {validateBankConnections} from './bank-connections';
-type Reader={readBank(resource:'connections'|'accounts'|'transactions',id?:string):Promise<unknown>;readBills?(id:string,page:number):Promise<unknown>};
+import {enrichBankConnections,validateBankConnections} from './bank-connections';
+type Reader={readBank(resource:'connections'|'item'|'accounts'|'transactions',id?:string):Promise<unknown>;readBills?(id:string,page:number):Promise<unknown>};
 type Result={bank:string;cards:ConnectedCard[];error:boolean;partial:boolean};
 const money=(v:bigint|null)=>v===null?'Não informado':formatBRL(v);
 const date=(v:string|null)=>v===null?'Não informado':formatFinancialDate(v);
@@ -25,7 +25,7 @@ export function ConnectedCardsPanel({controller,online,scope,debtOnly=false,fina
   if(!online||navigator.onLine===false)return;
   const epoch=++generation.current;setBusy(true);
   let next:Result[];
-  try{const banks=validateBankConnections(await controller.readBank('connections'));next=await Promise.all(banks.map(async bank=>{
+  try{const banks=await enrichBankConnections(validateBankConnections(await controller.readBank('connections')),id=>controller.readBank('item',id));next=await Promise.all(banks.map(async bank=>{
    try{const result=connectedCards(await controller.readBank('accounts',bank.id),bank.name,bank.id);return {bank:bank.name,...result,error:false};}
    catch{return {bank:bank.name,cards:[],error:true,partial:false};}
   }));}catch{next=[{bank:'Conexões bancárias',cards:[],error:true,partial:false}];}

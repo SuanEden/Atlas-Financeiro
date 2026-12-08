@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, GripVertical, Maximize2, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { calculateFinancialForecast, formatBRL, type LocalFinancialState } from '../domain';
 import { DialogFrame } from './Forms';
+import {NexoCalendar} from './NexoCalendar';
 
 export type ChartType = 'bar' | 'line' | 'area' | 'donut' | 'pie';
 export type ChartSource = 'realized' | 'forecast';
@@ -326,93 +327,6 @@ function ChartMultiFilter({ title, allLabel, options, selected, onChange }: {
   </div>;
 }
 
-type CalendarSelectionMode = 'range' | 'days';
-function ChartCalendar({mode, start, end, days, focusMonth, onRange, onDays, onClear}:{
-  mode:CalendarSelectionMode; start:string; end:string; days:string[]; focusMonth:string;
-  onRange:(start:string,end:string)=>void; onDays:(days:string[])=>void; onClear:()=>void;
-}){
-  const [shownMonth,setShownMonth] = useState(focusMonth);
-  const anchor = useRef<string|null>(null);
-  const pointerOrigin = useRef<string|null>(null);
-  const dragged = useRef(false);
-  const selected = new Set(days);
-  const parts = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Fortaleza'}).formatToParts(new Date());
-  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
-  const todayDate=part('year')+'-'+part('month')+'-'+part('day');
-  const todayMonth=todayDate.slice(0,7);
-  const selectionDescription = mode==='range'
-    ? start&&end ? 'De '+start.split('-').reverse().join('/')+' até '+end.split('-').reverse().join('/') : 'Selecione o primeiro dia'
-    : days.length+' '+(days.length===1?'dia selecionado':'dias selecionados');
-  const renderMonth=(month:string)=>{
-    const first = new Date(month+'-01T12:00:00Z').getUTCDay();
-    const offset = (first+6)%7;
-    const total=Number(lastDayOfMonth(month).slice(8));
-    return <div className="chart-calendar-month" key={month}>
-      <strong>{new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T12:00:00Z'))}</strong>
-      <div className="chart-calendar-days">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((label,i)=><span key={'weekday-'+i} className="chart-calendar-weekday">{label}</span>)}
-        {Array.from({length:offset},(_,i)=><span key={'padding-'+i} aria-hidden="true" />)}
-        {Array.from({length:total},(_,i)=>{
-          const date=month+'-'+String(i+1).padStart(2,'0');
-          const marked=mode==='days'?selected.has(date):Boolean(start && end && date>=start && date<=end);
-          return <button type="button" key={date} data-chart-date={date}
-            aria-label={date} aria-current={date===todayDate?'date':undefined} aria-pressed={marked} className={'chart-calendar-day'+(marked?' is-selected':'')+(mode==='range' && (date===start||date===end)?' is-endpoint':'')}
-            onPointerDown={mode==='range' ? (event)=>{
-              if(event.button!==0)return;
-              event.preventDefault();
-              if(anchor.current){const a=anchor.current;onRange(a<date?a:date,a<date?date:a);anchor.current=null;pointerOrigin.current=null;return;}
-              anchor.current=date;pointerOrigin.current=date;dragged.current=false;onRange(date,date);
-              try { event.currentTarget.closest<HTMLElement>('.chart-calendar')?.setPointerCapture(event.pointerId); } catch { /* Click selection remains available if capture fails. */ }
-            }:undefined}
-            onPointerEnter={mode==='range' ? (event)=>{
-              if(!pointerOrigin.current || (event.buttons&1)===0)return;
-              const a=pointerOrigin.current;
-              if(date!==a)dragged.current=true;
-              onRange(a<date?a:date,a<date?date:a);
-            }:undefined}
-            onClick={(event)=>{
-              if(mode==='days'){onDays(selected.has(date)?days.filter(d=>d!==date):[...days,date].sort());return;}
-              if(event.detail!==0)return;
-              if(anchor.current){const a=anchor.current;onRange(a<date?a:date,a<date?date:a);anchor.current=null;}
-              else {anchor.current=date;onRange(date,date);}
-            }}
-          >{i+1}</button>;
-        })}
-      </div>
-    </div>;
-  };
-  const dayAtPointer=(event:ReactPointerEvent<HTMLDivElement>)=>{
-    const target=event.currentTarget.ownerDocument.elementFromPoint(event.clientX,event.clientY);
-    return target instanceof Element ? target.closest<HTMLButtonElement>('[data-chart-date]')?.dataset.chartDate : undefined;
-  };
-  return <div className="chart-calendar" onPointerMove={(event)=>{
-    if(mode!=='range'||!pointerOrigin.current)return;
-    if((event.buttons&1)===0 && event.pointerType==='mouse')return;
-    const date=dayAtPointer(event);
-    if(!date)return;
-    const a=pointerOrigin.current;
-    if(date!==a)dragged.current=true;
-    onRange(a<date?a:date,a<date?date:a);
-  }} onPointerUp={(event)=>{
-    if(mode!=='range'||!pointerOrigin.current)return;
-    const date=dayAtPointer(event);
-    if(date){const a=pointerOrigin.current;onRange(a<date?a:date,a<date?date:a);}
-    if(dragged.current)anchor.current=null;
-    pointerOrigin.current=null;dragged.current=false;
-    try { if(event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* Capture may already have ended. */ }
-  }} onPointerCancel={()=>{pointerOrigin.current=null;dragged.current=false;}}>
-    <div className="chart-calendar-toolbar">
-      <div className="chart-calendar-toolbar-title"><strong>{mode==='range'?'Escolha um intervalo':'Escolha dias específicos'}</strong><span>{mode==='range'?'Arraste entre duas datas ou clique no início e no fim.':'Clique nos dias para marcar ou desmarcar.'}</span></div>
-      <div className="chart-calendar-nav">
-        <button type="button" className="chart-calendar-today" onClick={()=>setShownMonth(todayMonth)}>Hoje</button>
-        <button type="button" aria-label="Meses anteriores" onClick={()=>setShownMonth(m=>monthAt(m,-1))}>‹</button>
-        <button type="button" aria-label="Próximos meses" onClick={()=>setShownMonth(m=>monthAt(m,1))}>›</button>
-      </div>
-    </div>
-    <div className="chart-calendar-months">{renderMonth(shownMonth)}{renderMonth(monthAt(shownMonth,1))}</div>
-    <div className="chart-calendar-footer" aria-live="polite"><span>{selectionDescription}</span><button type="button" onClick={()=>{anchor.current=null;pointerOrigin.current=null;onClear();}}>Limpar seleção</button></div>
-  </div>;
-}
-
 function ChartEditor({ initial, state, month, onSave, onCancel }: { initial: ChartConfig; state: LocalFinancialState; month: string; onSave: (chart: ChartConfig) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState(initial);
   const preview = useMemo(() => buildChartRows(state, month, draft), [state, month, draft]);
@@ -449,7 +363,7 @@ function ChartEditor({ initial, state, month, onSave, onCancel }: { initial: Cha
         <label className="chart-field">Período<select value={dayPeriod ? 'days' : customPeriod ? 'custom' : String(draft.months)} onChange={(event) => changePeriod(event.target.value)}>{periods.map((period) => <option key={period} value={period}>{period === 1 ? '1 mês' : period + ' meses'}</option>)}<option value="custom">Calendário · intervalo</option><option value="days">Calendário · dias específicos</option></select></label>
         <label className="chart-field">Tamanho<select value={draft.size} onChange={(event) => set('size', event.target.value as ChartSize)}>{sizes.map((size) => <option key={size} value={size}>{sizeLabel[size]}</option>)}</select></label>
         {customPeriod ? <div className="chart-custom-period chart-field--full">
-          <ChartCalendar key={dayPeriod?'days':'range'} mode={dayPeriod?'days':'range'} start={draft.dateStart ?? ''} end={draft.dateEnd ?? ''}
+          <NexoCalendar key={dayPeriod?'days':'range'} mode={dayPeriod?'days':'range'} start={draft.dateStart ?? ''} end={draft.dateEnd ?? ''}
             days={draft.selectedDates ?? []} focusMonth={dayPeriod ? (draft.selectedDates?.[0]?.slice(0,7)??month) : (draft.dateStart?.slice(0,7)??month)}
             onRange={(dateStart,dateEnd)=>setDraft(previous=>({...previous,dateStart,dateEnd}))}
             onDays={(selectedDates)=>setDraft(previous=>({...previous,selectedDates}))}

@@ -8,7 +8,7 @@ const appRoot = fileURLToPath(new URL('..', import.meta.url));
 describe('PWA local', () => {
   it('declara manifesto instalável sem serviços externos', () => {
     const manifest = JSON.parse(readFileSync(join(appRoot, 'public/manifest.webmanifest'), 'utf8')) as Record<string, unknown>;
-    expect(manifest).toMatchObject({ name: 'Atlas Financeiro', start_url: './', scope: './', display: 'standalone' });
+    expect(manifest).toMatchObject({ name: 'NEXO Bank', start_url: './', scope: './', display: 'standalone' });
     expect(JSON.stringify(manifest)).not.toMatch(/https?:\/\//);
     for (const size of [192, 512]) {
       const png = readFileSync(join(appRoot, `public/icon-${size}.png`));

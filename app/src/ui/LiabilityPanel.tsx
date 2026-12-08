@@ -1,3 +1,4 @@
+import {NexoDateField} from './NexoDateField';
 import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {CreditCard,Plus,ShoppingBag,Settings} from 'lucide-react';
 import {cardThemeStyle} from './card-themes';
@@ -73,11 +74,11 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
  <form className="liability-form" onSubmit={e=>{e.preventDefault();void save();}}>
 
  <label>{kind==='debt'?'Credor / dívida':kind==='card'?'Nome do cartão':'Descrição da compra'}<input required maxLength={120} aria-label="Nome do compromisso" value={name} onChange={e=>setName(e.target.value)}/></label>
- {kind==='purchase'?<><label>Cartão<select required aria-label="Cartão da compra" value={cardId} onChange={e=>selectCard(e.target.value)}><option value="">Selecione</option>{cards.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Data da compra<input required type="date" value={purchaseDate} onChange={e=>{setPurchaseDate(e.target.value);selectCard(cardId,e.target.value);}}/></label></>:null}
+ {kind==='purchase'?<><label>Cartão<select required aria-label="Cartão da compra" value={cardId} onChange={e=>selectCard(e.target.value)}><option value="">Selecione</option>{cards.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><NexoDateField label="Data da compra" value={purchaseDate} onChange={value=>{setPurchaseDate(value);selectCard(cardId,value);}} required/></>:null}
  {kind==='debt'?<label>Valor original (R$)<input required inputMode="decimal" value={original} onChange={e=>setOriginal(e.target.value)}/></label>:null}
  <label>{kind==='debt'?'Saldo devedor atual sem novos encargos (R$)':kind==='card'?'Limite do cartão (R$)':'Valor total da compra (R$)'}<input required inputMode="decimal" aria-label="Valor do compromisso" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
  {kind==='debt'?<label>Encargos futuros conhecidos (R$)<input required inputMode="decimal" value={charges} onChange={e=>setCharges(e.target.value)}/></label>:null}
- {kind==='card'?<><label>Dia de fechamento<input type="number" required min="1" max="31" value={closing} onChange={e=>setClosing(e.target.value)}/></label><label>Dia de vencimento<input type="number" required min="1" max="31" value={due} onChange={e=>setDue(e.target.value)}/></label></>:<><label>Primeiro vencimento<input required type="date" aria-label="Primeiro vencimento" value={firstDue} onChange={e=>setFirstDue(e.target.value)}/></label><label>Parcelas<input required type="number" aria-label="Número de parcelas" min="1" max="120" value={installments} onChange={e=>setInstallments(e.target.value)}/></label></>}
+ {kind==='card'?<><label>Dia de fechamento<input type="number" required min="1" max="31" value={closing} onChange={e=>setClosing(e.target.value)}/></label><label>Dia de vencimento<input type="number" required min="1" max="31" value={due} onChange={e=>setDue(e.target.value)}/></label></>:<><NexoDateField label="Primeiro vencimento" value={firstDue} onChange={setFirstDue} required ariaLabel="Primeiro vencimento"/><label>Parcelas<input required type="number" aria-label="Número de parcelas" min="1" max="120" value={installments} onChange={e=>setInstallments(e.target.value)}/></label></>}
  {error?<p className="form-error" role="alert">{error}</p>:null}<footer className="dialog-actions"><button className="button button--ghost" type="button" disabled={busy} onClick={()=>{setDialog(null);setError('');}}>Cancelar</button><button className="button button--primary" disabled={!ready||busy||(kind==='purchase'&&!cards.length)}>{busy?'Salvando…':'Cadastrar compromisso'}</button></footer>
  </form></DialogFrame>:null}
  <section className="liability-action"><div className="liability-toolbar"><h3>{mode==='debt'?'Parcelas e faturas por vencimento':'Faturas por vencimento'}</h3><button className="button button--secondary" type="button" disabled={!ready||busy||!visibleDues.some(d=>d.remainingCents>0n)} onClick={()=>{setTarget('');setEventId('');setAllocation('');setError('');setDialog('link');}}>Vincular pagamento</button></div>
@@ -94,7 +95,7 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
  <form className="liability-form" onSubmit={e=>{e.preventDefault();void renegotiate();}}>
  <p className="form-note liability-full">{selectedGroup?.name} · Saldo atual: {formatBRL(selectedOutstanding)}. Informe o total aceito pelo credor, incluindo encargos. Não há contratação nem movimentação bancária automática.</p>
  <label>Novo total do acordo (R$)<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
- <label>Primeiro vencimento<input required type="date" min={today} value={firstDue} onChange={e=>setFirstDue(e.target.value)}/></label>
+ <NexoDateField label="Primeiro vencimento" value={firstDue} onChange={setFirstDue} required min={today}/>
  <label>Número de parcelas<input required type="number" min="1" max="120" value={installments} onChange={e=>setInstallments(e.target.value)}/></label>
  <label>Referência / motivo do acordo<input required maxLength={120} value={reason} onChange={e=>setReason(e.target.value)}/></label>
  {error?<p role="alert" className="form-error">{error}</p>:null}<footer className="dialog-actions"><button type="button" className="button button--ghost" disabled={busy} onClick={()=>setDialog(null)}>Cancelar</button><button className="button button--primary" disabled={busy}>Registrar acordo</button></footer></form></DialogFrame>:null}

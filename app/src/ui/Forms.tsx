@@ -1,3 +1,4 @@
+import {NexoDateField} from './NexoDateField';
 import {suggestExpenseCategory} from './category-suggestions';
 import {isReimbursementCategory} from '../domain/reimbursements';
 import { X } from 'lucide-react';
@@ -179,7 +180,7 @@ export function AccountReconciliationForm({ account, today, busy, onCancel, onSa
   return <form className="stack-form" onSubmit={submit}>
     <p className="form-note">Conta: <strong>{account.name}</strong>. O saldo informado será a posição inicial na data de referência. Um valor estimado não será tratado como dinheiro confirmado.</p>
     <label>Saldo atual<input autoFocus inputMode="decimal" value={balance} onChange={(event) => setBalance(event.target.value)} placeholder="R$ 0,00" /></label>
-    <label>Data de referência<input type="date" value={referenceDate} onChange={(event) => setReferenceDate(event.target.value)} /></label>
+    <NexoDateField label="Data de referência" value={referenceDate} onChange={setReferenceDate}/>
     <label>Origem da informação<input value={sourceDescription} onChange={(event) => setSourceDescription(event.target.value)} placeholder="Ex.: saldo exibido no aplicativo do banco" maxLength={300} /></label>
     <label>Condição<select value={certainty} onChange={(event) => setCertainty(event.target.value as 'confirmed' | 'estimated')}><option value="confirmed">Saldo confirmado</option><option value="estimated">Saldo estimado</option></select></label>
     <FormError message={error} />
@@ -318,18 +319,18 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
       {kind==='income'&&isReimbursementCategory(categories,categoryId,categories.find(c=>c.id===categoryId)?.userId??'')?<p className="form-note">Registre apenas o valor efetivamente devolvido. O relatório mensal separa reembolsos de outras receitas, preservando o resultado de caixa. Use uma transferência para movimentações entre suas próprias contas.</p>:null}
       <label>Descrição <span className="field-hint">opcional</span><input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="Adicione uma descrição" /></label>
       {categorySuggestion?<div className="category-suggestion"><span>Sugestão: {categorySuggestion.label}</span><button type="button" className="button button--secondary" onClick={()=>setCategoryId(categorySuggestion.categoryId)}>Usar sugestão</button></div>:null}
-      <label>Data<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+      <NexoDateField label="Data" value={date} onChange={setDate}/>
       <details className="form-details"><summary>Mais detalhes</summary>
         <div className="form-grid">
           <label>Status<select value={realized ? 'realized' : 'planned'} onChange={(event) => setRealized(event.target.value === 'realized')}><option value="realized">Realizado</option><option value="planned">Previsto / pendente</option></select></label>
           {realized ? null : <label>Certeza<select value={estimated ? 'estimated' : 'confirmed'} onChange={(event) => setEstimated(event.target.value === 'estimated')}><option value="confirmed">Valor confirmado</option><option value="estimated">Estimativa</option></select></label>}
-          <label>Vencimento <span className="field-hint">opcional</span><input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
+          <NexoDateField label={<>Vencimento <span className="field-hint">opcional</span></>} value={dueDate} onChange={setDueDate}/>
         </div>
         {recurrenceRuleId === '' ? <label className="check-field"><input type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} /> Repetir mensalmente</label> : null}
         {recurring ? <div className="recurrence-fields">
           <div className="form-grid">
             <label>Início da regra<input type="month" value={recurrenceStartMonth} onChange={(event) => setRecurrenceStartMonth(event.target.value)} /></label>
-            <label>Data exata de início <span className="field-hint">se conhecida</span><input type="date" value={recurrenceStartDate} onChange={(event) => setRecurrenceStartDate(event.target.value)} /></label>
+            <NexoDateField label={<>Data exata de início <span className="field-hint">se conhecida</span></>} value={recurrenceStartDate} onChange={setRecurrenceStartDate}/>
             <label>Próxima competência<input type="month" value={recurrenceNextMonth} onChange={(event) => setRecurrenceNextMonth(event.target.value)} /></label>
             <label>Dia do vencimento <span className="field-hint">em branco se desconhecido</span><input type="number" min="1" max="31" value={recurrenceDueDay} onChange={(event) => setRecurrenceDueDay(event.target.value)} placeholder="Não informado" /></label>
             <label>Necessidade<select value={recurrenceNecessity} onChange={(event) => setRecurrenceNecessity(event.target.value as MonthlyRecurrenceRule['necessity'])}><option value="unknown">Não classificada</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></select></label>

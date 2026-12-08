@@ -36,3 +36,14 @@ test('períodos inteligentes em português compartilham consulta e resultado, va
  await page.keyboard.press('Escape');
  await expect(trigger).toHaveAttribute('aria-expanded','false');
 });
+
+test('shared calendar supports keyboard range selection in period picker',async({page})=>{
+ await page.goto('/');const region=page.getByRole('region',{name:'O que você quer entender?'});
+ await region.getByRole('button',{name:/^Período da consulta:/}).click();await region.getByText('Escolher datas no calendário',{exact:true}).click();
+ const day=region.locator('[data-chart-date]').first();const first=await day.getAttribute('data-chart-date');if(!first)throw Error('calendar missing');
+ await day.focus();await page.keyboard.press('Enter');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
+ const next=new Date(first+'T12:00:00Z');next.setUTCDate(next.getUTCDate()+1);
+ await expect(region.getByLabel('Data inicial')).toHaveValue(first.split('-').reverse().join('/'));
+ await expect(region.getByLabel('Data final')).toHaveValue(next.toISOString().slice(0,10).split('-').reverse().join('/'));
+ await region.getByRole('button',{name:'Aplicar período'}).click();await expect(region.getByRole('button',{name:/^Período da consulta:/})).toHaveAttribute('aria-expanded','false');
+});

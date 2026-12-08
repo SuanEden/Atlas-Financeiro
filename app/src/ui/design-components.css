@@ -312,3 +312,31 @@
   .app-shell[data-theme] .icon-button {width:44px;height:44px}
   .app-shell[data-theme] .chart-calendar-day {min-height:36px}
 }
+
+/* NEXO Bank — ribbon mark, independent of workspace theme. */
+.app-shell[data-theme] :is(.brand-mark,.atlas-premium-content .brand-mark) {background:var(--nexo-bg) url('/icon.svg') center/100% 100% no-repeat;box-shadow:none;color:transparent;border-radius:10px}
+.app-shell.atlas-premium-access[data-theme] {--midnight-ink:var(--nexo-text);--midnight-muted:var(--nexo-text-secondary);--midnight-accent:var(--nexo-primary);--atlas-focus:var(--nexo-primary);--atlas-primary:var(--nexo-primary);--atlas-on-accent:var(--nexo-on-primary);--atlas-field:var(--nexo-surface-3);--atlas-field-line:var(--nexo-border-strong);--atlas-hover:var(--nexo-surface-4);background:var(--nexo-bg);color:var(--nexo-text)}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-card {background:var(--nexo-surface-2);border-color:var(--nexo-border-soft);color:var(--nexo-text);border-radius:var(--atlas-radius-dialog);box-shadow:none}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-hero {background:var(--nexo-surface-1);color:var(--nexo-text)}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content {border-color:var(--nexo-border-soft)}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .brand-mark {background:var(--nexo-bg) url('/icon.svg') center/100% 100% no-repeat}
+.app-shell.atlas-premium-access[data-theme] :is(.atlas-premium-kicker,.atlas-premium-hero p,.atlas-premium-content .text-button) {color:var(--nexo-text-secondary)}
+.app-shell.atlas-premium-access[data-theme] .atlas-login-track span {background:var(--nexo-primary)}
+.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .button--primary {background:var(--nexo-primary);color:var(--nexo-on-primary)}
+
+.app-shell[data-theme] .nexo-bank-logo {display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px;background:var(--atlas-field);color:var(--muted);overflow:hidden;border:1px solid var(--line)}
+.app-shell[data-theme] .nexo-bank-logo img {width:100%;height:100%;object-fit:contain;background:white;padding:5px}
+.app-shell[data-theme] .bank-import-bank.is-selected {border-color:var(--accent);background:var(--accent-soft)}
+.app-shell[data-theme] .chart-calendar-months--single {grid-template-columns:minmax(0,1fr)}
+.app-shell[data-theme] .smart-period-calendar > summary {cursor:pointer;color:var(--accent-dark);font-weight:650;padding:10px 0;min-height:44px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar {margin-top:8px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar-nav {gap:4px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar-day {aspect-ratio:auto;min-height:36px}
+
+.app-shell[data-theme] .nexo-date-field {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;min-width:0}
+.app-shell[data-theme] .nexo-date-field > label {display:grid;gap:6px;min-width:0}
+.app-shell[data-theme] .nexo-date-field input {min-width:0;width:100%;min-height:44px}
+.app-shell[data-theme] .nexo-date-trigger {width:44px;height:44px;flex:none}
+.app-shell[data-theme] .nexo-date-popover {grid-column:1/-1;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--atlas-radius-card);background:var(--surface);display:grid;gap:8px}
+.app-shell[data-theme] .nexo-date-popover .chart-calendar-day {aspect-ratio:auto;min-height:32px}
+.app-shell[data-theme] .chart-calendar-day:disabled {cursor:not-allowed;opacity:.48;background:transparent;border-color:transparent;color:var(--muted)}
