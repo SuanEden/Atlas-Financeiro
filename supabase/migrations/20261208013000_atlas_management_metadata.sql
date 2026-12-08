@@ -28,42 +28,7 @@ begin
      or coalesce(item->'metadata'->>'liquidity','') not in ('unknown','immediate','term','restricted')
      or jsonb_typeof(item->'metadata'->'maturityDate') not in ('null','string') then raise exception 'Invalid asset metadata' using errcode='22023';end if;
     if jsonb_typeof(item->'metadata'->'maturityDate')='string' then
-     if item->'metadata'->>'maturityDate' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}cost:=(item->>'costPriceMicros')::numeric;market:=(item->>'marketPriceMicros')::numeric;
-   if round(q*cost/10000000000,0)<1 or round(q*cost/10000000000,0)>99999999999 or round(q*market/10000000000,0)>99999999999 then raise exception 'Asset position value out of range' using errcode='22023';end if;
-   if not exists(select 1 from atlas_private.accounts a where a.user_id=new.user_id and a.id=(item->>'accountId')::uuid and a.kind='investment') then raise exception 'Investment account not found' using errcode='23503';end if;
-  end loop;
-  if exists(select 1 from (select value->>'id' id from jsonb_array_elements(new.payload)) x group by id having count(*)>1)
-   or exists(select 1 from (select value->>'accountId' account_id,upper(value->>'symbol') symbol from jsonb_array_elements(new.payload)) x group by account_id,symbol having count(*)>1) then
-   raise exception 'Duplicate asset position' using errcode='23505';
-  end if;
- else
-  if jsonb_array_length(new.payload)>10000 then raise exception 'Payment link snapshot too large' using errcode='22023';end if;
-  for item in select value from jsonb_array_elements(new.payload) loop
-   if jsonb_typeof(item)<>'object' or (select count(*) from jsonb_object_keys(item))<>5 or not(item ?& array['cardId','paymentId','eventId','date','amountCents'])
-    or jsonb_typeof(item->'cardId')<>'string' or length(btrim(item->>'cardId')) not between 1 and 200
-    or jsonb_typeof(item->'paymentId')<>'string' or length(btrim(item->>'paymentId')) not between 1 and 200
-    or jsonb_typeof(item->'eventId')<>'string' or item->>'eventId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-    or jsonb_typeof(item->'date')<>'string' or item->>'date' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-    or jsonb_typeof(item->'amountCents')<>'string' or item->>'amountCents' !~ '^[1-9][0-9]{0,10}$' then
-    raise exception 'Invalid card payment link fields' using errcode='22023';
-   end if;
-   begin perform (item->>'date')::date; exception when others then raise exception 'Invalid payment link date' using errcode='22023';end;
-   if not exists(
-    select 1 from atlas_private.financial_events e
-    where e.user_id=new.user_id and e.id=(item->>'eventId')::uuid and e.kind='expense' and e.status='confirmed'
-     and e.reverses_event_id is null and e.recurrence_json is null
-     and not exists(select 1 from atlas_private.financial_events x where x.user_id=e.user_id and (x.reverses_event_id=e.id or x.replaces_event_id=e.id))
-     and e.amount_cents=(item->>'amountCents')::bigint
-     and exists(select 1 from atlas_private.settlements s where s.user_id=e.user_id and s.event_id=e.id and s.amount_cents=(item->>'amountCents')::bigint and (s.payment_date=(item->>'date')::date or s.settlement_date=(item->>'date')::date))
-   ) then raise exception 'Payment link does not match a settled expense' using errcode='23503';end if;
-  end loop;
-  if exists(select 1 from (select value->>'cardId' card_id,value->>'paymentId' payment_id from jsonb_array_elements(new.payload)) x group by card_id,payment_id having count(*)>1)
-   or exists(select 1 from (select value->>'eventId' event_id from jsonb_array_elements(new.payload)) x group by event_id having count(*)>1) then
-   raise exception 'Duplicate card payment link' using errcode='23505';
-  end if;
- end if;
- return new;
-end $$; then raise exception 'Invalid asset maturity' using errcode='22023';end if;
+     if item->'metadata'->>'maturityDate' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Invalid asset maturity' using errcode='22023';end if;
      begin perform (item->'metadata'->>'maturityDate')::date; exception when others then raise exception 'Invalid asset maturity' using errcode='22023';end;
     end if;
    else

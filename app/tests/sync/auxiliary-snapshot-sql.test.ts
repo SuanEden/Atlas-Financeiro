@@ -48,3 +48,15 @@ it('protege datas patrimoniais de cliente antigo',async()=>{
  const {netWorthSnapshots:_history,...legacy}=plan;
  await expect(server.asUser(owner,()=>server.db.query('select api.planning_compare_swap($1,$2::jsonb)',[1,JSON.stringify(legacy)]))).rejects.toThrow(/Net worth history/);
 });
+
+it('aceita nova carteira, preserva formato legado e bloqueia remoção silenciosa dos metadados',async()=>{
+ const owner=await server.user(),other=await server.user(),accountId=crypto.randomUUID();
+ await server.db.query("insert into atlas_private.accounts(user_id,id,name,kind,availability) values ($1,$2,'Carteira sintética','investment','reserved')",[owner,accountId]);
+ const legacy={id:crypto.randomUUID(),accountId,symbol:'TEST',quantityMicros:'1000000',costPriceMicros:'1000000',marketPriceMicros:'1200000',quoteDate:'2026-12-07'};
+ const extended={...legacy,metadata:{assetClass:'fixed_income',liquidity:'term',maturityDate:'2026-12-20'}};
+ await append(owner,'asset_positions','0',crypto.randomUUID(),[legacy]);
+ const result=await append(owner,'asset_positions','1',crypto.randomUUID(),[extended]);
+ expect(result.rows[0]?.result).toMatchObject({revision:'2',payload:[extended]});
+ await expect(append(owner,'asset_positions','2',crypto.randomUUID(),[legacy])).rejects.toThrow(/metadata must be preserved/);
+ await expect(append(other,'asset_positions','0',crypto.randomUUID(),[extended])).rejects.toThrow(/Investment account not found/);
+});
