@@ -21,3 +21,14 @@ it('fechamento mensal preserva centavos, omite saldos sem referência e distingu
  expect(monthlyFinancialReport(data,'2026-12','2026-12-07').closedPeriod).toBe(false);
  expect(monthlyFinancialReport(data,'2027-01','2026-12-07')).toMatchObject({cutoff:null,recordedBalanceCents:null,closedPeriod:false});
 });
+
+
+it('separa reembolsos classificados de receitas próprias sem alterar o resultado de caixa',()=>{
+ const income=(id:string,categoryId:string,amountCents:bigint,extra:Partial<FinancialDataset['events'][number]>={}):FinancialDataset['events'][number]=>({id,userId:'u',accountId:'a',categoryId,kind:'income',source:'manual',status:'confirmed',certainty:'confirmed',description:'Sintético',amountCents,competenceDate:'2026-12-01',...extra});
+ const events=[income('salary','salaryCat',100000n),income('refund','shared',3000n),income('reverse','shared',1000n,{reversesEventId:'refund'}),income('future','shared',2000n),income('expense','food',8000n,{kind:'expense'}),income('transfer','shared',9000n,{kind:'transfer'}),income('other','otherOwner',500n)];
+ const data:FinancialDataset={...base,events,categories:[{id:'root',userId:'u',name:'Reembolsos',kind:'income'},{id:'shared',userId:'u',name:'Despesas compartilhadas',kind:'income',parentId:'root'},{id:'salaryCat',userId:'u',name:'Salário',kind:'income'},{id:'food',userId:'u',name:'Alimentação',kind:'expense'},{id:'otherOwner',userId:'other',name:'Reembolsos',kind:'income'}],settlements:events.map(e=>({id:'s'+e.id,userId:'u',eventId:e.id,amountCents:e.amountCents,paymentDate:e.id==='future'?'2026-12-10':'2026-12-01',settlementDate:e.id==='future'?'2026-12-10':'2026-12-01'}))};
+ const report=monthlyFinancialReport(data,'2026-12','2026-12-07');
+ expect(report).toMatchObject({reimbursementCents:2000n,incomeExcludingReimbursementsCents:100500n,expensesNetOfReimbursementsCents:6000n,cash:{incomeCents:102500n,expenseCents:8000n,resultCents:94500n}});
+ expect(JSON.parse(monthlyReportJson(report)).reimbursementCents).toBe('2000');
+ expect(monthlyFinancialReport(data,'2027-01','2026-12-07').reimbursementCents).toBe(0n);
+});

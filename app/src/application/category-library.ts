@@ -14,7 +14,7 @@ const groups:[string,'income'|'expense',string[]][]=[
  ['Outras despesas','expense',[]],
  ['Renda do trabalho','income',['Salário','Estágio','Serviços','Trabalho autônomo','Comissões']],
  ['Outras receitas','income',['Rendimentos','Receitas diversas','Presentes recebidos','Aluguel recebido']],
- ['Reembolsos','income',['Transporte','Compras','Despesas profissionais']],
+ ['Reembolsos','income',['Transporte','Compras','Despesas profissionais','Despesas compartilhadas']],
  ['Patrimônio','expense',['Reparos','Seguros','Manutenção de bens']]
 ];
 export const categoryLibrary:CategoryTemplate[]=groups.flatMap(([name,kind,children],i)=>{
