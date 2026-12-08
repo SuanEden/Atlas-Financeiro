@@ -201,3 +201,9 @@ describe('roteamento bancário independente do endereço OAuth',()=>{
     }finally{vi.unstubAllGlobals();}
   });
 });
+
+it('distingue configuração do gateway de indisponibilidade temporária sem mostrar detalhes internos',async()=>{
+ const user={id:crypto.randomUUID()},client={auth:{getSession:vi.fn(async()=>({data:{session:{user,access_token:'synthetic-token'}},error:null}))}} as unknown as Parameters<typeof adapterFromClient>[0];
+ const {auth}=adapterFromClient(client,'https://synthetic.example.invalid');const fetchMock=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({code:'BANK_CONFIG_INVALID',error:'private-detail'}),{status:503})).mockResolvedValueOnce(new Response('{}',{status:503}));vi.stubGlobal('fetch',fetchMock);
+ try{await expect(auth.readBank!('connections')).rejects.toThrow(/Configuração bancária incompleta/);await expect(auth.readBank!('connections')).rejects.toThrow(/temporariamente indisponível/);expect(fetchMock).toHaveBeenCalledTimes(2);}finally{vi.unstubAllGlobals();}
+});

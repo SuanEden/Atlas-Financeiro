@@ -1,10 +1,10 @@
 import {useEffect,useState} from 'react';
-import art from './opening-art.txt?raw';
+
 import {Home,ListRestart,WalletCards,CalendarDays} from 'lucide-react';
 export function WorkspaceLoading(){
  const [slow,setSlow]=useState(false);
  useEffect(()=>{const timer=window.setTimeout(()=>setSlow(true),12000);return()=>window.clearTimeout(timer);},[]);
- return <section className="page-content atlas-workspace-loading" aria-busy="true" aria-label="Carregando dados financeiros"><div className="page-heading"><div><p className="section-kicker">VISÃO FINANCEIRA</p><h1>Visão geral</h1></div></div><div className="atlas-skeleton-grid" aria-hidden="true">{[0,1,2].map(i=><div key={i}><span/><span/></div>)}</div><div className="atlas-workspace-loading-status" role="status"><img src={'data:image/gif;base64,'+art.trim()} alt=""/><strong>Carregando seus dados financeiros…</strong><div className="atlas-login-track" aria-hidden="true"><span/></div>{slow?<><p>O carregamento está demorando. Seus dados permanecem preservados.</p><button className="button button--secondary" onClick={()=>location.reload()}>Tentar novamente</button></>:null}</div></section>
+ return <section className="page-content atlas-workspace-loading" aria-busy="true" aria-label="Carregando dados financeiros"><div className="page-heading"><div><p className="section-kicker">VISÃO FINANCEIRA</p><h1>Visão geral</h1></div></div><div className="atlas-skeleton-grid" aria-hidden="true">{[0,1,2].map(i=><div key={i}><span/><span/></div>)}</div><div className="atlas-workspace-loading-status" role="status"><img src={`${import.meta.env.BASE_URL}opening-art.gif`} alt=""/><strong>Carregando seus dados financeiros…</strong><div className="atlas-login-track" aria-hidden="true"><span/></div>{slow?<><p>O carregamento está demorando. Seus dados permanecem preservados.</p><button className="button button--secondary" onClick={()=>location.reload()}>Tentar novamente</button></>:null}</div></section>
 }
 export function WorkspaceLoadingShell(){
  let dark=true;try{dark=localStorage.getItem('atlas-financeiro:theme:v2')!=='light';}catch{}

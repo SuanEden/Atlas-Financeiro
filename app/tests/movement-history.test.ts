@@ -41,3 +41,9 @@ describe('agrupamento visual de movimentações',()=>{
     expect(groupMovementHistory([first,second]).every(group=>group.history.length===0)).toBe(true);
   });
 });
+
+it('agrupa uma cadeia longa de correções sem recursão nem perda de histórico',()=>{
+ const rows=Array.from({length:15000},(_,i)=>({...event(String(i),'expense',100n),...(i?{replacesEventId:String(i-1)}:{})}));
+ const groups=groupMovementHistory(rows);
+ expect(groups).toHaveLength(1);expect(groups[0]?.current.id).toBe('14999');expect(groups[0]?.history).toHaveLength(14999);
+});

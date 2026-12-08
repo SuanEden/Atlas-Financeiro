@@ -29,3 +29,10 @@ describe('PWA local', () => {
     expect(worker).not.toMatch(/indexedDB|deleteDatabase|\.clear\(/);
   });
 });
+
+it('usa uma única imagem GIF binária no shell inicial e no React',()=>{
+ const asset=readFileSync(new URL('../public/opening-art.gif',import.meta.url));
+ expect(asset.subarray(0,6).toString()).toMatch(/^GIF8[79]a$/);
+ expect(readFileSync(new URL('../index.html',import.meta.url),'utf8')).toContain('%BASE_URL%opening-art.gif');
+ for(const name of ['AccessShell','OpeningScreen','WorkspaceLoading'])expect(readFileSync(new URL('../src/ui/'+name+'.tsx',import.meta.url),'utf8')).not.toContain('data:image/gif;base64');
+});

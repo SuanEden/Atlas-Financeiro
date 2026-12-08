@@ -1,6 +1,8 @@
 # Atlas Financeiro
 
-**Estado oficial em 04/12/2026 — v0.11.33:** commit `14f2bfd` incorporado à `main`. O PR #43 foi integrado e a publicação no GitHub Pages concluiu com verificação HTTPS pública. O PR #41 foi encerrado como substituído pela implementação sincronizável.
+A versão 0.11.64 foi publicada na main e confirmada no GitHub Pages em 08/12/2026. A revisão técnica 0.11.65 consolida melhorias internas sem migração de dados. Consulte [auditoria técnica](docs/AUDITORIA_POLIMENTO_20261208.md) e os checks da revisão antes de considerar a versão publicada.
+
+**Checkpoint histórico em 04/12/2026 — v0.11.33:** commit `14f2bfd` incorporado à `main`. O PR #43 foi integrado e a publicação no GitHub Pages concluiu com verificação HTTPS pública. O PR #41 foi encerrado como substituído pela implementação sincronizável.
 
 **Entregas incluídas:** configurações de cartões no histórico append-only e sincronizável (nome, limite, fechamento, vencimento e arquivamento); vencimento individual preservado nas novas compras parceladas, sem recalcular compras antigas; RPCs v2 com bloqueio seguro das RPCs legadas quando o novo tipo de registro aparece; sincronização versionada de posições de investimento e vínculos de pagamentos de cartões; conciliação bancária, obrigações, backup e recuperação já presentes na versão oficial.
 

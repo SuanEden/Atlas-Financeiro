@@ -162,14 +162,16 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
         response=await request(fresh.data.session.access_token);
       }
       if(!response.ok){
-        let upstream: number|undefined;
+        let upstream: number|undefined,code:string|undefined;
         try{
-          const body=await response.json() as {upstreamStatus?:number};
+          const body=await response.json() as {upstreamStatus?:number;code?:string};
           if(typeof body.upstreamStatus==='number')upstream=body.upstreamStatus;
+          if(body.code==='BANK_CONFIG_INVALID')code=body.code;
         }catch{/* Error body may be unavailable. */}
         if(response.status===401)throw new Error('Sessão bancária expirada. Entre novamente com Google (HTTP 401).');
         if(response.status===404&&!upstream)throw new Error('Gateway bancário indisponível no servidor (HTTP 404).');
-        if(response.status===503)throw new Error('Integração bancária indisponível. Confira a configuração do gateway (HTTP 503).');
+        if(response.status===503&&code==='BANK_CONFIG_INVALID')throw new Error('Configuração bancária incompleta no servidor. Confira os secrets da Pluggy (HTTP 503).');
+        if(response.status===503)throw new Error('Serviço bancário temporariamente indisponível (HTTP 503). Tente novamente mais tarde.');
         if(response.status===403)throw new Error('A sessão Google não está autorizada a consultar os bancos (HTTP 403).');
         if(response.status===502 && upstream===403)throw new Error('A Pluggy recusou acesso à conexão (403). Confira se ela pertence ao mesmo aplicativo Pluggy.');
         if(response.status===502 && upstream===404)throw new Error('A conexão não foi encontrada na Pluggy (404).');
@@ -186,6 +188,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
         method:'POST',
         headers:bankHeaders(token),
         cache:'no-store',
+        signal:AbortSignal.timeout(20000),
       });
       if(!response.ok){
         let upstream:number|undefined;

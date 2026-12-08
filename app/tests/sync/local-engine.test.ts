@@ -204,3 +204,8 @@ describe('sync local + PostgreSQL embarcado, dois clientes simulados',()=>{
     expect(JSON.parse(await exportSyncBackup(second,'synthetic-test')).pending[0].status).toBe('resolved');
   });
 });
+
+it('faz apenas uma leitura de feed em rodada ociosa e não envia operações',async()=>{
+ const {owner,store}=await associated();const transport=port(owner),pull=vi.fn(transport.pull),apply=vi.fn(transport.apply);
+ const engine=new SyncEngine(store,{pull,apply},()=>grant(owner));expect(await engine.run()).toBe('synced');expect(pull).toHaveBeenCalledTimes(1);expect(apply).not.toHaveBeenCalled();
+});

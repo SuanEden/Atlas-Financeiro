@@ -27,7 +27,7 @@ export function TemporaryCleanupPanel({owner,context,readState,readProtection,ex
  return <details className="data-action" aria-label="Limpeza temporária"><summary><strong>Limpeza temporária</strong></summary><div className="data-action-body">
  <p>Limpe lançamentos manuais ativos por estorno ou cancelamento, sem apagar extratos bancários, saldos iniciais, vínculos e histórico. Opcionalmente arquive categorias sem vínculos protegidos e contas de teste vazias. O planejamento permanece intacto.</p>
  <button type="button" className="button button--secondary" disabled={disabled||busy} onClick={()=>void prepare()}>Conferir limpeza</button>
- {preview?<><p role="status">{preview.manual.length} movimentações manuais elegíveis · {preview.protectedGroups} grupos protegidos.</p>
+ {preview?<><p role="status">{preview.manual.length} movimentações manuais elegíveis · {preview.protectedGroups} grupos protegidos. {preview.blockedManual} lançamentos não elegíveis por liquidação incompleta.</p>
  <label><input type="checkbox" checked={categories} disabled={busy} onChange={e=>{setCategories(e.target.checked);setConfirm('');}}/> Arquivar {preview.categories.length} categorias elegíveis (inclusive categorias cadastradas; revise seu planejamento depois).</label>
  <label><input type="checkbox" checked={accounts} disabled={busy} onChange={e=>{setAccounts(e.target.checked);setConfirm('');}}/> Arquivar {preview.accounts.length} contas de teste vazias.</label>
  <details><summary>Ver registros incluídos na prévia</summary>
