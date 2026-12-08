@@ -30,6 +30,7 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  await category.selectOption('uncategorized');
  await status.selectOption('cancelled');
  await period.click();
+ await panel.getByRole('button',{name:'Personalizado',exact:true}).click();
  await panel.getByLabel('Data inicial').fill('01/01/2000');await panel.getByLabel('Data final').fill('31/01/2000');
  await panel.getByRole('button',{name:'Aplicar período'}).click();
  await search.fill('Compra');

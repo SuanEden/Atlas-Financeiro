@@ -53,12 +53,17 @@ test('shared calendar supports keyboard range selection in period picker',async(
 test('seletor flutuante não desloca controles e fecha ao clicar fora',async({page})=>{
  await page.goto('/');const region=page.getByRole('region',{name:'O que você quer entender?'});
  const trigger=region.getByRole('button',{name:/^Período da consulta:/}),search=region.getByRole('button',{name:'Pesquisar',exact:true});
- const before=await search.boundingBox();await trigger.click();
+ await trigger.scrollIntoViewIfNeeded();
+ const relativePosition=()=>search.evaluate(el=>{const r=el.getBoundingClientRect(),parent=el.closest('.financial-search-form')!.getBoundingClientRect();return {x:r.x-parent.x,y:r.y-parent.y,width:r.width,height:r.height};});
+ const before=await relativePosition();await trigger.click();
  await expect(region.locator('.smart-period-premium')).toBeVisible();
- expect(await search.boundingBox()).toEqual(before);
+ expect(await relativePosition()).toEqual(before);
  await expect(region.getByLabel('Data inicial')).toHaveCount(0);
  await region.getByRole('button',{name:'Personalizado',exact:true}).click();
  await expect(region.getByLabel('Data inicial')).toBeVisible();
  await page.keyboard.press('Escape');await expect(trigger).toHaveAttribute('aria-expanded','false');
  await expect(trigger).toBeFocused();
+ await trigger.click();
+ await page.evaluate(()=>{document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));});
+ await expect(trigger).toHaveAttribute('aria-expanded','false');
 });
