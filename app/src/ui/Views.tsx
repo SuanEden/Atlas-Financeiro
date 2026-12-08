@@ -211,6 +211,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 }
 
 interface MovementsProps {
+  patternControls?:ReactNode;
   integration?:boolean;
   today:string;
   state: LocalFinancialState;
@@ -220,7 +221,7 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false }: MovementsProps) {
+export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,patternControls }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -276,6 +277,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
       <div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>
+      {patternControls}
       <section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
         {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>

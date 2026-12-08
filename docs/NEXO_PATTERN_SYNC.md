@@ -1,0 +1,2 @@
+# Sincronização de padrões
+Módulo auxiliar aditivo, utiliza o mecanismo existente de revisões e resolução de conflitos. SQL proposto validado em staging em 08/12/2026 com identidade sintética, rollback, isolamento de proprietário, rejeição de revisão obsoleta e duplicidade. Não aplicado em produção. Antes de habilitar: gerar migração oficial, executar CI, validar sincronização em dois dispositivos e revisar backup/restauração. Envio ao gestor externo depende de destinatário e canal autorizados; exportação manual continua disponível.
