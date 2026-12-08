@@ -472,7 +472,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       </DataAction>
       <DataAction id="test" icon={<FlaskConical size={22}/>} title="Ambiente de testes" description="Experimentar sem afetar seus dados reais">
         <p>{testMode?'Você está no ambiente de teste.':'Utilize uma base local independente. Seus dados reais não serão alterados.'}</p>
-        <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao Atlas real':'Abrir modo de teste'}</a>
+        <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao NEXO Bank real':'Abrir modo de teste'}</a>
       </DataAction>
       <DataAction id="session" icon={<ShieldCheck size={22}/>} title="Gerenciar sessão" description="Acesso e segurança">
         {sessionManagement??<p>Este ambiente usa armazenamento local. A autenticação remota não está ativa.</p>}

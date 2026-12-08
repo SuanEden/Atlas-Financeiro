@@ -80,7 +80,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
   }
   async function enableCloud(){
     if(!cloud||busy||loading)return;
-    if(!window.confirm('Sincronizar metas e anotações pessoais com sua conta Atlas? Os dados serão enviados ao Supabase autorizado; não são criptografados ponta a ponta. O livro-caixa e os saldos não serão modificados. Faça uma cópia de segurança antes de continuar.'))return;
+    if(!window.confirm('Sincronizar metas e anotações pessoais com sua conta NEXO Bank? Os dados serão enviados ao Supabase autorizado; não são criptografados ponta a ponta. O livro-caixa e os saldos não serão modificados. Faça uma cópia de segurança antes de continuar.'))return;
     try{
       await setPlanningCloudEnabled(ownerId,true);
       setCloudEnabled(true);
@@ -185,7 +185,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       {cloudNotice?<p role="status">{cloudNotice}</p>:null}
       {cloudError?<p className="form-error" role="alert">{cloudError} Exporte o planejamento antes de tentar resolver conflitos.</p>:null}
     </section>:null}
-    <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo Atlas.</p>
+    <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo NEXO Bank.</p>
     <label className="planning-backup-passphrase">Senha da cópia protegida (mínimo de 12 caracteres)
       <input type="password" autoComplete="new-password" value={backupPassword} maxLength={256} onChange={e=>setBackupPassword(e.target.value)} placeholder="Use uma senha forte; não será armazenada"/>
     </label>

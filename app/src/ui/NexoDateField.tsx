@@ -7,7 +7,8 @@ export function NexoDateField({label,value,onChange,min,max,required,ariaLabel,d
  const parts=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Fortaleza'}).formatToParts(new Date());
  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
  const today=part('year')+'-'+part('month')+'-'+part('day');
- const initial=value||(min&&today<min?min:max&&today>max?max:today);
+ const candidate=/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>='0001-01-01'&&Number.isFinite(Date.parse(value+'T12:00:00Z'))?value:today;
+ const initial=min&&candidate<min?min:max&&candidate>max?max:candidate;
  function close(){setOpen(false);trigger.current?.focus();}
  useEffect(()=>{if(open){const root=panel.current;const selected=root?.querySelector<HTMLButtonElement>('[data-chart-date][aria-pressed="true"]:not(:disabled)')??root?.querySelector<HTMLButtonElement>('[data-chart-date][aria-current="date"]:not(:disabled)')??root?.querySelector<HTMLButtonElement>('[data-chart-date]:not(:disabled)');selected?.focus();}},[open]);
  return <div className="nexo-date-field" onKeyDown={e=>{if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();close();}}}>

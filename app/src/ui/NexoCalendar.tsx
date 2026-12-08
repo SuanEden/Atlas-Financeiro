@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
-const monthAt=(month:string,offset:number)=>{const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+offset);return d.toISOString().slice(0,7);};
+const monthAt=(month:string,offset:number)=>{const index=Number(month.slice(0,4))*12+Number(month.slice(5,7))-1+offset;const clamped=Math.min(9999*12+11,Math.max(12,index));return String(Math.floor(clamped/12)).padStart(4,'0')+'-'+String(clamped%12+1).padStart(2,'0');};
 const lastDayOfMonth=(month:string)=>{const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);};
 type CalendarSelectionMode = 'range' | 'days' | 'single';
 export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDays, onClear, compact=false, today,min,max,allowClear=true}:{
@@ -30,9 +30,10 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
     else if(event.key==='ArrowDown')d.setUTCDate(d.getUTCDate()+7);
     else if(event.key==='Home')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
     else if(event.key==='End')d.setUTCDate(d.getUTCDate()+6-(d.getUTCDay()+6)%7);
-    else if(event.key==='PageUp'||event.key==='PageDown'){const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+(event.key==='PageUp'?-1:1)*(event.shiftKey?12:1));d.setUTCDate(Math.min(day,Number(lastDayOfMonth(d.toISOString().slice(0,7)).slice(8))));}
+    else if(event.key==='PageUp'||event.key==='PageDown'){const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+(event.key==='PageUp'?-1:1)*(event.shiftKey?12:1));if(d.getUTCFullYear()<1||d.getUTCFullYear()>9999)return;d.setUTCDate(Math.min(day,Number(lastDayOfMonth(d.toISOString().slice(0,7)).slice(8))));}
     else return;
     event.preventDefault();event.stopPropagation();
+    if(d.getUTCFullYear()<1||d.getUTCFullYear()>9999)return;
     const next=d.toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||next<'0001-01-01'||unavailable(next))return;
     const btn=root.current?.querySelector<HTMLButtonElement>('[data-chart-date="'+next+'"]');
     if(btn){btn.focus();return;}
@@ -100,11 +101,11 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
       <div className="chart-calendar-toolbar-title"><strong>{mode==='single'?'Escolha uma data':mode==='range'?'Escolha um intervalo':'Escolha dias específicos'}</strong><span>{mode==='single'?'Selecione um dia ou use o campo de data.':mode==='range'?'Arraste entre duas datas ou clique no início e no fim.':'Clique nos dias para marcar ou desmarcar.'}</span></div>
       <div className="chart-calendar-nav">
         <button type="button" className="chart-calendar-today" onClick={()=>setShownMonth(todayMonth)}>Hoje</button>
-        <button type="button" aria-label="Meses anteriores" onClick={()=>setShownMonth(m=>monthAt(m,-1))}>‹</button>
-        <button type="button" aria-label="Próximos meses" onClick={()=>setShownMonth(m=>monthAt(m,1))}>›</button>
+        <button type="button" aria-label="Meses anteriores" disabled={shownMonth==='0001-01'} onClick={()=>setShownMonth(m=>monthAt(m,-1))}>‹</button>
+        <button type="button" aria-label="Próximos meses" disabled={shownMonth==='9999-12'} onClick={()=>setShownMonth(m=>monthAt(m,1))}>›</button>
       </div>
     </div>
-    <div className={"chart-calendar-months"+(compact?" chart-calendar-months--single":"")}>{renderMonth(shownMonth)}{compact?null:renderMonth(monthAt(shownMonth,1))}</div>
+    <div className={"chart-calendar-months"+(compact?" chart-calendar-months--single":"")}>{renderMonth(shownMonth)}{compact||shownMonth==='9999-12'?null:renderMonth(monthAt(shownMonth,1))}</div>
     <div className="chart-calendar-footer" aria-live="polite"><span>{selectionDescription}</span>{allowClear?<button type="button" onClick={()=>{anchor.current=null;pointerOrigin.current=null;onClear();}}>Limpar seleção</button>:null}</div>
   </div>;
 }

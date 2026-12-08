@@ -122,13 +122,13 @@ export default function LocalBankWorkspace(){
   async function activateImport(bankAccount:BankAccount,itemId:string){
     if(!bankAccount.id||busy||importing||!BANKS.some(b=>b.itemId===itemId))return;
     const choice=mappingTarget[bankAccount.id];
-    if(!choice){setMessage('Selecione uma conta do Atlas ou escolha criar uma nova.');return;}
+    if(!choice){setMessage('Selecione uma conta do NEXO Bank ou escolha criar uma nova.');return;}
     setBusy(true);
     try{
       let atlasAccountId=choice;
       if(choice==='__new'){
         if(finance.state.accounts.some(a=>a.name.toLocaleLowerCase('pt-BR').includes(bankName.toLocaleLowerCase('pt-BR'))))
-          throw new Error('Já existe uma conta com este banco no Atlas. Selecione-a para evitar saldo duplicado.');
+          throw new Error('Já existe uma conta com este banco no NEXO Bank. Selecione-a para evitar saldo duplicado.');
         const snapshot=snapshots[itemId];
         if(!snapshot?.bankUpdatedAt||!Number.isFinite(Date.parse(snapshot.bankUpdatedAt)))
           throw new Error('O horário do saldo bancário não está disponível; não é seguro criar o saldo inicial automaticamente.');
@@ -147,7 +147,7 @@ export default function LocalBankWorkspace(){
         atlasAccountId=command.aggregate.accounts?.[0]?.id||'';
         if(!atlasAccountId)throw new Error('Identificador de conta não gerado.');
         await finance.execute(command);
-      }else if(!finance.state.accounts.some(a=>a.id===choice))throw new Error('Conta do Atlas selecionada não existe.');
+      }else if(!finance.state.accounts.some(a=>a.id===choice))throw new Error('Conta do NEXO Bank selecionada não existe.');
       const bankTime=snapshots[itemId]?.bankUpdatedAt;
       const activatedAt=choice==='__new'&&bankTime&&Number.isFinite(Date.parse(bankTime))?bankTime:undefined;
       const next={...links,[bankAccount.id]:{
@@ -184,7 +184,7 @@ export default function LocalBankWorkspace(){
       }
       if(alive){
         if(firstError)setMessage('Importação automática interrompida: '+firstError);
-        else if(imported>0)setMessage(imported+' nova(s) movimentação(ões) importada(s) para o Atlas.');
+        else if(imported>0)setMessage(imported+' nova(s) movimentação(ões) importada(s) para o NEXO Bank.');
         else setMessage('Consulta concluída: ainda não há novas movimentações elegíveis disponibilizadas pela Pluggy.');
         setImporting(false);
       }
@@ -223,7 +223,7 @@ export default function LocalBankWorkspace(){
         readPage:(accountId,after,dateFrom,continuation)=>adapter.auth.readBank!('transactions',accountId,after,dateFrom,continuation),
         readState:finance.readState,execute:finance.execute,context:finance.context,
       });
-      setMessage(count>0?count+' movimentação(ões) registrada(s) na base local do Atlas. Confira a aba Movimentações.':'Não há movimentações novas e confirmadas no período selecionado. O Atlas não repete IDs bancários já importados.');
+      setMessage(count>0?count+' movimentação(ões) registrada(s) na base local do NEXO Bank. Confira a aba Movimentações.':'Não há movimentações novas e confirmadas no período selecionado. O NEXO Bank não repete IDs bancários já importados.');
       setManualImportConfirmed(false);
     }catch(error){setMessage('Importação manual interrompida: '+(error instanceof Error?error.message:'erro desconhecido')+'. Os registros salvos anteriormente foram preservados.');}
     finally{setImporting(false);}
@@ -259,31 +259,31 @@ export default function LocalBankWorkspace(){
     </div>
     {importing?<p role="status">Sincronizando movimentações autorizadas…</p>:null}
     {session==='connected'&&Object.keys(links).length>0?<p><button className="button button--secondary" disabled={importing||finance.busy} onClick={()=>triggerBankSync.current()}>Sincronizar movimentações agora</button> A importação também é executada automaticamente ao abrir e retornar ao aplicativo e a cada 10 minutos enquanto estiver aberto.</p>:null}
-    {session==='connected'?<p role="status">{refreshing?'Atualizando saldos…':'Saldos consultados automaticamente ao abrir, retornar à aba e a cada 5 minutos enquanto o Atlas estiver aberto.'}</p>:null}
-    {session==='disconnected'?<div><p>Autorize a consulta pelo Google. Nenhuma senha bancária é solicitada pelo Atlas.</p><button type="button" className="button button--primary" onClick={()=>void connectBank()}>Conectar bancos pelo Google</button></div>:null}
+    {session==='connected'?<p role="status">{refreshing?'Atualizando saldos…':'Saldos consultados automaticamente ao abrir, retornar à aba e a cada 5 minutos enquanto o NEXO Bank estiver aberto.'}</p>:null}
+    {session==='disconnected'?<div><p>Autorize a consulta pelo Google. Nenhuma senha bancária é solicitada pelo NEXO Bank.</p><button type="button" className="button button--primary" onClick={()=>void connectBank()}>Conectar bancos pelo Google</button></div>:null}
     {session==='unavailable'?<p role="alert">Serviço de autenticação bancária indisponível nesta publicação.</p>:null}
     {message?<p role="status">{message}</p>:null}
     {accounts.length>0?<section><h3>Contas de {bankName}</h3>
       <button className="button button--secondary" disabled={busy||importing||refreshing} onClick={()=>{
         const item=BANKS.find(b=>b.itemId===bankId);if(item)void requestBankRefresh(item.name,item.itemId);
       }}>Solicitar atualização do banco na Pluggy</button>
-      <p className="warning-copy">Esta ação atualiza a conexão na Pluggy, não altera diretamente o saldo ou os lançamentos do Atlas. Pode depender de autorização adicional do banco.</p>
+      <p className="warning-copy">Esta ação atualiza a conexão na Pluggy, não altera diretamente o saldo ou os lançamentos do NEXO Bank. Pode depender de autorização adicional do banco.</p>
       {accounts.map(a=><div key={a.id} style={{padding:'12px 0'}}> 
       <strong>{a.name||a.type||'Conta'} — {a.currencyCode==='BRL'&&typeof a.balance==='number'?money(a.balance):'Saldo indisponível'}</strong>
       {a.id?<button className="text-button" disabled={busy} onClick={()=>void realTimeBalance(a.id!)}>Saldo em tempo real</button>:null}
       {a.id?<button className="text-button" disabled={busy} onClick={()=>void movement(a.id!)}>Ver movimentações</button>:null}
       {a.id&&links[a.id]?<p>Importação futura ativa desde {links[a.id]!.activatedOn}. <button className="text-button" disabled={busy||importing} onClick={()=>stopImport(a.id!)}>Parar importação</button></p>:null}
       {a.id&&!links[a.id]?<div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
-        <select aria-label={'Conta do Atlas para '+(a.name||'banco')} value={mappingTarget[a.id]||''} onChange={event=>setMappingTarget(current=>({...current,[a.id!]:event.target.value}))}>
-          <option value="">Selecione uma conta do Atlas</option>
+        <select aria-label={'Conta do NEXO Bank para '+(a.name||'banco')} value={mappingTarget[a.id]||''} onChange={event=>setMappingTarget(current=>({...current,[a.id!]:event.target.value}))}>
+          <option value="">Selecione uma conta do NEXO Bank</option>
           <option value="__new">Criar uma conta com saldo inicial</option>
           {finance.state.accounts.map(local=><option key={local.id} value={local.id}>{local.name}</option>)}
         </select>
         <button className="button button--secondary" disabled={busy||importing} onClick={()=>void activateImport(a, BANKS.find(b=>b.itemId===bankId)?.itemId||'')}>Ativar importação automática</button>
       </div>:null}
     </div>)}</section>:null}
-    {selected?<section><h3>Movimentações da conta {selected}</h3><p>{transactions.length} movimentação(ões) na primeira página do extrato. Consultar não registra os dados no Atlas.</p><ul>{transactions.slice(0,30).map((tx,i)=><li key={tx.id||i}>{tx.date||'Sem data'} · {tx.description||'Sem descrição'} · {typeof tx.amount==='number'?tx.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Sem valor'}</li>)}</ul>
-      {links[selected]?<div className="bank-import-confirm"><h4>Importar movimentações para o Atlas</h4><p>Este vínculo já está ativo, mas a importação automática não inclui movimentações anteriores à ativação. Você pode escolher manualmente um período para conferir.</p><NexoDateField label="Importar desde" value={manualImportDate} onChange={value=>{setManualImportDate(value);setManualImportConfirmed(false);}} max={finance.context.today()} ariaLabel="Data inicial da importação bancária"/><p className="warning-copy">Movimentações confirmadas podem alterar seus saldos. IDs bancários repetidos são ignorados, mas lançamentos feitos manualmente não são identificados como duplicados. Não inclua períodos já contemplados pelo saldo inicial sem conciliação.</p><label><input type="checkbox" checked={manualImportConfirmed} onChange={e=>setManualImportConfirmed(e.target.checked)} /> Conferi o período, a conta de destino e possíveis lançamentos manuais.</label><button type="button" className="button button--primary" disabled={importing||busy||!manualImportConfirmed} onClick={()=>void importSelectedPeriod()}>Importar movimentações selecionadas</button></div>:<p>Para registrar movimentações, vincule esta conta a uma conta do Atlas usando “Ativar importação automática” acima.</p>}
+    {selected?<section><h3>Movimentações da conta {selected}</h3><p>{transactions.length} movimentação(ões) na primeira página do extrato. Consultar não registra os dados no NEXO Bank.</p><ul>{transactions.slice(0,30).map((tx,i)=><li key={tx.id||i}>{tx.date||'Sem data'} · {tx.description||'Sem descrição'} · {typeof tx.amount==='number'?tx.amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Sem valor'}</li>)}</ul>
+      {links[selected]?<div className="bank-import-confirm"><h4>Importar movimentações para o NEXO Bank</h4><p>Este vínculo já está ativo, mas a importação automática não inclui movimentações anteriores à ativação. Você pode escolher manualmente um período para conferir.</p><NexoDateField label="Importar desde" value={manualImportDate} onChange={value=>{setManualImportDate(value);setManualImportConfirmed(false);}} max={finance.context.today()} ariaLabel="Data inicial da importação bancária"/><p className="warning-copy">Movimentações confirmadas podem alterar seus saldos. IDs bancários repetidos são ignorados, mas lançamentos feitos manualmente não são identificados como duplicados. Não inclua períodos já contemplados pelo saldo inicial sem conciliação.</p><label><input type="checkbox" checked={manualImportConfirmed} onChange={e=>setManualImportConfirmed(e.target.checked)} /> Conferi o período, a conta de destino e possíveis lançamentos manuais.</label><button type="button" className="button button--primary" disabled={importing||busy||!manualImportConfirmed} onClick={()=>void importSelectedPeriod()}>Importar movimentações selecionadas</button></div>:<p>Para registrar movimentações, vincule esta conta a uma conta do NEXO Bank usando “Ativar importação automática” acima.</p>}
     </section>:null}
   </section>;
   return <FinancialWorkspace finance={finance} bankPanel={panel} sessionControls={<section className="sync-panel" aria-label="Sincronização em nuvem">
