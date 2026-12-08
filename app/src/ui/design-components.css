@@ -355,3 +355,24 @@
 .app-shell[data-theme] .smart-period-premium .smart-period-calendar .chart-calendar{margin-top:0;min-width:0}
 .app-shell[data-theme] .smart-period-premium .smart-period-apply{box-shadow:none}
 .app-shell[data-theme] .smart-period-trigger[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+
+/* NEXO mobile: commitments and classification, no viewport overflow. */
+.nexo-monthly-obligations{border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;background:var(--surface);min-width:0}
+.nexo-monthly-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.nexo-monthly-grid>div{display:grid;gap:7px;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.nexo-monthly-grid span{font-size:.8rem;color:var(--muted)}.nexo-monthly-grid strong{font-size:clamp(1rem,2vw,1.45rem);font-variant-numeric:tabular-nums}
+.nexo-due-filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.nexo-due-filters .button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-dark);border-color:var(--accent)}
+.nexo-pattern-prompt{display:grid;gap:8px;border:1px solid var(--line);background:var(--surface);padding:14px;border-radius:12px;min-width:0}.nexo-pattern-prompt p{margin:0}
+@media(max-width:760px){
+ .app-shell[data-theme] .nexo-monthly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell[data-theme] .nexo-monthly-obligations{padding:12px}
+ .app-shell[data-theme] .nexo-due-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app-shell[data-theme] .nexo-due-filters .button{min-width:0;min-height:44px;white-space:normal}
+ .app-shell[data-theme] :is(.liability-due,.bill-payment-row,.classification-row){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-width:0;overflow-wrap:anywhere}
+ .app-shell[data-theme] :is(.liability-due,.bill-payment-row,.classification-row)>span{min-width:0}
+ .app-shell[data-theme] :is(.liability-due,.bill-payment-row,.classification-row)>.button,.app-shell[data-theme] .classification-row>.text-button{grid-column:1/-1;min-height:44px;width:100%;margin:0}
+ .app-shell[data-theme] :is(.connected-card-grid,.atlas-card-center,.classification-list,.liabilities-panel,.connected-bills-list){max-width:100%;min-width:0}
+ .app-shell[data-theme] .atlas-card-center{grid-template-columns:minmax(0,1fr)}
+ .app-shell[data-theme] .nexo-pattern-prompt label{min-height:44px}
+}
+@media(max-width:360px){.app-shell[data-theme] .nexo-monthly-grid{grid-template-columns:minmax(0,1fr)}}

@@ -1,3 +1,4 @@
+import {savePattern} from './application/category-patterns';
 import {AccountImportPanel} from './ui/AccountImportPanel';
 import {accountImportKey,type AccountImportRow} from './application/account-import';
 import type {AuxiliarySnapshotSyncView} from './ui/use-auxiliary-sync';
@@ -187,7 +188,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     }
   }
 
-  async function saveTransaction(input: TransactionInput) {
+  async function saveTransaction(input: TransactionInput, rememberPattern=false) {
     const editingEvent=modal?.type==='transaction'?modal.initial:undefined;
     if(!isEntitySelectable(state.entityLifecycles??[],userId,'account',input.accountId)&&(!editingEvent||editingEvent.accountId!==input.accountId))throw new Error('Escolha uma conta ativa para o novo lançamento.');
     if(input.transferAccountId&&!isEntitySelectable(state.entityLifecycles??[],userId,'account',input.transferAccountId)&&(!editingEvent||editingEvent.transferAccountId!==input.transferAccountId))throw new Error('A conta de destino está arquivada.');
@@ -197,7 +198,10 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     } else {
       await execute(createTransactionCommand(input, context));
     }
-    setNotice('Lançamento salvo neste dispositivo.');
+    let message='Lançamento salvo neste dispositivo.';
+    if(rememberPattern&&input.kind==='expense'&&input.categoryId){try{savePattern(localStorage,(serverId??'local')+':'+userId,input.description,input.categoryId);message+=' Padrão memorizado neste dispositivo.';}catch{message+=' O padrão não pôde ser salvo; o lançamento foi preservado.';}}
+    if(input.kind==='expense'&&!input.categoryId)message+=' Encaminhado à fila de revisão de categorias.';
+    setNotice(message);
     setModal(undefined);
   }
 
@@ -288,7 +292,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       {modal?.type === 'edit_account' ? <DialogFrame title="Editar conta" onClose={()=>setModal(undefined)}><MetadataEditForm entity={modal.account} accounts={state.accounts} busy={busy} onCancel={()=>setModal(undefined)} onSave={saveMetadata}/></DialogFrame> : null}
       {modal?.type === 'edit_category' ? <DialogFrame title="Editar categoria" onClose={()=>setModal(undefined)}><MetadataEditForm entity={modal.category} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} busy={busy} onCancel={()=>setModal(undefined)} onSave={saveMetadata}/></DialogFrame> : null}
       {modal?.type === 'delete_entity' ? <DialogFrame title={integration?(modal.kind==='account'?'Arquivar conta':'Arquivar categoria'):(modal.kind==='account'?'Excluir conta':'Excluir categoria')} onClose={()=>setModal(undefined)}><div className="confirm-dialog"><p>Deseja {integration?'arquivar':'excluir'} <strong>{modal.entity.name}</strong>?</p><p className="form-note">{integration?'O registro e todo o histórico financeiro serão preservados. Ele deixará de aparecer nas opções de novos lançamentos e poderá ser reativado.':'A exclusão é permitida apenas para registros sem lançamentos, conciliações, importações vinculadas ou dependências. Caso contrário, será bloqueada para preservar o histórico financeiro.'}</p>{deleteFailure?<p className="form-error" role="alert">{deleteFailure}</p>:null}<footer className="dialog-actions"><button type="button" className="button button--ghost" onClick={()=>setModal(undefined)}>Cancelar</button><button type="button" className="button button--danger" disabled={busy} onClick={()=>void deleteEntity()}>{busy?'Excluindo…':'Confirmar exclusão'}</button></footer></div></DialogFrame> : null}
-      {modal?.type === 'transaction' ? <DialogFrame title={modal.initial === undefined ? 'Novo lançamento' : 'Corrigir lançamento'} onClose={() => setModal(undefined)} wide><TransactionForm defaultKind={modal.kind ?? 'expense'} accounts={state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'account',row.id))} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} categoryHistory={(()=>{const active=activeEventIds(state);return state.events.filter(event=>active.has(event.id));})()} recurrenceRules={state.events.filter((event) => event.recurrenceJson !== undefined && event.status === 'planned')} {...(modal.initial === undefined ? {} : { initial: modal.initial })} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveTransaction} /></DialogFrame> : null}
+      {modal?.type === 'transaction' ? <DialogFrame title={modal.initial === undefined ? 'Novo lançamento' : 'Corrigir lançamento'} onClose={() => setModal(undefined)} wide><TransactionForm defaultKind={modal.kind ?? 'expense'} accounts={state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'account',row.id))} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} patternScope={(serverId??'local')+':'+userId} categoryHistory={(()=>{const active=activeEventIds(state);return state.events.filter(event=>active.has(event.id));})()} recurrenceRules={state.events.filter((event) => event.recurrenceJson !== undefined && event.status === 'planned')} {...(modal.initial === undefined ? {} : { initial: modal.initial })} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveTransaction} /></DialogFrame> : null}
       {modal?.type === 'reverse' ? <DialogFrame title="Confirmar estorno" onClose={() => setModal(undefined)}><div className="confirm-dialog"><p>O lançamento <strong>{modal.event.description}</strong> não será apagado. Uma contrapartida inversa será adicionada para preservar o histórico.</p><div className="dialog-actions"><button className="button button--ghost" onClick={() => setModal(undefined)}>Cancelar</button><button className="button button--danger" disabled={busy} onClick={() => void confirmReverse()}>{busy ? 'Estornando…' : 'Estornar lançamento'}</button></div></div></DialogFrame> : null}
     </main>
   );
