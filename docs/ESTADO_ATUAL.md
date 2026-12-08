@@ -1,3 +1,6 @@
+## Candidato 0.11.55 — sugestões consistentes e retorno agregado
+Versão 0.11.54 integrada pelo PR #64, commit 4485597, Pages #112 e CI main #458 aprovados. Candidato #65: formulário de novo lançamento sugere categoria pelo histórico confirmado ativo, por descrição normalizada exata; fila de revisão usa mesmo critério de ambiguidade e não aprende com previsões, reembolsos ou Pix. Sem classificação automática nem alteração de dados. Carteira apresenta retorno agregado não realizado, sem somar posições ao saldo. Roteiro de uso e pendências em ENCERRAMENTO_FUNCIONAL.md. CI do candidato pendente. Restauração ativa, homologação física/bancária, reembolsos vinculados e metadados de investimentos ainda não concluídos.
+
 ## Candidato 0.11.54 — períodos inteligentes
 Modelo 3 aprovado: componente compartilhado em português, atalhos de mês atual/anterior, 3/6 meses e ano completos, datas personalizadas inclusivas e validadas. Consulta e resultado realizado compartilham intervalo de liquidação; extrato filtra competência e permite todos os períodos. Gráficos e previsão mantêm âncora mensal (último mês do intervalo); orçamento e segurança de gasto atual preservados. Sem alteração de registros. Branch baseada na correção 0.11.53, cuja publicação precisa ser consolidada. CI pendente.
 

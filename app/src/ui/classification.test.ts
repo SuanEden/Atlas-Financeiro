@@ -18,3 +18,9 @@ describe('fila de classificação',()=>{
  expect(classificationQueue(d)).toEqual([]);
  });
 });
+
+it('não aprende de Pix identificados por texto, previsões ou categorias não disponíveis',()=>{
+ const d=fixture([event('1','Pix Loja','food'),event('2','Pix Loja'),{...event('3','Loja A','food'),status:'planned'},event('4','Loja A'),event('5','Loja B','food'),event('6','Loja B','missing'),event('7','Loja B')]);
+ expect(classificationQueue(d).every(group=>group.suggestedCategoryId===undefined)).toBe(true);
+ expect(classificationQueue(d).find(group=>group.key==='loja b')?.ambiguous).toBe(true);
+});
