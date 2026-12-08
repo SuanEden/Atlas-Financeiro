@@ -35,6 +35,7 @@ export class RemoteController {
   #disposed=false;
   #handlingCallback=false;
   #recovering=false;
+  #bankReads=new Map<string,Promise<unknown>>();
   readonly #unsubscribeAuth:()=>void;
   constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false) {
     this.policy=new SessionPolicy(serverId,storage,now);
@@ -184,9 +185,20 @@ export class RemoteController {
   async readBills(accountId:string,page:number){return this.readBank('bills',accountId,String(page));}
   async readBank(resource:'connections'|'item'|'accounts'|'transactions'|'bills',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
     if(!this.policy.snapshot.onlineVerified||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');
-    const epoch=this.policy.snapshot.epoch;
-    const result=await this.auth.readBank(resource,id,after,dateFrom,continuation);
-    if(epoch!==this.policy.snapshot.epoch||!this.policy.snapshot.onlineVerified) throw new Error('A sessão mudou durante a consulta.');
+    const initial=this.policy.snapshot;
+    const key=JSON.stringify([initial.userId,initial.epoch,resource,id,after,dateFrom,continuation]);
+    let pending=this.#bankReads.get(key);
+    if(!pending){
+      // Coalesce concurrent identical reads only. No persistent cache and no reuse
+      // across owners or session epochs; retry and refresh remain live requests.
+      pending=this.auth.readBank(resource,id,after,dateFrom,continuation);
+      this.#bankReads.set(key,pending);
+      const release=()=>{if(this.#bankReads.get(key)===pending)this.#bankReads.delete(key);};
+      void pending.then(release,release);
+    }
+    const result=await pending;
+    const current=this.policy.snapshot;
+    if(initial.epoch!==current.epoch||initial.userId!==current.userId||!current.onlineVerified||this.#disposed) throw new Error('A sessão mudou durante a consulta.');
     return result;
   }
   async logout() {
@@ -353,7 +365,7 @@ export class RemoteController {
     this.#localMutation++;this.publish({syncConfirmed:false});
     await this.#store.resolveConflict(id);this.publish({dataRevision:this.#snapshot.dataRevision+1});
   }
-  dispose() {this.#disposed=true;this.#generation++;this.#unsubscribeAuth();this.#store?.close();this.#listeners.clear();}
+  dispose() {this.#disposed=true;this.#generation++;this.#unsubscribeAuth();this.#bankReads.clear();this.#store?.close();this.#listeners.clear();}
 
   private requireOnline() {if(!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canTransmit||!this.#store)throw new Error('Conclua o login e aguarde a liberação do envio antes de associar.');}
   private async prepareAndSend(state:LocalFinancialState,sourceOwner:string,mode:'empty'|'i2') {

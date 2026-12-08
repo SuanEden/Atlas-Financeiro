@@ -88,10 +88,12 @@ export function groupMovementHistory(events: readonly FinancialEvent[]): Movemen
   const byId = new Map(events.map(event => [event.id, event]));
   const parent = new Map(events.map(event => [event.id, event.id]));
   const root = (id: string): string => {
-    const previous = parent.get(id)!;
-    if (previous === id) return id;
-    const answer = root(previous);
-    parent.set(id, answer);
+    // Iterative path compression avoids a stack overflow in long correction chains.
+    let current=id;
+    while(parent.get(current)!==current)current=parent.get(current)!;
+    const answer=current;
+    current=id;
+    while(parent.get(current)!==current){const next=parent.get(current)!;parent.set(current,answer);current=next;}
     return answer;
   };
   const unite = (left: string, right: string) => {
@@ -114,9 +116,10 @@ export function groupMovementHistory(events: readonly FinancialEvent[]): Movemen
   return [...groups.values()].map(group => {
     // The current user-facing row is the most recent active version, never its technical reversal.
     // Reversed/cancelled entries have no active version: keep the original visible as cancelled.
-    const current = [...group].reverse().find(event => active.has(event.id))
-      ?? [...group].reverse().find(event => event.reversesEventId === undefined && event.status === 'cancelled')
-      ?? [...group].reverse().find(event => event.reversesEventId === undefined && event.replacesEventId !== undefined)
+    const newestFirst=[...group].reverse();
+    const current = newestFirst.find(event => active.has(event.id))
+      ?? newestFirst.find(event => event.reversesEventId === undefined && event.status === 'cancelled')
+      ?? newestFirst.find(event => event.reversesEventId === undefined && event.replacesEventId !== undefined)
       ?? group.find(event => event.reversesEventId === undefined)
       ?? group[0]!;
     const cancelled = !active.has(current.id);

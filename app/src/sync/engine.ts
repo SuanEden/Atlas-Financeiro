@@ -58,6 +58,15 @@ export class SyncEngine {
           state=await this.store.read();
           return state.pending.some(row=>row.status==='conflict'||row.status==='blocked')?'conflict':state.meta.binding!=='active'?'unassociated':state.pending.some(row=>row.status==='pending')?'retry_later':'synced';
         }
+        // A clean pull already confirms the cursor. Avoid a second RPC and full
+        // projection read on every idle poll. A newly queued command is checked
+        // before reporting synced; acknowledged deliveries still need the feed.
+        if(state.meta.binding==='active'&&state.pending.every(row=>row.status==='resolved')){
+          const latest=await this.store.read();
+          if(!current())return 'login_required';
+          if(latest.meta.binding==='active'&&latest.pending.every(row=>row.status==='resolved'))return 'synced';
+          state=latest;
+        }
         for(const delivery of state.pending.filter((row)=>row.status==='pending').slice(0,50)) {
           if(!current()) return 'login_required';
           const pending=(await this.store.read()).pending.find((row)=>row.id===delivery.id);

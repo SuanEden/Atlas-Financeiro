@@ -40,14 +40,13 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
       if(new TextEncoder().encode(financialJson).byteLength>MAX_SYNC_BACKUP_BYTES)throw new Error('A seção financeira excede 10 MiB.');
       const copy = await validateSyncBackup(financialJson, userId, serverId);
       if (token !== request.current) return;
-      if (copy.pending.length > 0) {
-        if (!onImport || copy.pending.some(row => row.status !== 'pending' || row.envelope.kind === 'bootstrap'))
-          throw new Error('Esta cópia possui pendências incompatíveis com a importação. A recuperação é permitida apenas em destino vazio ou idêntico.');
+      const canImport=Boolean(onImport&&copy.pending.length&&copy.pending.every(row=>row.status==='pending'&&row.envelope.kind!=='bootstrap'));
+      if (canImport) {
         setAction('import');
         setSummary(`Arquivo verificado: ${copy.pending.length} operações para importar; ${copy.projection.accounts.length} contas e ${copy.projection.events.length} lançamentos na origem.`);
       } else {
         setAction('recover');
-        setSummary(`Arquivo verificado: ${copy.projection.accounts.length} contas e ${copy.projection.events.length} lançamentos. Sem operações novas para importar.`);
+        setSummary(`Arquivo verificado: ${copy.projection.accounts.length} contas e ${copy.projection.events.length} lançamentos. ${copy.pending.length?'Há pendências preservadas; use apenas recuperação em destino vazio ou idêntico.':'Sem operações novas para importar.'}`);
       }
       if(packaged)setSummary(previous=>previous+' Pacote consolidado: somente a seção financeira será processada; os demais módulos permanecem intactos.');
       setJson(financialJson);
@@ -79,7 +78,7 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
       <p role="status">{summary}</p>
       <p className="warning-copy">{action === 'import'
         ? 'As operações serão acrescentadas à base atual e podem sincronizar com a nuvem. Não use dados fictícios aqui.'
-        : 'Sem operações novas: a recuperação não substitui nem mistura bases. O destino precisa estar vazio ou já conter uma cópia idêntica.'}</p>
+        : 'A recuperação não substitui nem mistura bases. O destino precisa estar vazio ou já conter uma cópia idêntica.'}</p>
       <label className="recovery-confirm"><input type="checkbox" checked={approved} disabled={disabled || busy} onChange={event => setApproved(event.target.checked)} />Li a prévia e autorizo {action === 'import' ? 'acrescentar estas operações' : 'a recuperação em destino compatível'}.</label>
       <button className="button button--secondary" disabled={!approved || disabled || busy} onClick={() => void apply()}>{busy ? 'Verificando…' : action === 'import' ? 'Importar operações' : 'Recuperar cópia'}</button>
     </div> : null}
