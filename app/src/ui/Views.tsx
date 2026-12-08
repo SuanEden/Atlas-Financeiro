@@ -425,17 +425,15 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
 export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
-  async function financialBackupJson(){const saved=localStorage.getItem('atlas:pluggy-mappings:v1:'+userId);return exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
+  async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem('atlas:pluggy-mappings:v1:'+userId);return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
   async function downloadBackup() {
     setFailure(undefined);
     try {
-      const saved = localStorage.getItem('atlas:pluggy-mappings:v1:' + userId);
-      const bankLinks = saved ? JSON.parse(saved) as unknown : {};
-      const json = exportJson?await exportJson():serializeLocalBackup(await readState(), userId, new Date().toISOString(), bankLinks);
+      const json = await financialBackupJson();
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = backupFilename(today);
+      anchor.download = exportJson?'atlas-backup-validado-'+today+'.json':backupFilename(today);
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
@@ -456,7 +454,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       <div className="section-heading"><h2 id="data-center-management-title">Gerenciamento</h2></div>
       {notice?<p role="status" className="backup-notice">{notice}</p>:null}
       {failure===undefined?null:<p className="form-error" role="alert">{failure}</p>}
-      <DataAction id="export" icon={<Download size={22}/>} title="Exportar backup" description="Guardar uma cópia dos dados">
+      <DataAction id="export" defaultOpen={new URLSearchParams(location.search).get('view')==='backup'} icon={<Download size={22}/>} title="Exportar backup" description="Guardar uma cópia dos dados">
         <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
@@ -483,8 +481,8 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
   </div>;
 }
 
-function DataAction({id,icon,title,description,children}:{id:string;icon:ReactNode;title:string;description:string;children:ReactNode}) {
-  return <details className={'data-action data-action--'+id}>
+function DataAction({id,icon,title,description,children,defaultOpen=false}:{id:string;icon:ReactNode;title:string;description:string;children:ReactNode;defaultOpen?:boolean}) {
+  return <details className={'data-action data-action--'+id} open={defaultOpen||undefined}>
     <summary><span className="data-action-icon" aria-hidden="true">{icon}</span><span className="data-action-copy"><strong>{title}</strong><small>{description}</small></span><ChevronRight size={19} className="data-action-chevron" aria-hidden="true"/></summary>
     <div className="data-action-body">{children}</div>
   </details>;

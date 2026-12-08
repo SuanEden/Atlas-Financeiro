@@ -71,7 +71,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
 
 export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetSync,liabilitySync,assetSync,planningCloud,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
-  const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>('dashboard');
+  const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>(()=>{const view=new URLSearchParams(location.search).get('view');return view==='backup'?'backup':view==='banks'&&integration?'banks':'dashboard';});
   const [planningEntry,setPlanningEntry]=useState<{section:PlanningSection;backup:boolean}>({section:'overview',backup:false});
   const [reviewExpenses,setReviewExpenses]=useState(false);
   const [modal, setModal] = useState<Modal>();

@@ -80,3 +80,14 @@ describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
   expect(await r.text()).not.toMatch(/synthetic-secret|synthetic-upstream-key/);
  });
 });
+
+it('responde preflight sem credenciais e sem liberar uma origem externa',async()=>{
+ const s=setup({env:{ATLAS_PLUGGY_ITEM_IDS:''}});
+ for(const origin of ['https://suaneden.github.io','https://other.invalid']){
+  const r=await s.call('resource=connections','OPTIONS',{Origin:origin,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'apikey,authorization,x-client-info'});
+  expect(r.status).toBe(204);expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://suaneden.github.io');expect(r.headers.get('Access-Control-Allow-Headers')).toContain('x-client-info');expect(await r.text()).toBe('');
+ }
+ expect(s.calls).toHaveLength(0);
+ expect((await s.call('resource=connections','GET',{Origin:'https://other.invalid',Authorization:'Bearer synthetic'})).status).toBe(403);
+ expect(s.calls).toHaveLength(0);
+});

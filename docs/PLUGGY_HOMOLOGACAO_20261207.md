@@ -25,3 +25,6 @@ Referências: https://supabase.com/docs/guides/functions/auth-headers e https://
 
 ## Incidente de roteamento após 0.11.59
 Console do usuário mostrou HTTP 500 em `/api/pluggy?resource=connections`, rota legada em vez do gateway absoluto de produção. O gateway oficial foi republicado sem alteração do código nem da validação JWT; a requisição anônima foi recusada com HTTP 401. A versão candidata 0.11.60 desacopla a seleção do gateway da origem OAuth e força a rota Supabase do projeto de produção, preservando a política CORS restrita. Testes sintéticos adicionados; CI e consulta autenticada real ainda não confirmadas. Nenhuma alteração em dados financeiros ou credenciais.
+
+## Incidente de preflight 08/12
+Logs de produção registraram OPTIONS 403 no gateway correto após a publicação de 0.11.62. A origem exata não estava disponível nos logs. A correção retorna preflight vazio com a origem canônica fixa, inclui x-client-info e mantém a recusa de origens externas para GET/POST, JWT, autorização Google, acesso ativo e allowlist. A configuração inválida recebe código de diagnóstico sem expor valores privados. A validação autenticada real continua necessária. A importação de pacote consolidado usa somente a seção financeira validada, sem ativação global ou sobrescrita; o link ?view=backup abre a exportação nativa.

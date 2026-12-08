@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { validateSyncBackup, MAX_SYNC_BACKUP_BYTES } from '../sync/local-sync-store';
+import {inspectBackupPackage,MAX_PACKAGE_BYTES} from '../application/complete-backup';
 
 export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, disabled = false }: {
   userId: string; serverId: string;
@@ -22,7 +23,7 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      if (file.size > MAX_SYNC_BACKUP_BYTES) throw new Error('O arquivo excede o limite de 10 MiB.');
+      if (file.size > MAX_PACKAGE_BYTES) throw new Error('O arquivo excede o limite de 40 MiB.');
       const contents = await file.text();
       let candidate:unknown;
       try { candidate=JSON.parse(contents); } catch { /* financial validator reports malformed JSON */ }
@@ -31,7 +32,13 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
         ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
         ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')
       )) throw new Error('Este arquivo contém planejamento pessoal. Use Planejamento → Organização → Metas e reservas → Sincronização e cópias do planejamento.');
-      const copy = await validateSyncBackup(contents, userId, serverId);
+      // Accept the validated financial section of the native consolidated export.
+      // Auxiliary modules must still use their own recovery flow.
+      const packaged=Boolean(candidate&&typeof candidate==='object'&&'format' in candidate&&candidate.format==='atlas-financeiro-package');
+      const financialJson=packaged?(await inspectBackupPackage(contents,userId,serverId)).finance:contents;
+      if(!financialJson)throw new Error('Pacote sem base financeira.');
+      if(new TextEncoder().encode(financialJson).byteLength>MAX_SYNC_BACKUP_BYTES)throw new Error('A seção financeira excede 10 MiB.');
+      const copy = await validateSyncBackup(financialJson, userId, serverId);
       if (token !== request.current) return;
       if (copy.pending.length > 0) {
         if (!onImport || copy.pending.some(row => row.status !== 'pending' || row.envelope.kind === 'bootstrap'))
@@ -42,7 +49,8 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
         setAction('recover');
         setSummary(`Arquivo verificado: ${copy.projection.accounts.length} contas e ${copy.projection.events.length} lançamentos. Sem operações novas para importar.`);
       }
-      setJson(contents);
+      if(packaged)setSummary(previous=>previous+' Pacote consolidado: somente a seção financeira será processada; os demais módulos permanecem intactos.');
+      setJson(financialJson);
     } catch (reason) {
       if (token === request.current) setError(reason instanceof Error ? reason.message : 'Arquivo incompatível.');
     }
