@@ -1,5 +1,7 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sqlTestServer} from './sql-test-server';
+import {createAccountCommand} from '../../src/application';
+import {commandEnvelope} from '../../src/sync/protocol';
 let server:Awaited<ReturnType<typeof sqlTestServer>>;
 beforeAll(async()=>{server=await sqlTestServer();},30000);afterAll(async()=>{await server?.close();});
 async function append(owner:string,module:string,expected:string,operation:string,payload:unknown){return server.asUser(owner,async()=>server.db.query<{result:unknown}>('select api.auxiliary_snapshot_append($1,$2::bigint,$3::uuid,$4::jsonb) as result',[module,expected,operation,JSON.stringify(payload)]));}
@@ -50,8 +52,10 @@ it('protege datas patrimoniais de cliente antigo',async()=>{
 });
 
 it('aceita nova carteira, preserva formato legado e bloqueia remoção silenciosa dos metadados',async()=>{
- const owner=await server.user(),other=await server.user(),accountId=crypto.randomUUID();
- await server.db.query("insert into atlas_private.accounts(user_id,id,name,kind,availability) values ($1,$2,'Carteira sintética','investment','reserved')",[owner,accountId]);
+ const owner=await server.user(),other=await server.user();
+ const command=createAccountCommand({name:'Carteira sintética',kind:'investment',availability:'reserved',openingDate:'2026-12-07'},{userId:owner,nextId:()=>crypto.randomUUID(),today:()=> '2026-12-07',now:()=> '2026-12-07T12:00:00Z'});
+ await server.apply(owner,commandEnvelope(command.operation,'0'));
+ const account=await server.db.query<{id:string}>("select id from atlas_private.accounts where user_id=$1",[owner]);const accountId=account.rows[0]!.id;
  const legacy={id:crypto.randomUUID(),accountId,symbol:'TEST',quantityMicros:'1000000',costPriceMicros:'1000000',marketPriceMicros:'1200000',quoteDate:'2026-12-07'};
  const extended={...legacy,metadata:{assetClass:'fixed_income',liquidity:'term',maturityDate:'2026-12-20'}};
  await append(owner,'asset_positions','0',crypto.randomUUID(),[legacy]);
