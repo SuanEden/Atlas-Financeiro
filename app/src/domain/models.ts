@@ -78,7 +78,7 @@ export interface CategoryLifecycleMetadata {
   parentId?: string;
 }
 export type LifecycleEntity = 'account' | 'category';
-export type LifecycleState = 'active' | 'archived';
+export type LifecycleState = 'active' | 'archived' | 'deleted';
 export type LifecycleMetadata = AccountLifecycleMetadata | CategoryLifecycleMetadata;
 export type EntityLifecycleRecord = {
   operationId: string;

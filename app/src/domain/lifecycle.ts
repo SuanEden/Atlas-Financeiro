@@ -35,13 +35,19 @@ function assertMetadata(entity:LifecycleEntity,metadata:LifecycleMetadata):void 
 function assertChange(change:LifecycleChange):void {
   assertEntityId(change.operationId,'ID da alteração');assertEntityId(change.userId,'Proprietário');assertEntityId(change.entityId,'Entidade');
   if(change.entity!=='account'&&change.entity!=='category')throw new TypeError('Tipo de entidade inválido.');
-  if(change.nextState!=='active'&&change.nextState!=='archived')throw new TypeError('Estado de arquivamento inválido.');
+  if(change.nextState!=='active'&&change.nextState!=='archived'&&change.nextState!=='deleted')throw new TypeError('Estado de arquivamento inválido.');
   if(!Number.isSafeInteger(change.expectedVersion)||change.expectedVersion<0)throw new TypeError('Versão esperada inválida.');
+  if(change.nextState==='deleted'&&change.entity!=='account')throw new TypeError('Somente contas podem ser excluídas.');
   assertMetadata(change.entity,change.metadata);
 }
 
 function sameJson(a:unknown,b:unknown):boolean {
   return JSON.stringify(a,Object.keys((a&&typeof a==='object'?a:{}) as object).sort())===JSON.stringify(b,Object.keys((b&&typeof b==='object'?b:{}) as object).sort());
+}
+
+function assertTransition(current:{state:LifecycleState;metadata?:LifecycleMetadata},change:LifecycleChange):void {
+  if(current.state==='deleted')throw new TypeError('Uma conta excluída não pode ser reativada ou editada.');
+  if(change.nextState==='deleted'&&(change.entity!=='account'||current.state!=='archived'||!sameJson(current.metadata,change.metadata)))throw new TypeError('Somente uma conta arquivada pode ser excluída sem alterar seus metadados.');
 }
 
 function sameChange(a:LifecycleRecord,b:LifecycleChange):boolean {
@@ -71,6 +77,7 @@ export function decideLifecycleChange(
   if(!entityExists)throw new TypeError('Conta ou categoria não encontrada no proprietário.');
   const current=currentLifecycle(history,change.userId,change.entity,change.entityId);
   if(current.version!==change.expectedVersion)throw new LifecycleConflict(current.version);
+  assertTransition(current,change);
   if(current.state===change.nextState&&current.metadata&&sameJson(current.metadata,change.metadata))
     throw new TypeError('A entidade já possui os dados e o estado solicitados.');
   const lastRevision=history.filter(row=>row.userId===change.userId).reduce((max,row)=>Math.max(max,row.revision),0);
@@ -97,6 +104,7 @@ export function incorporateLifecyclePage(
     }
     const current=currentLifecycle(result,userId,record.entity,record.entityId);
     if(record.expectedVersion!==current.version||record.version!==current.version+1)throw new LifecycleConflict(current.version);
+    assertTransition(current,record);
     if(current.state===record.nextState&&current.metadata&&sameJson(current.metadata,record.metadata))
       throw new TypeError('Feed contém alteração sem mudança de metadados ou estado.');
     if(record.revision>0) {

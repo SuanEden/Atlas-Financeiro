@@ -137,7 +137,7 @@ function readLifecycle(value: unknown): import('../domain').EntityLifecycleRecor
     : (()=>{const m=readObject(row.metadata,['name','kind','parentId']);return {name:readString(m,'name'),kind:readEnum(m,'kind',['income','expense','both']),...readOptionalString(m,'parentId')};})();
   const integer=(key:string)=>{const v=row[key];if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0)throw new TypeError('Versão ou revisão inválida.');return v;};
   return {operationId:readString(row,'operationId'),userId:readString(row,'userId'),entity,entityId:readString(row,'entityId'),
-    expectedVersion:integer('expectedVersion'),version:integer('version'),nextState:readEnum(row,'nextState',['active','archived']),
+    expectedVersion:integer('expectedVersion'),version:integer('version'),nextState:readEnum(row,'nextState',['active','archived','deleted']),
     revision:integer('revision'),metadata};
 }
 

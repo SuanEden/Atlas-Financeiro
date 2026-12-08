@@ -163,7 +163,7 @@ export function manageEntityCommand(
   dataset:FinancialDataset,
   entity:'account'|'category',
   id:string,
-  action:'edit'|'archive'|'restore',
+  action:'edit'|'archive'|'restore'|'delete',
   changes?:{name:string;kind:string;availability?:string;parentId?:string},
   context?:CommandContext,
 ):LocalCommand {
@@ -172,6 +172,8 @@ export function manageEntityCommand(
   const category=entity==='category'?dataset.categories.find(item=>item.id===id):undefined;
   if(!account&&!category)throw new TypeError('Conta ou categoria não encontrada.');
   const current=currentLifecycle(dataset.entityLifecycles??[],context.userId,entity,id);
+  if(current.state==='deleted')throw new TypeError('Esta conta foi excluída.');
+  if(action==='delete'&&(entity!=='account'||current.state!=='archived'||changes!==undefined))throw new TypeError('Somente contas arquivadas podem ser excluídas.');
   if(action==='archive'&&current.state==='archived')throw new TypeError('Esta entidade já está arquivada.');
   if(action==='restore'&&current.state==='active')throw new TypeError('Esta entidade já está ativa.');
   if(action==='edit'&&current.state==='archived')throw new TypeError('Reative a entidade antes de editar seus dados.');
@@ -182,7 +184,7 @@ export function manageEntityCommand(
        ...((changes?.parentId??(changes?undefined:category!.parentId))===undefined?{}:{parentId:changes?.parentId??category!.parentId})};
   const change:LifecycleChange={
     operationId:context.nextId(),userId:context.userId,entity,entityId:id,expectedVersion:current.version,
-    nextState:action==='archive'?'archived':action==='restore'?'active':current.state,metadata,
+    nextState:action==='delete'?'deleted':action==='archive'?'archived':action==='restore'?'active':current.state,metadata,
   } as LifecycleChange;
   const provisional={...change,version:current.version+1,revision:0};
   const candidate=structuredClone(dataset);

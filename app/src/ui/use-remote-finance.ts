@@ -55,5 +55,10 @@ export function useRemoteFinance(controller:RemoteController) {
     const current=await readState();
     await execute(manageEntityCommand(current,entity,id,'restore',undefined,context));
   };
-  return {state,loading,busy,error,clearError:()=>setError(undefined),execute,modifyEntity,restoreEntity,recover,readState,context,userId};
+  const deleteArchivedAccount=async(id:string):Promise<void>=>{
+    assertEntityManagementReady();
+    if(import.meta.env.VITE_NEXO_ACCOUNT_DELETE_ENABLED!=='true')throw new Error('Exclusão ainda não habilitada pelo servidor.');
+    await execute(manageEntityCommand(await readState(),'account',id,'delete',undefined,context));
+  };
+  return {deleteArchivedAccount,state,loading,busy,error,clearError:()=>setError(undefined),execute,modifyEntity,restoreEntity,recover,readState,context,userId};
 }

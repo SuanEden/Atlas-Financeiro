@@ -30,7 +30,8 @@ export function assertPendingOperation(operation: PendingOperation, userId: stri
     assertEntityId(row.entityId,'Entidade versionada');
     if(entity!=='account'&&entity!=='category')throw new TypeError('Tipo de entidade inválido.');
     if(!Number.isSafeInteger(row.expectedVersion)||(row.expectedVersion as number)<0)throw new TypeError('Versão esperada inválida.');
-    if(row.nextState!=='active'&&row.nextState!=='archived')throw new TypeError('Estado de entidade inválido.');
+    if(row.nextState!=='active'&&row.nextState!=='archived'&&row.nextState!=='deleted')throw new TypeError('Estado de entidade inválido.');
+    if(row.nextState==='deleted'&&entity!=='account')throw new TypeError('Somente contas podem ser excluídas.');
     if(!row.metadata||typeof row.metadata!=='object'||Array.isArray(row.metadata))throw new TypeError('Metadados versionados inválidos.');
     const metadata=row.metadata as Record<string,unknown>;
     if(typeof metadata.name!=='string'||!metadata.name.trim()||metadata.name.length>120)throw new TypeError('Nome de entidade inválido.');
