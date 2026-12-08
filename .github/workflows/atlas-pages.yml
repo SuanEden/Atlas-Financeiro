@@ -26,6 +26,20 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: app/package-lock.json
+      - name: Verify bank gateway preflight from official and existing mobile domains
+        shell: bash
+        run: |
+          endpoint="$VITE_SUPABASE_URL/functions/v1/atlas-pluggy?resource=connections"
+          headers="$(mktemp)"
+          for origin in https://suaneden.github.io https://atlas-financeiro-nine.vercel.app; do
+            status="$(curl --silent --show-error --max-time 20 -X OPTIONS -D "$headers" -o /dev/null -w '%{http_code}' "$endpoint" -H "Origin: $origin" -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization,apikey,x-client-info')"
+            test "$status" = 204
+            tr -d '\r' < "$headers" | grep -iFx "access-control-allow-origin: $origin"
+          done
+          status="$(curl --silent --show-error --max-time 20 -X OPTIONS -D "$headers" -o /dev/null -w '%{http_code}' "$endpoint" -H 'Origin: https://unapproved.example.invalid' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization,apikey')"
+          test "$status" = 403
+          if grep -qi '^access-control-allow-origin:' "$headers"; then exit 1; fi
+          rm -f "$headers"
       - run: npm ci
       - run: npm run preflight -- --target=production --base=/Atlas-Financeiro/
       - run: npm run test

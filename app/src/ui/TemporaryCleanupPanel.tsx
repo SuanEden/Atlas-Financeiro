@@ -30,6 +30,11 @@ export function TemporaryCleanupPanel({owner,context,readState,readProtection,ex
  {preview?<><p role="status">{preview.manual.length} movimentações manuais elegíveis · {preview.protectedGroups} grupos protegidos.</p>
  <label><input type="checkbox" checked={categories} disabled={busy} onChange={e=>{setCategories(e.target.checked);setConfirm('');}}/> Arquivar {preview.categories.length} categorias elegíveis (inclusive categorias cadastradas; revise seu planejamento depois).</label>
  <label><input type="checkbox" checked={accounts} disabled={busy} onChange={e=>{setAccounts(e.target.checked);setConfirm('');}}/> Arquivar {preview.accounts.length} contas de teste vazias.</label>
+ <details><summary>Ver registros incluídos na prévia</summary>
+ <p>Movimentações manuais:</p><ul>{preview.manualLabels.map((name,i)=><li key={preview.manual[i]}>{name}</li>)}</ul>
+ {categories?<><p>Categorias:</p><ul>{preview.categoryLabels.map((name,i)=><li key={preview.categories[i]}>{name}</li>)}</ul></>:null}
+ {accounts?<><p>Contas de teste vazias:</p><ul>{preview.accountLabels.map((name,i)=><li key={preview.accounts[i]}>{name}</li>)}</ul></>:null}
+ </details>
  <button type="button" className="button button--secondary" disabled={disabled||busy} onClick={()=>void download()}>Baixar backup antes da limpeza</button>
  <label>Digite LIMPAR para confirmar<input value={confirm} disabled={!backup||busy||disabled} onChange={e=>setConfirm(e.target.value)}/></label>
  <button type="button" className="button button--danger" disabled={disabled||busy||!backup||confirm!=='LIMPAR'||(!preview.manual.length&&!(categories&&preview.categories.length)&&!(accounts&&preview.accounts.length))} onClick={()=>void apply()}>Executar limpeza confirmada</button></>:null}
