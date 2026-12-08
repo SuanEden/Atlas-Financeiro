@@ -1,4 +1,4 @@
-## Candidato 0.11.69 — polimento da marca NEXO Bank
+## Candidato 0.11.70 — seletor de períodos premium\nBase 0.11.69 publicada e CI aprovada (95050d8). Seletor flutuante sem deslocar o layout, atalhos compactos, datas e calendário integrados somente na opção Personalizado. Regras de intervalos inclusivos e filtros preservadas; CI pendente.\n\n## Candidato 0.11.69 — polimento da marca NEXO Bank
 Base oficial 0.11.68 (`49e80c1`), CI e publicação HTTPS aprovadas. Novo caminho do favicon, marca visual compartilhada e marca-d’água do saldo com símbolo NEXO, título com nome primeiro e versão/commit preservados. Seletores premium com busca e ícones integrados a 64 campos. CI do checkpoint 1a55741 aprovada; nova validação necessária para a marca-d’água. Sem alteração de URL, dados, escopo PWA, autenticação ou integrações. CI e publicação do candidato pendentes; homologação autenticada e bancária permanece pendente.
 
 ## Versão oficial 0.11.68 — identidade NEXO Bank
