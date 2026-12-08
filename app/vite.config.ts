@@ -67,7 +67,7 @@ export default defineConfig({
   plugins: [protectPrivateDocuments(), react(), {
     name: 'atlas-versioned-browser-title',
     transformIndexHtml(html) {
-      return html.replace('<title>NEXO Bank</title>', `<title>v${packageInfo.version} · ${buildCommit} | NEXO Bank</title>`);
+      return html.replace('<title>NEXO Bank</title>', `<title>NEXO Bank | v${packageInfo.version} · ${buildCommit}</title>`);
     },
   }, offlineShell()],
   define: {

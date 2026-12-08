@@ -1,6 +1,6 @@
-# NEXO Bank (anteriormente Atlas Financeiro)
+# NEXO Bank
 
-Base NEXO UI v0.11.67 integrada à main pelo PR #77, CI aprovada. Candidato v0.11.68: identidade visual NEXO Bank, nome de instalação, título versionado, calendário compartilhado e nomes/logos bancários dos metadados autorizados da Pluggy. O repositório, URL, chaves de persistência e contratos técnicos Atlas permanecem compatíveis.
+Base NEXO UI v0.11.67 integrada à main pelo PR #77, CI aprovada. Versão oficial v0.11.68 (PR #78, 49e80c1): identidade visual NEXO Bank, nome de instalação, título versionado, calendário compartilhado e nomes/logos bancários dos metadados autorizados da Pluggy. O repositório, URL, chaves de persistência e contratos técnicos Atlas permanecem compatíveis.
 
 **Checkpoint histórico em 04/12/2026 — v0.11.33:** commit `14f2bfd` incorporado à `main`. O PR #43 foi integrado e a publicação no GitHub Pages concluiu com verificação HTTPS pública. O PR #41 foi encerrado como substituído pela implementação sincronizável.
 
@@ -17,7 +17,7 @@ Base NEXO UI v0.11.67 integrada à main pelo PR #77, CI aprovada. Candidato v0.1
 
 **Proteção de produção:** o banco contém dados financeiros reais e está com escrita habilitada. Não usar produção para fixtures, testes destrutivos ou migrações experimentais. As migrações deste incremento foram aditivas; nenhum lançamento, pagamento, conta ou saldo foi alterado.
 
-**Publicação oficial:** [Atlas Financeiro — GitHub Pages](https://suaneden.github.io/Atlas-Financeiro/).
+**Publicação oficial:** [NEXO Bank — GitHub Pages](https://suaneden.github.io/Atlas-Financeiro/).
 
 **Histórico:** os checkpoints datados de 28/10/2026 e anteriores abaixo registram o estado daquele momento e não substituem este checkpoint atual. Consulte [estado atual](docs/ESTADO_ATUAL.md), [roadmap](docs/ROADMAP.md) e [limites da recuperação](docs/ENTREGA_RECUPERACAO_I3_CHAT.md).
 

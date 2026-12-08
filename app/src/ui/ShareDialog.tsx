@@ -30,7 +30,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   return <DialogFrame title="Compartilhar" onClose={onClose}>
     <div className="atlas-share-content">
       <p className="atlas-share-caption">Compartilhe o acesso ao aplicativo.</p>
-      <strong className="atlas-share-target">NEXO Bank</strong>
+      <strong className="atlas-share-target" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}><img src={`${import.meta.env.BASE_URL}nexo-brand.svg`} width={32} height={32} alt="" aria-hidden="true" style={{borderRadius:8}}/>NEXO Bank</strong>
       <input ref={field} className="atlas-share-url" aria-label="Endereço para compartilhar" value={ATLAS_SHARE_URL} readOnly onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
       <figure className="atlas-share-qr">
         <svg viewBox="0 0 41 41" role="img" aria-label="QR Code para abrir NEXO Bank" shapeRendering="crispEdges">

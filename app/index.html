@@ -6,7 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0E0E10" />
     <meta name="referrer" content="no-referrer" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="%BASE_URL%nexo-brand.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
+    <meta name="application-name" content="NEXO Bank" />
+    <meta name="apple-mobile-web-app-title" content="NEXO Bank" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="%BASE_URL%opening-art.gif" as="image" />
     <title>NEXO Bank</title>
@@ -18,7 +21,7 @@
   <body>
     <div id="root"><main id="atlas-initial-opening" class="app-shell access-page atlas-premium-access" data-theme="dark" aria-label="Abrindo NEXO Bank">
       <section class="atlas-premium-card"><aside class="atlas-premium-hero"><div class="atlas-premium-kicker">NEXO · GESTÃO FINANCEIRA</div><div class="atlas-premium-art-scene"><img class="atlas-premium-art" src="%BASE_URL%opening-art.gif" alt="" aria-hidden="true" /></div><div><h2>Sua vida financeira, conectada.</h2><p>Gestão financeira e integração bancária.</p></div></aside>
-      <div class="atlas-premium-content"><span class="brand-mark" aria-hidden="true"></span><h1>NEXO Bank</h1><p class="atlas-premium-subtitle">Bem-vindo ao seu espaço financeiro.</p><div class="atlas-premium-progress" role="status"><p>Conferindo acesso seguro…</p><div class="atlas-login-track" aria-hidden="true"><span></span></div><p id="atlas-opening-warning" hidden>A verificação está demorando. Seus dados permanecem preservados.</p><button id="atlas-opening-retry" class="button button--secondary" type="button" hidden onclick="location.reload()">Tentar novamente</button></div><p class="atlas-premium-security">Acesso seguro e privado</p></div></section></main></div>
+      <div class="atlas-premium-content"><img class="brand-mark" src="%BASE_URL%nexo-brand.svg" alt="" aria-hidden="true" /><h1>NEXO Bank</h1><p class="atlas-premium-subtitle">Bem-vindo ao seu espaço financeiro.</p><div class="atlas-premium-progress" role="status"><p>Conferindo acesso seguro…</p><div class="atlas-login-track" aria-hidden="true"><span></span></div><p id="atlas-opening-warning" hidden>A verificação está demorando. Seus dados permanecem preservados.</p><button id="atlas-opening-retry" class="button button--secondary" type="button" hidden onclick="location.reload()">Tentar novamente</button></div><p class="atlas-premium-security">Acesso seguro e privado</p></div></section></main></div>
     <script>setTimeout(function(){var warning=document.getElementById('atlas-opening-warning'),retry=document.getElementById('atlas-opening-retry');if(warning&&retry){warning.hidden=false;retry.hidden=false}},10000);</script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

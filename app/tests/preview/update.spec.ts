@@ -14,7 +14,7 @@ test('nova versão espera fechar as abas e mantém contas, histórico e outbox o
     try {
       let body: Buffer | string = readFileSync(join(dist, file));
       if (updated && file === 'sw.js') body = body.toString().replace(/(const CACHE_NAME = CACHE_PREFIX \+ '[^']+)/, '$1-next');
-      if (updated && file === 'index.html') body = body.toString().replace(' | NEXO Bank</title>', ' | NEXO Bank atualizado</title>');
+      if (updated && file === 'index.html') body = body.toString().replace('<title>NEXO Bank |', '<title>NEXO Bank atualizado |');
       const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
       response.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' }).end(body);
     } catch { response.writeHead(404).end(); }
@@ -40,12 +40,12 @@ test('nova versão espera fechar as abas e mantém contas, histórico e outbox o
     });
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)).toBe('installed');
     await expect(page.getByLabel('Valor em reais')).toHaveValue('1,23');
-    await expect(page).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| NEXO Bank$/);
+    await expect(page).toHaveTitle(/^NEXO Bank \| v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7})$/);
     await page.close();
     const reopened = await context.newPage();
     // Opening the same origin waits for activation; no skipWaiting bypass.
     await reopened.goto(url);
-    await expect(reopened).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| NEXO Bank atualizado$/);
+    await expect(reopened).toHaveTitle(/^NEXO Bank atualizado \| v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7})$/);
     await expect(reopened.getByText('R$ 12,34').first()).toBeVisible();
     await expect(reopened.locator('.sidebar-cloud-hint')).toContainText('1 pendente');
     await expect.poll(() => reopened.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith('atlas-shell-')))).toEqual([expect.stringMatching(/-next$/)]);
