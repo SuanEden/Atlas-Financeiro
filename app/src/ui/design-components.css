@@ -332,3 +332,11 @@
 .app-shell[data-theme] .smart-period-calendar .chart-calendar {margin-top:8px}
 .app-shell[data-theme] .smart-period-calendar .chart-calendar-nav {gap:4px}
 .app-shell[data-theme] .smart-period-calendar .chart-calendar-day {aspect-ratio:auto;min-height:36px}
+
+.app-shell[data-theme] .nexo-date-field {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;min-width:0}
+.app-shell[data-theme] .nexo-date-field > label {display:grid;gap:6px;min-width:0}
+.app-shell[data-theme] .nexo-date-field input {min-width:0;width:100%;min-height:44px}
+.app-shell[data-theme] .nexo-date-trigger {width:44px;height:44px;flex:none}
+.app-shell[data-theme] .nexo-date-popover {grid-column:1/-1;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--atlas-radius-card);background:var(--surface);display:grid;gap:8px}
+.app-shell[data-theme] .nexo-date-popover .chart-calendar-day {aspect-ratio:auto;min-height:32px}
+.app-shell[data-theme] .chart-calendar-day:disabled {cursor:not-allowed;opacity:.48;background:transparent;border-color:transparent;color:var(--muted)}

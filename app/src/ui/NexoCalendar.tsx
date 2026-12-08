@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 const monthAt=(month:string,offset:number)=>{const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+offset);return d.toISOString().slice(0,7);};
 const lastDayOfMonth=(month:string)=>{const d=new Date(month+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);return d.toISOString().slice(0,10);};
-type CalendarSelectionMode = 'range' | 'days';
-export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDays, onClear, compact=false, today}:{
-  mode:CalendarSelectionMode; start:string; end:string; days:string[]; focusMonth:string; compact?:boolean; today?:string;
+type CalendarSelectionMode = 'range' | 'days' | 'single';
+export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDays, onClear, compact=false, today,min,max,allowClear=true}:{
+  mode:CalendarSelectionMode; start:string; end:string; days:string[]; focusMonth:string; compact?:boolean; today?:string; min?:string|undefined; max?:string|undefined; allowClear?:boolean;
   onRange:(start:string,end:string)=>void; onDays:(days:string[])=>void; onClear:()=>void;
 }){
   const [shownMonth,setShownMonth] = useState(focusMonth);
@@ -18,7 +18,8 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
   const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
   const todayDate=today??(part('year')+'-'+part('month')+'-'+part('day'));
   const todayMonth=todayDate.slice(0,7);
-  const selectionDescription = mode==='range'
+  const unavailable=(date:string)=>Boolean((min&&date<min)||(max&&date>max));
+  const selectionDescription = mode==='single'?(start?'Data: '+start.split('-').reverse().join('/'):'Escolha uma data'):mode==='range'
     ? start&&end ? 'De '+start.split('-').reverse().join('/')+' até '+end.split('-').reverse().join('/') : 'Selecione o primeiro dia'
     : days.length+' '+(days.length===1?'dia selecionado':'dias selecionados');
   function moveFocus(event:ReactKeyboardEvent<HTMLButtonElement>,date:string){
@@ -32,7 +33,7 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
     else if(event.key==='PageUp'||event.key==='PageDown'){const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+(event.key==='PageUp'?-1:1)*(event.shiftKey?12:1));d.setUTCDate(Math.min(day,Number(lastDayOfMonth(d.toISOString().slice(0,7)).slice(8))));}
     else return;
     event.preventDefault();event.stopPropagation();
-    const next=d.toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||next<'0001-01-01')return;
+    const next=d.toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(next)||next<'0001-01-01'||unavailable(next))return;
     const btn=root.current?.querySelector<HTMLButtonElement>('[data-chart-date="'+next+'"]');
     if(btn){btn.focus();return;}
     focusTarget.current=next;setShownMonth(next.slice(0,7));
@@ -47,9 +48,9 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
         {Array.from({length:offset},(_,i)=><span key={'padding-'+i} aria-hidden="true" />)}
         {Array.from({length:total},(_,i)=>{
           const date=month+'-'+String(i+1).padStart(2,'0');
-          const marked=mode==='days'?selected.has(date):Boolean(start && end && date>=start && date<=end);
-          return <button type="button" key={date} data-chart-date={date}
-            onKeyDown={event=>moveFocus(event,date)} aria-label={date} aria-current={date===todayDate?'date':undefined} aria-pressed={marked} className={'chart-calendar-day'+(marked?' is-selected':'')+(mode==='range' && (date===start||date===end)?' is-endpoint':'')}
+          const marked=mode==='single'?date===start:mode==='days'?selected.has(date):Boolean(start && end && date>=start && date<=end);
+          return <button type="button" key={date} data-chart-date={date} disabled={unavailable(date)}
+            onKeyDown={event=>moveFocus(event,date)} aria-label={date} aria-current={date===todayDate?'date':undefined} aria-pressed={marked} className={'chart-calendar-day'+(marked?' is-selected':'')+((mode==='range' && (date===start||date===end))||(mode==='single'&&marked)?' is-endpoint':'')}
             onPointerDown={mode==='range' ? (event)=>{
               if(event.button!==0)return;
               event.preventDefault();
@@ -64,6 +65,7 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
               onRange(a<date?a:date,a<date?date:a);
             }:undefined}
             onClick={(event)=>{
+              if(mode==='single'){onRange(date,date);return;}
               if(mode==='days'){onDays(selected.has(date)?days.filter(d=>d!==date):[...days,date].sort());return;}
               if(event.detail!==0)return;
               if(anchor.current){const a=anchor.current;onRange(a<date?a:date,a<date?date:a);anchor.current=null;}
@@ -95,7 +97,7 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
     try { if(event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* Capture may already have ended. */ }
   }} onPointerCancel={()=>{pointerOrigin.current=null;dragged.current=false;}}>
     <div className="chart-calendar-toolbar">
-      <div className="chart-calendar-toolbar-title"><strong>{mode==='range'?'Escolha um intervalo':'Escolha dias específicos'}</strong><span>{mode==='range'?'Arraste entre duas datas ou clique no início e no fim.':'Clique nos dias para marcar ou desmarcar.'}</span></div>
+      <div className="chart-calendar-toolbar-title"><strong>{mode==='single'?'Escolha uma data':mode==='range'?'Escolha um intervalo':'Escolha dias específicos'}</strong><span>{mode==='single'?'Selecione um dia ou use o campo de data.':mode==='range'?'Arraste entre duas datas ou clique no início e no fim.':'Clique nos dias para marcar ou desmarcar.'}</span></div>
       <div className="chart-calendar-nav">
         <button type="button" className="chart-calendar-today" onClick={()=>setShownMonth(todayMonth)}>Hoje</button>
         <button type="button" aria-label="Meses anteriores" onClick={()=>setShownMonth(m=>monthAt(m,-1))}>‹</button>
@@ -103,7 +105,7 @@ export function NexoCalendar({mode, start, end, days, focusMonth, onRange, onDay
       </div>
     </div>
     <div className={"chart-calendar-months"+(compact?" chart-calendar-months--single":"")}>{renderMonth(shownMonth)}{compact?null:renderMonth(monthAt(shownMonth,1))}</div>
-    <div className="chart-calendar-footer" aria-live="polite"><span>{selectionDescription}</span><button type="button" onClick={()=>{anchor.current=null;pointerOrigin.current=null;onClear();}}>Limpar seleção</button></div>
+    <div className="chart-calendar-footer" aria-live="polite"><span>{selectionDescription}</span>{allowClear?<button type="button" onClick={()=>{anchor.current=null;pointerOrigin.current=null;onClear();}}>Limpar seleção</button>:null}</div>
   </div>;
 }
 
