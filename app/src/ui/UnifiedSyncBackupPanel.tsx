@@ -26,6 +26,7 @@ export function UnifiedSyncBackupPanel({ userId, serverId, onRecover, onImport, 
       const contents = await file.text();
       let candidate:unknown;
       try { candidate=JSON.parse(contents); } catch { /* financial validator reports malformed JSON */ }
+      if(candidate&&typeof candidate==='object'&&'tipo' in candidate&&candidate.tipo==='relatorio_analitico_de_conciliacao')throw new Error('Este JSON é um relatório de auditoria, não um backup. Para gerar uma cópia restaurável, abra Central de dados → Exportar backup. Nenhum dado foi alterado.');
       if(candidate && typeof candidate==='object' && (
         ('schemaVersion' in candidate && candidate.schemaVersion===1 && 'goals' in candidate && 'recurrences' in candidate && 'obligations' in candidate) ||
         ('format' in candidate && candidate.format==='atlas-financeiro-planning-encrypted')

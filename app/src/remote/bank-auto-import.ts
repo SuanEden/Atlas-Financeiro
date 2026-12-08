@@ -137,7 +137,14 @@ export function possibleManualMatches(candidate:BankImportCandidate,state:LocalF
     e.competenceDate===candidate.date||e.dueDate===candidate.date||state.settlements.some(t=>t.userId===ownerId&&t.eventId===e.id&&(t.paymentDate===candidate.date||t.settlementDate===candidate.date))
   ));
 }
-export interface BankImportReviewMatch {candidate:BankImportCandidate;matches:Array<{id:string;description:string;date:string;status:string}>}
+/** Older imports may have unrelated IDs. Never auto-link them on amount/date alone.
+ * Exclude IDs proven to belong to the current bank preview, so distinct same-day
+ * rows from this same preview can be imported normally. */
+export function possibleLegacyImportMatches(candidate:BankImportCandidate,state:LocalFinancialState,ownerId:string,previewIds:ReadonlySet<string>){
+ const superseded=new Set(state.events.filter(e=>e.userId===ownerId).flatMap(e=>[e.reversesEventId,e.replacesEventId].filter(Boolean)));
+ return state.events.filter(e=>e.userId===ownerId&&e.source==='import'&&e.status==='confirmed'&&!e.reversesEventId&&!superseded.has(e.id)&&!previewIds.has(e.id)&&!e.recurrenceJson&&e.kind===candidate.kind&&e.amountCents===candidate.amountCents&&(e.competenceDate===candidate.date||state.settlements.some(s=>s.userId===ownerId&&s.eventId===e.id&&s.settlementDate===candidate.date)));
+}
+export interface BankImportReviewMatch {candidate:BankImportCandidate;matches:Array<{id:string;description:string;date:string;status:string;source:'manual'|'import';accountName:string}>}
  /** Preflight categorization reads the actual financial ledger before asking the user to import. */
 export interface BankImportPreflight {
   newCount:number;
@@ -151,6 +158,7 @@ export async function classifyBankImportCandidates(
   destinationAccountId:string,ownerId:string,
 ):Promise<BankImportPreflight>{
   const events=new Map(state.events.map(event=>[event.id,event]));
+  const previewIds=new Set(await Promise.all(candidates.map(c=>bankImportEventId(ownerId,c.externalKey))));
   const otherAccountIds=new Set<string>();
   const possibleDuplicates:BankImportReviewMatch[]=[];
   let newCount=0,existingInDestination=0,existingInOtherAccount=0;
@@ -158,8 +166,8 @@ export async function classifyBankImportCandidates(
     const id=await bankImportEventId(ownerId,candidate.externalKey);
     const existing=events.get(id);
     if(!existing){
-      const matches=possibleManualMatches(candidate,state,destinationAccountId,ownerId);
-      if(matches.length){possibleDuplicates.push({candidate,matches:matches.map(e=>({id:e.id,description:e.description,date:e.competenceDate,status:e.status}))});continue;}
+      const matches=[...possibleManualMatches(candidate,state,destinationAccountId,ownerId),...possibleLegacyImportMatches(candidate,state,ownerId,previewIds)];
+      if(matches.length){possibleDuplicates.push({candidate,matches:matches.map(e=>({id:e.id,description:e.description,date:e.competenceDate,status:e.status,source:e.source==='import'?'import':'manual',accountName:state.accounts.find(a=>a.id===e.accountId&&a.userId===ownerId)?.name??'Conta não identificada'}))});continue;}
       newCount++;continue;
     }
     if(existing.accountId===destinationAccountId){existingInDestination++;continue;}
@@ -174,12 +182,13 @@ export async function classifyBankImportCandidates(
 /** Run only after a complete validated preview and explicit user approval. */
 export async function commitBankImportPreview(link:BankLink,candidates:BankImportCandidate[],source:ImportSource,approvedDistinct:ReadonlySet<string>=new Set()):Promise<number>{
   let count=0;
+  const previewIds=new Set(await Promise.all(candidates.map(c=>bankImportEventId(source.context.userId,c.externalKey))));
   for(const candidate of candidates){
     const current=await source.readState();
     const id=await bankImportEventId(source.context.userId,candidate.externalKey);
     const existing=current.events.find(e=>e.id===id);
     if(existing&&existing.accountId!==link.atlasAccountId)continue;
-    if(!existing&&possibleManualMatches(candidate,current,link.atlasAccountId,source.context.userId).length&&!approvedDistinct.has(candidate.externalKey))continue;
+    if(!existing&&(possibleManualMatches(candidate,current,link.atlasAccountId,source.context.userId).length||possibleLegacyImportMatches(candidate,current,source.context.userId,previewIds).length)&&!approvedDistinct.has(candidate.externalKey))continue;
     const prepared=await prepareUniqueBankImportCommand(
       candidate,{pluggyAccountId:link.pluggyAccountId,atlasAccountId:link.atlasAccountId},current,source.context,
     );

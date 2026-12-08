@@ -24,3 +24,13 @@ it('não aprende de Pix identificados por texto, previsões ou categorias não d
  expect(classificationQueue(d).every(group=>group.suggestedCategoryId===undefined)).toBe(true);
  expect(classificationQueue(d).find(group=>group.key==='loja b')?.ambiguous).toBe(true);
 });
+
+it('sugere categorias existentes na configuração inicial, sem gravar ou adivinhar Pix',()=>{
+ const d=fixture([event('1','Uber *Trip'),event('2','Spotify Premium'),event('3','Pix Uber')]);
+ d.categories.push({id:'transport',userId:'u',name:'Transporte',kind:'expense'},{id:'uber',userId:'u',name:'Uber',kind:'expense',parentId:'transport'},{id:'subscriptions',userId:'u',name:'Serviços e assinaturas',kind:'expense'},{id:'spotify',userId:'u',name:'Spotify',kind:'expense',parentId:'subscriptions'});
+ const groups=classificationQueue(d);
+ expect(groups.find(g=>g.key==='uber *trip')?.suggestedCategoryId).toBe('uber');
+ expect(groups.find(g=>g.key==='spotify premium')?.suggestedCategoryId).toBe('spotify');
+ expect(groups.find(g=>g.key==='pix uber')?.suggestedCategoryId).toBeUndefined();
+ expect(d.events.every(e=>!e.categoryId)).toBe(true);
+});
