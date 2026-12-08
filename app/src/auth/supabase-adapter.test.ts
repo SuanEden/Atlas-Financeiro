@@ -156,3 +156,18 @@ it('CDC opt-in escuta somente INSERT/UPDATE do cabeçalho do proprietário; even
  stop();subscriptions[1]!.callback({new:{user_id:f.user.id,revision:4}});
  expect(hint).toHaveBeenCalledTimes(3);expect(client.removeChannel).toHaveBeenCalledWith(channel);
 });
+
+describe('consulta bancária com recuperação limitada de sessão',()=>{
+ it('renova uma única vez em HTTP 401, sem trocar de proprietário',async()=>{
+  const user={id:crypto.randomUUID()},getSession=vi.fn(async()=>({data:{session:{user,access_token:'synthetic-old'}},error:null})),refreshSession=vi.fn(async()=>({data:{session:{user,access_token:'synthetic-new'}},error:null}));
+  const client={auth:{getSession,refreshSession}} as unknown as Parameters<typeof adapterFromClient>[0];
+  const {auth}=adapterFromClient(client,'https://synthetic.example.invalid',()=>{},'https://synthetic.supabase.co/functions/v1/atlas-pluggy','sb_publishable_synthetic');
+  const fetchMock=vi.fn().mockResolvedValueOnce(new Response('{}',{status:401})).mockResolvedValueOnce(new Response(JSON.stringify({results:[]})));vi.stubGlobal('fetch',fetchMock);
+  try{expect(await auth.readBank!('connections')).toEqual({results:[]});expect(refreshSession).toHaveBeenCalledOnce();expect(fetchMock).toHaveBeenCalledTimes(2);expect(fetchMock.mock.calls[1]![1].headers.Authorization).toBe('Bearer synthetic-new');}finally{vi.unstubAllGlobals();}
+ });
+ it('não reenvia uma consulta após a troca de usuário e não expõe erros de rede brutos',async()=>{
+  const user={id:crypto.randomUUID()},client={auth:{getSession:vi.fn(async()=>({data:{session:{user,access_token:'synthetic-old'}},error:null})),refreshSession:vi.fn(async()=>({data:{session:{user:{id:crypto.randomUUID()},access_token:'synthetic-foreign'}},error:null}))}} as unknown as Parameters<typeof adapterFromClient>[0];
+  const {auth}=adapterFromClient(client,'https://synthetic.example.invalid');const fetchMock=vi.fn().mockResolvedValueOnce(new Response('{}',{status:401}));vi.stubGlobal('fetch',fetchMock);
+  try{await expect(auth.readBank!('connections')).rejects.toThrow(/HTTP 401/);expect(fetchMock).toHaveBeenCalledOnce();fetchMock.mockRejectedValueOnce(new Error('synthetic secret URL'));await expect(auth.readBank!('connections')).rejects.toThrow(/alcançar o gateway/);}finally{vi.unstubAllGlobals();}
+ });
+});

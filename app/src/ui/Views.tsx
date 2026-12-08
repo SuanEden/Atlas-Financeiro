@@ -353,11 +353,15 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
   onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
 }) {
-  const accounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
+  const [showArchived,setShowArchived]=useState(false);
+  const allAccounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
+  const archivedCount=allAccounts.filter(a=>!isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)).length;
+  const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   return <div className="page-content">
     <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
+    {archivedCount>0?<div className="section-heading"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button></div>:null}
     {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
@@ -385,15 +389,18 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
 }) {
   const parents=new Map(state.categories.map(category=>[category.id,category.name]));
   const pending=classificationQueue(state).reduce((total,group)=>total+group.items.length,0);
-  const [search,setSearch]=useState('');
+  const [search,setSearch]=useState(''),[showArchived,setShowArchived]=useState(false);
+  const archivedCount=state.categories.filter(c=>!isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length;
+  const visibleCategories=state.categories.filter(c=>showArchived||isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
   return <div className="page-content categories-center">
     <PageHeading title="Categorias" subtitle="Organize receitas e despesas sem alterar o histórico financeiro." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova categoria</button>}/>
     <div className="forecast-grid category-summary"><MoneyStat label="Categorias ativas" value={String(state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length)}/><MoneyStat label="Subcategorias" value={String(state.categories.filter(c=>c.parentId).length)}/><MoneyStat label="Despesas sem classificação" value={String(pending)}/></div>
     {onImportLibrary?<CategoryLibrary onImport={onImportLibrary} busy={busy} state={state}/>:null}
     {onReview?<section className="category-review-link"><div><h2>Revisão de movimentações</h2><p>Confira despesas sem categoria e sugestões baseadas no histórico.</p></div><button className="button button--secondary" type="button" onClick={onReview}>Abrir revisão</button></section>:null}
     {!canManage&&integration?<p className="form-note">Editar, arquivar e reativar exigem sessão online verificada, envio autorizado e servidor V4. Confira a Central de dados.</p>:null}
-    {state.categories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}
-    {state.categories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{state.categories.filter(c=>!search.trim()||[c.name,parents.get(c.parentId??'')??''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))).map(category=>{
+    {archivedCount>0?<button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>:null}
+    {visibleCategories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}
+    {visibleCategories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{visibleCategories.filter(c=>!search.trim()||[c.name,parents.get(c.parentId??'')??''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))).map(category=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],category.userId,'category',category.id);
       return <article key={category.id} className={archived?'category-row--archived':''}>
         <span className={`category-dot category-dot--${category.kind}`}/>
