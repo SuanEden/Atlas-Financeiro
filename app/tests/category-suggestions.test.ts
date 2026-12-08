@@ -10,3 +10,15 @@ it('only suggests an existing unique category under the correct parent',()=>{
  expect(suggestExpenseCategory('Spotify',rows.slice(1))).toBeUndefined();
  expect(suggestExpenseCategory('Spotify',[...rows,row('duplicate','Spotify','parent')])).toBeUndefined();
 });
+
+
+it('learns an exact description from confirmed expenses but refuses conflicts and ambiguous transfers',()=>{
+ const rows=[row('parent','Alimentação'),row('child','Mercado','parent'),row('other','Padaria','parent')];
+ const history=[{description:'Loja Exemplo',kind:'expense' as const,status:'confirmed' as const,certainty:'confirmed' as const,categoryId:'child'}];
+ expect(suggestExpenseCategory(' loja  EXEMPLO ',rows,history)?.categoryId).toBe('child');
+ expect(suggestExpenseCategory('Loja Exemplo 2',rows,history)).toBeUndefined();
+ expect(suggestExpenseCategory('Loja Exemplo',rows,[...history,{...history[0]!,categoryId:'other'}])).toBeUndefined();
+ expect(suggestExpenseCategory('Loja Exemplo',rows.slice(0,1),history)).toBeUndefined();
+ expect(suggestExpenseCategory('Pix Loja Exemplo',rows,[{...history[0]!,description:'Pix Loja Exemplo'}])).toBeUndefined();
+ expect(suggestExpenseCategory('Loja Exemplo',rows,[{...history[0]!,status:'planned'}])).toBeUndefined();
+});
