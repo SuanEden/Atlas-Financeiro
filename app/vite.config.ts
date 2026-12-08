@@ -45,7 +45,7 @@ function offlineShell(): Plugin {
     writeBundle(options, bundle) {
       const output = options.dir ?? join(appRoot, 'dist');
       const manifest = JSON.parse(readFileSync(join(output, 'manifest.webmanifest'), 'utf8')) as { icons: { src: string }[] };
-      const files = [...new Set(['index.html', 'manifest.webmanifest', ...manifest.icons.map((icon) => icon.src.replace(/^\.?\//, '')), ...Object.keys(bundle)])];
+      const files = [...new Set(['index.html', 'manifest.webmanifest', 'opening-art.gif', ...manifest.icons.map((icon) => icon.src.replace(/^\.?\//, '')), ...Object.keys(bundle)])];
       const hash = createHash('sha256');
       for (const file of files) hash.update(readFileSync(join(output, file)));
       const template = readFileSync(join(appRoot, 'public/sw.js'), 'utf8');
@@ -67,7 +67,7 @@ export default defineConfig({
   plugins: [protectPrivateDocuments(), react(), {
     name: 'atlas-versioned-browser-title',
     transformIndexHtml(html) {
-      return html.replace('__ATLAS_OPENING_GIF__', readFileSync(join(appRoot,'src/ui/opening-art.txt'),'utf8').trim()).replace('<title>Atlas Financeiro</title>', `<title>v${packageInfo.version} · ${buildCommit} | Atlas Financeiro</title>`);
+      return html.replace('<title>Atlas Financeiro</title>', `<title>v${packageInfo.version} · ${buildCommit} | Atlas Financeiro</title>`);
     },
   }, offlineShell()],
   define: {
