@@ -28,3 +28,6 @@ Console do usuário mostrou HTTP 500 em `/api/pluggy?resource=connections`, rota
 
 ## Incidente de preflight 08/12
 Logs de produção registraram OPTIONS 403 no gateway correto após a publicação de 0.11.62. A origem exata não estava disponível nos logs. A correção retorna preflight vazio com a origem canônica fixa, inclui x-client-info e mantém a recusa de origens externas para GET/POST, JWT, autorização Google, acesso ativo e allowlist. A configuração inválida recebe código de diagnóstico sem expor valores privados. A validação autenticada real continua necessária. A importação de pacote consolidado usa somente a seção financeira validada, sem ativação global ou sobrescrita; o link ?view=backup abre a exportação nativa.
+
+## Origem identificada em 08/12
+A captura no celular mostrou o domínio exato atlas-financeiro-nine.vercel.app. A lista CORS aceita esse domínio existente e suaneden.github.io, sem curingas, preservando JWT e as verificações de propriedade. GitHub Pages permanece oficial; não foi criado novo deploy no Vercel. O recurso temporário de limpeza utiliza estornos e arquivamentos versionados após prévia e backup nativo, preservando grupos importados e vinculados.

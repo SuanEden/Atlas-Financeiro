@@ -81,13 +81,20 @@ describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
  });
 });
 
-it('responde preflight sem credenciais e sem liberar uma origem externa',async()=>{
+it('permite preflight e consulta somente nos dois domínios aprovados',async()=>{
  const s=setup({env:{ATLAS_PLUGGY_ITEM_IDS:''}});
- for(const origin of ['https://suaneden.github.io','https://other.invalid']){
+ for(const origin of ['https://suaneden.github.io','https://atlas-financeiro-nine.vercel.app']){
   const r=await s.call('resource=connections','OPTIONS',{Origin:origin,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'apikey,authorization,x-client-info'});
-  expect(r.status).toBe(204);expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://suaneden.github.io');expect(r.headers.get('Access-Control-Allow-Headers')).toContain('x-client-info');expect(await r.text()).toBe('');
+  expect(r.status).toBe(204);expect(r.headers.get('Access-Control-Allow-Origin')).toBe(origin);expect(r.headers.get('Access-Control-Allow-Headers')).toContain('x-client-info');expect(await r.text()).toBe('');
+ }
+ for(const origin of ['https://other.invalid','https://atlas-financeiro-nine.vercel.app.other.invalid','https://other.vercel.app','null']){
+  const r=await s.call('resource=connections','OPTIONS',{Origin:origin});
+  expect(r.status).toBe(403);expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  expect((await s.call('resource=connections','GET',{Origin:origin,Authorization:'Bearer synthetic'})).status).toBe(403);
  }
  expect(s.calls).toHaveLength(0);
- expect((await s.call('resource=connections','GET',{Origin:'https://other.invalid',Authorization:'Bearer synthetic'})).status).toBe(403);
- expect(s.calls).toHaveLength(0);
+ const ok=setup();
+ const r=await ok.call('resource=connections','GET',{Origin:'https://atlas-financeiro-nine.vercel.app',Authorization:'Bearer synthetic'});
+ expect(r.status).toBe(200);expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://atlas-financeiro-nine.vercel.app');expect(ok.upstream()).toHaveLength(0);
+ const denied=setup({user:foreign});expect((await denied.call('resource=connections','GET',{Origin:'https://atlas-financeiro-nine.vercel.app',Authorization:'Bearer synthetic'})).status).toBe(403);
 });
