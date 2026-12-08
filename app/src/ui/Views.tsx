@@ -10,6 +10,7 @@ import {CompleteBackupPanel} from './CompleteBackupPanel';
 import {AssetPositionsPanel} from './AssetPositionsPanel';
 import {BankReconciliationBackupPanel} from './BankReconciliationBackupPanel';
 import {PlanningInsights,InvestmentInsights} from './FinancialInsights';
+import {ManagementSummary} from './ManagementSummary';
 import type {LiabilitySyncView} from './use-liability-sync';
 import {LiabilitySyncPanel} from './LiabilitySyncPanel';
 import type { BudgetSyncView } from './use-budget-sync';
@@ -69,6 +70,8 @@ type Page = 'dashboard' | 'movements' | 'accounts' | 'categories' | 'backup';
 interface DashboardProps {
   userId: string;
   integration?:boolean;
+  serverId?:string;
+  budgetSync?:BudgetSyncView;
   state: LocalFinancialState;
   today: string;
   onAddAccount: () => void;
@@ -78,7 +81,7 @@ interface DashboardProps {
   onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
   // Charts and forecast retain their monthly anchor; realized cash uses the entire range.
   const selectedMonth=period.end.slice(0,7);
@@ -136,6 +139,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><span className="balance-hero-symbol">A</span></div>
       </section>
+      <ManagementSummary key={serverId+':'+userId} state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
       <FinancialSearch state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
       <div className="dashboard-quick-actions" aria-label="Ações rápidas">
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
