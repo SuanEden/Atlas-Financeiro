@@ -226,6 +226,7 @@ interface TransactionFormProps {
   accounts: Account[];
   categories: Category[];
   recurrenceRules?: FinancialEvent[];
+  categoryHistory?: readonly FinancialEvent[];
   initial?: FinancialEvent;
   defaultKind?: TransactionInput['kind'];
   today: string;
@@ -234,7 +235,7 @@ interface TransactionFormProps {
   onSave: (input: TransactionInput) => Promise<void>;
 }
 
-export function TransactionForm({ accounts, categories, recurrenceRules = [], initial, defaultKind = 'expense', today, busy, onCancel, onSave }: TransactionFormProps) {
+export function TransactionForm({ accounts, categories, recurrenceRules = [], categoryHistory = [], initial, defaultKind = 'expense', today, busy, onCancel, onSave }: TransactionFormProps) {
   const initialKind = initial?.kind === 'income' || initial?.kind === 'transfer' ? initial.kind : defaultKind;
   const [kind, setKind] = useState<TransactionInput['kind']>(initialKind);
   const [amount, setAmount] = useState(initial === undefined ? '' : centsForInput(initial.amountCents));
@@ -261,7 +262,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], in
   const [error, setError] = useState<string>();
 
   const compatibleCategories = categories.filter((category) => category.kind === 'both' || category.kind === kind);
-  const categorySuggestion=kind==='expense'&&!categoryId&&!initial?suggestExpenseCategory(description,compatibleCategories):undefined;
+  const categorySuggestion=kind==='expense'&&!categoryId&&!initial?suggestExpenseCategory(description,compatibleCategories,categoryHistory):undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
