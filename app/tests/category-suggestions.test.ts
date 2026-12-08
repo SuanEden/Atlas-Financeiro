@@ -22,3 +22,11 @@ it('learns an exact description from confirmed expenses but refuses conflicts an
  expect(suggestExpenseCategory('Pix Loja Exemplo',rows,[{...history[0]!,description:'Pix Loja Exemplo'}])).toBeUndefined();
  expect(suggestExpenseCategory('Loja Exemplo',rows,[{...history[0]!,status:'planned'}])).toBeUndefined();
 });
+
+it('reconhece nomes existentes sem criar categorias e não escolhe entre duas raízes compatíveis',()=>{
+ const rows=[row('t','Transporte'),row('u','Uber','t'),row('s','Serviços e assinaturas'),row('c','ChatGPT','s')];
+ expect(suggestExpenseCategory('Uber *Trip',rows)?.categoryId).toBe('u');
+ expect(suggestExpenseCategory('ChatGPT Plus',rows)?.categoryId).toBe('c');
+ expect(suggestExpenseCategory('Pix ChatGPT',rows)).toBeUndefined();
+ expect(suggestExpenseCategory('ChatGPT',[...rows,row('old','Comunicação e tecnologia'),row('oldchat','ChatGPT','old')])).toBeUndefined();
+});

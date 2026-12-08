@@ -1,12 +1,12 @@
 import type {Category,FinancialEvent} from '../domain';
 import {normalizeCategoryName} from '../application/category-library';
 const rules=[
- {pattern:/^uber(?:\s|\*|$)/,group:'Transporte',names:['Aplicativos','Transporte por aplicativo']},
- {pattern:/^spotify(?:\s|\*|$)/,group:'Comunicação e tecnologia',names:['Spotify','Assinaturas']},
- {pattern:/^chatgpt(?:\s|\*|$)/,group:'Comunicação e tecnologia',names:['ChatGPT','Assinaturas']},
- {pattern:/^(supermercado|hipermercado)(?:\s|\*|$)/,group:'Alimentação',names:['Mercado','Supermercado e mercado']},
- {pattern:/^(padaria|panificadora)(?:\s|\*|$)/,group:'Alimentação',names:['Padaria']},
- {pattern:/^(farmacia|drogaria)(?:\s|\*|$)/,group:'Saúde',names:['Medicamentos','Farmácia']},
+ {pattern:/^uber(?:\s|\*|$)/,groups:['Transporte'],names:['Uber','Aplicativos','Transporte por aplicativo','Aplicativo']},
+ {pattern:/^spotify(?:\s|\*|$)/,groups:['Comunicação e tecnologia','Serviços e assinaturas'],names:['Spotify','Assinaturas']},
+ {pattern:/^chatgpt(?:\s|\*|$)/,groups:['Comunicação e tecnologia','Serviços e assinaturas'],names:['ChatGPT','Assinaturas']},
+ {pattern:/^(supermercado|hipermercado)(?:\s|\*|$)/,groups:['Alimentação'],names:['Mercado','Supermercado e mercado']},
+ {pattern:/^(padaria|panificadora)(?:\s|\*|$)/,groups:['Alimentação'],names:['Padaria']},
+ {pattern:/^(farmacia|drogaria)(?:\s|\*|$)/,groups:['Saúde'],names:['Medicamentos','Farmácia']},
 ];
 type CategoryHistoryRow=Pick<FinancialEvent,'description'|'categoryId'|'kind'|'status'|'certainty'|'recurrenceJson'>;
 const ambiguous=/\b(pix|fatura|estorno|transferencia|aplicacao|resgate|pagamento|reembolso)\b/;
@@ -39,7 +39,7 @@ export function suggestExpenseCategory(description:string,categories:readonly Ca
  if(isAmbiguousExpenseDescription(description))return;
  const rule=rules.find(r=>r.pattern.test(normalized));if(!rule)return;
  const eligible=categories.filter(c=>c.kind!=='income');
- const parents=eligible.filter(c=>!c.parentId&&normalizeCategoryName(c.name)===normalizeCategoryName(rule.group));
+ const parents=eligible.filter(c=>!c.parentId&&rule.groups.some(group=>normalizeCategoryName(c.name)===normalizeCategoryName(group)));
  if(parents.length!==1)return;
  for(const name of rule.names){
   const rows=eligible.filter(c=>c.parentId===parents[0]!.id&&normalizeCategoryName(c.name)===normalizeCategoryName(name));
