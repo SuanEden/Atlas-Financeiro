@@ -1,4 +1,4 @@
-export type AuxiliarySnapshotModule='asset_positions'|'card_payment_links';
+export type AuxiliarySnapshotModule='asset_positions'|'card_payment_links'|'category_patterns';
 export interface AuxiliarySnapshot {revision:string;operationId:string;payload:unknown;recordedAt:string}
 export interface AuxiliarySnapshotPort {
  read(module:AuxiliarySnapshotModule):Promise<AuxiliarySnapshot|null>;
@@ -27,7 +27,7 @@ export interface AuxiliarySnapshotSyncArgs<T extends unknown[]> {
 }
 const revisionPattern=/^(0|[1-9][0-9]{0,18})$/;
 function assertContext(ownerId:string,serverId:string,module:AuxiliarySnapshotModule){
- if(typeof ownerId!=='string'||ownerId.length<1||ownerId.length>200||typeof serverId!=='string'||!/^[a-z0-9.-]{1,100}$/.test(serverId)||!['asset_positions','card_payment_links'].includes(module))throw new Error('Contexto de sincronização inválido.');
+ if(typeof ownerId!=='string'||ownerId.length<1||ownerId.length>200||typeof serverId!=='string'||!/^[a-z0-9.-]{1,100}$/.test(serverId)||!['asset_positions','card_payment_links','category_patterns'].includes(module))throw new Error('Contexto de sincronização inválido.');
 }
 function key(ownerId:string,serverId:string,module:AuxiliarySnapshotModule){return 'atlas:auxiliary-sync:v1:'+module+':'+serverId+':'+ownerId;}
 function canonical(value:unknown):unknown{
