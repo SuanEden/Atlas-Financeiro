@@ -1,3 +1,6 @@
+## Candidato 0.11.68 — identidade NEXO Bank
+Base v0.11.67 integrada à main após CI aprovada. Nome público, título versionado, logo vetorial baseada na variante 1, ícones PWA, login, abertura e compartilhamento atualizados. Sem mudar escopo, identificadores de instalação ou dados. CI pendente.
+
 ## Candidato 0.11.67 — NEXO UI, base visual
 Base oficial 0.11.66 (`8d90643`). Tokens semânticos escuros, superfícies sólidas, bordas funcionais, raios, ritmo, contraste e estados de calendário. Mantém tema claro, escopo PWA, IDs e dados. CI pendente. A identidade completa NEXO Bank e unificação comportamental de datas ainda não estão concluídas.
 
