@@ -1,3 +1,4 @@
+import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { Account, Category, LocalFinancialState } from '../domain';
@@ -254,19 +255,19 @@ function Goals({plan,accounts,ledger,change,busy,onFailure}:{plan:FinancialPlan;
       <label>Nome da meta<input value={name} onChange={e=>setName(e.target.value)} maxLength={200}/></label>
       <label>Valor-alvo (opcional)<input inputMode="decimal" placeholder="Desconhecido" value={target} onChange={e=>setTarget(e.target.value)}/></label>
       <NexoDateField label="Prazo (opcional)" value={deadline} onChange={setDeadline}/>
-      <label>Prioridade<select value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></select></label>
+      <label>Prioridade<NexoSelect value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></NexoSelect></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void addGoal().catch(onFailure)}>Adicionar meta</button>
     <div className="planning-records">{plan.goals.map(goal=>{
       const allocated=sumGoalAllocations(goal);
       return <article className="planning-record" key={goal.id}><div><strong>{goal.name}</strong><p>Reservado: {money(allocated)} · Alvo: {money(goal.targetCents)} · {goal.deadline??'Sem prazo'}</p><small>{goal.allocations.length} registro(s) de reserva · prioridade {goal.priority==='unset'?'não definida':goal.priority}</small><div className="planning-history">{goal.allocations.map(a=><div key={a.id}><small>{a.on}: {money(a.cents)} · {accounts.find(account=>account.id===a.accountId)?.name??'Conta não encontrada'} {a.canceledAt?'· Cancelada em '+a.canceledAt:''}</small>{!a.canceledAt?<button type="button" className="text-button" disabled={busy} onClick={()=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,allocations:updateItem(g.allocations,a.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Cancelar reserva</button>:null}</div>)}</div></div>
-        <label>Estado<select aria-label={'Estado '+goal.name} value={goal.status} disabled={busy} onChange={e=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,status:e.target.value as Goal['status']}))})).catch(onFailure)}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="completed">Concluída</option></select></label>
+        <label>Estado<NexoSelect aria-label={'Estado '+goal.name} value={goal.status} disabled={busy} onChange={e=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,status:e.target.value as Goal['status']}))})).catch(onFailure)}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="completed">Concluída</option></NexoSelect></label>
         <GoalEditor key={goal.id} goal={goal} change={change} busy={busy} onFailure={onFailure}/>
     </article>;
     })}</div>
     {plan.goals.some(g=>g.status==='active')?<div className="planning-contribution"><h3>Reservar valor para uma meta</h3><div className="planning-grid">
-      <label>Meta<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Selecione</option>{plan.goals.filter(g=>g.status==='active').map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-      <label>Conta livre conciliada<select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{free.map(a=><option value={a.id} key={a.id}>{a.name} · disponível para novas reservas: {money(Math.max(0,Number(calculateAccountBalance(ledger,a.id))-reservedForAccount(plan,a.id)))}</option>)}</select></label>
+      <label>Meta<NexoSelect value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Selecione</option>{plan.goals.filter(g=>g.status==='active').map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</NexoSelect></label>
+      <label>Conta livre conciliada<NexoSelect variant="account" value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{free.map(a=><option data-nexo-kind={a.kind} value={a.id} key={a.id}>{a.name} · disponível para novas reservas: {money(Math.max(0,Number(calculateAccountBalance(ledger,a.id))-reservedForAccount(plan,a.id)))}</option>)}</NexoSelect></label>
       <label>Valor da reserva<input inputMode="decimal" value={allocation} onChange={e=>setAllocation(e.target.value)}/></label>
     </div><button type="button" className="button button--secondary" disabled={busy||!selected||!accountId||!allocation} onClick={()=>void allocate().catch(onFailure)}>Reservar sem movimentar saldo</button></div>:null}
   </section>;
@@ -286,7 +287,7 @@ function GoalEditor({goal,change,busy,onFailure}:{goal:Goal;change:Editor;busy:b
     <div className="planning-grid">
       <label>Valor-alvo (vazio se desconhecido)<input inputMode="decimal" value={target} onChange={e=>setTarget(e.target.value)}/></label>
       <NexoDateField label="Prazo (opcional)" value={deadline} onChange={setDeadline}/>
-      <label>Prioridade<select value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></select></label>
+      <label>Prioridade<NexoSelect value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></NexoSelect></label>
     </div>
     <button type="button" className="button button--secondary" disabled={busy} onClick={()=>void save().catch(onFailure)}>Salvar alterações da meta</button>
   </details>;
@@ -321,18 +322,18 @@ function Recurrences({plan,categories,change,busy,onFailure}:{plan:FinancialPlan
     <div className="planning-presets">{proposedRecurringNames.map(n=><button type="button" key={n} onClick={()=>setName(n)}>{n}</button>)}</div>
     <div className="planning-grid">
       <label>Descrição<input value={name} onChange={e=>setName(e.target.value)}/></label>
-      <label>Tipo<select value={direction} onChange={e=>{setDirection(e.target.value as 'income'|'expense');setCategoryId('')}}><option value="expense">Despesa prevista</option><option value="income">Receita prevista</option></select></label>
+      <label>Tipo<NexoSelect value={direction} onChange={e=>{setDirection(e.target.value as 'income'|'expense');setCategoryId('')}}><option value="expense">Despesa prevista</option><option value="income">Receita prevista</option></NexoSelect></label>
       <label>Valor (opcional)<input placeholder="Sem confirmação" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-      <label>Frequência<select value={frequency} onChange={e=>setFrequency(e.target.value as PlanFrequency)}>{Object.entries(frequencyLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+      <label>Frequência<NexoSelect value={frequency} onChange={e=>setFrequency(e.target.value as PlanFrequency)}>{Object.entries(frequencyLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}</NexoSelect></label>
       {frequency==='custom'?<label>Intervalo em dias<input type="number" min="1" max="3650" value={intervalDays} onChange={e=>setIntervalDays(e.target.value)}/></label>:null}
       <label>Dia da cobrança (opcional)<input type="number" min="1" max="31" value={day} onChange={e=>setDay(e.target.value)}/></label>
-      {direction==='expense'?<label>Necessidade<select value={necessity} onChange={e=>setNecessity(e.target.value as Importance)}>{Object.entries(necessityLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>:null}
-      <label>Categoria (opcional)<select value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Não definida</option>{categories.filter(c=>c.kind===direction||c.kind==='both').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {direction==='expense'?<label>Necessidade<NexoSelect value={necessity} onChange={e=>setNecessity(e.target.value as Importance)}>{Object.entries(necessityLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}</NexoSelect></label>:null}
+      <label>Categoria (opcional)<NexoSelect variant="category" value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Não definida</option>{categories.filter(c=>c.kind===direction||c.kind==='both').map(c=><option data-nexo-kind={c.kind} key={c.id} value={c.id}>{c.name}</option>)}</NexoSelect></label>
       {direction==='expense'?<label className="planning-check"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/>Despesa compartilhada</label>:null}
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Salvar rascunho</button>
     <div className="planning-records">{plan.recurrences.map(item=><article key={item.id} className="planning-record"><div><strong>{item.name}</strong><p>{money(item.cents)} · {frequencyLabel[item.frequency]} · {item.dueDay?'dia '+item.dueDay:'vencimento desconhecido'} {item.shared?'· Compartilhada':''}</p><small>{item.necessity?necessityLabel[item.necessity]:'Receita'} · somente planejamento</small></div>
-      <label>Estado<select disabled={busy} value={item.status} onChange={e=>void change(prev=>({...prev,recurrences:updateItem(prev.recurrences,item.id,row=>({...row,status:e.target.value as PlannedRecurrence['status']}))})).catch(onFailure)}><option value="draft">Rascunho</option><option value="active" disabled={item.cents===null}>Confirmada para planejar</option><option value="paused">Pausada</option></select></label>
+      <label>Estado<NexoSelect disabled={busy} value={item.status} onChange={e=>void change(prev=>({...prev,recurrences:updateItem(prev.recurrences,item.id,row=>({...row,status:e.target.value as PlannedRecurrence['status']}))})).catch(onFailure)}><option value="draft">Rascunho</option><option value="active" disabled={item.cents===null}>Confirmada para planejar</option><option value="paused">Pausada</option></NexoSelect></label>
     </article>)}</div>
   </section>;
 }
@@ -359,12 +360,12 @@ function Obligations({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Edi
     <div className="planning-grid">
       <label>Descrição<input value={name} onChange={e=>setName(e.target.value)}/></label>
       <label>Valor (opcional)<input value={amount} inputMode="decimal" onChange={e=>setAmount(e.target.value)}/></label>
-      <label>Situação<select value={status} onChange={e=>setStatus(e.target.value as PlannedObligation['status'])}><option value="needs_confirmation">Precisa confirmar</option><option value="historical">Referência histórica</option><option value="planned">Planejamento futuro</option></select></label>
+      <label>Situação<NexoSelect value={status} onChange={e=>setStatus(e.target.value as PlannedObligation['status'])}><option value="needs_confirmation">Precisa confirmar</option><option value="historical">Referência histórica</option><option value="planned">Planejamento futuro</option></NexoSelect></label>
       <NexoDateField label="Vencimento (opcional)" value={dueDate} onChange={setDueDate}/>
       <label>Observações<input value={notes} maxLength={1000} onChange={e=>setNotes(e.target.value)}/></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Registrar referência</button>
-    <div className="planning-records">{plan.obligations.map(item=><article className="planning-record" key={item.id}><div><strong>{item.name}</strong><p>{money(item.cents)} · {item.dueDate??'Sem vencimento'} · {item.status==='historical'?'Histórico':item.status==='planned'?'Planejamento':'Pendente de confirmação'}</p><small>{item.notes}</small></div><label>Situação<select value={item.status} disabled={busy} onChange={e=>void change(prev=>({...prev,obligations:updateItem(prev.obligations,item.id,row=>({...row,status:e.target.value as PlannedObligation['status']}))})).catch(onFailure)}><option value="needs_confirmation">Confirmar</option><option value="historical">Histórico</option><option value="planned">Planejado</option></select></label></article>)}</div>
+    <div className="planning-records">{plan.obligations.map(item=><article className="planning-record" key={item.id}><div><strong>{item.name}</strong><p>{money(item.cents)} · {item.dueDate??'Sem vencimento'} · {item.status==='historical'?'Histórico':item.status==='planned'?'Planejamento':'Pendente de confirmação'}</p><small>{item.notes}</small></div><label>Situação<NexoSelect value={item.status} disabled={busy} onChange={e=>void change(prev=>({...prev,obligations:updateItem(prev.obligations,item.id,row=>({...row,status:e.target.value as PlannedObligation['status']}))})).catch(onFailure)}><option value="needs_confirmation">Confirmar</option><option value="historical">Histórico</option><option value="planned">Planejado</option></NexoSelect></label></article>)}</div>
   </section>;
 }
 
@@ -424,8 +425,8 @@ function Shared({plan,ledger,change,busy,onFailure}:{plan:FinancialPlan;ledger:L
       <label>Valor total<input inputMode="decimal" value={total} onChange={e=>setTotal(e.target.value)}/></label>
       <label>Minha parte (vazio = R$ 0,00)<input inputMode="decimal" value={personal} onChange={e=>setPersonal(e.target.value)}/></label>
       <label>Participantes (separados por vírgulas)<input value={participants} onChange={e=>setParticipants(e.target.value)}/></label>
-      <label>Despesa original (opcional)<select value={expenseId} onChange={e=>{setExpenseId(e.target.value);const item=expenses.find(x=>x.id===e.target.value);if(item)setTotal(formatBRL(item.amountCents));}}><option value="">Sem vínculo</option>{expenses.filter(e=>!plan.shared.some(s=>s.linkedExpenseId===e.id)).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</select></label>
-      <label>Rateio da parte de terceiros<select value={splitMode} onChange={e=>setSplitMode(e.target.value as typeof splitMode)}><option value="none">Somente controle total</option><option value="equal">Divisão igual</option><option value="custom">Valores personalizados</option></select></label>
+      <label>Despesa original (opcional)<NexoSelect value={expenseId} onChange={e=>{setExpenseId(e.target.value);const item=expenses.find(x=>x.id===e.target.value);if(item)setTotal(formatBRL(item.amountCents));}}><option value="">Sem vínculo</option>{expenses.filter(e=>!plan.shared.some(s=>s.linkedExpenseId===e.id)).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</NexoSelect></label>
+      <label>Rateio da parte de terceiros<NexoSelect value={splitMode} onChange={e=>setSplitMode(e.target.value as typeof splitMode)}><option value="none">Somente controle total</option><option value="equal">Divisão igual</option><option value="custom">Valores personalizados</option></NexoSelect></label>
       {splitMode==='custom'?participantNames.map(p=><label key={p}>Parte de {p} (R$)<input inputMode="decimal" value={shares[p]??''} onChange={e=>setShares(prev=>({...prev,[p]:e.target.value}))}/></label>):null}
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()||!total} onClick={()=>void add().catch(onFailure)}>Criar controle compartilhado</button>
@@ -435,10 +436,10 @@ function Shared({plan,ledger,change,busy,onFailure}:{plan:FinancialPlan;ledger:L
       <button className="button button--ghost" type="button" onClick={()=>{setSelected(row.id);setPerson('');setContribution('');setRefundId('');setLinkExpense('');setLinkContribution('');setLinkRefund('')}}>Contribuições</button></article>;
     })}</div>
     {active?<div className="planning-contribution"><h3>Registrar contribuição: {active.name}</h3>
-      <div className="planning-grid"><label>Participante<select value={person} onChange={e=>setPerson(e.target.value)}><option value="">Selecione</option>{active.participants.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-      <label>Valor recebido<input inputMode="decimal" value={contribution} onChange={e=>setContribution(e.target.value)}/></label><label>Reembolso no extrato (opcional)<select value={refundId} onChange={e=>{setRefundId(e.target.value);const item=refunds.find(x=>x.id===e.target.value);if(item)setContribution(formatBRL(item.amountCents));}}><option value="">Somente anotação</option>{refunds.filter(e=>!plan.shared.some(s=>s.contributions.some(c=>!c.canceledAt&&c.linkedEventId===e.id))).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</select></label></div>
+      <div className="planning-grid"><label>Participante<NexoSelect value={person} onChange={e=>setPerson(e.target.value)}><option value="">Selecione</option>{active.participants.map(p=><option key={p} value={p}>{p}</option>)}</NexoSelect></label>
+      <label>Valor recebido<input inputMode="decimal" value={contribution} onChange={e=>setContribution(e.target.value)}/></label><label>Reembolso no extrato (opcional)<NexoSelect value={refundId} onChange={e=>{setRefundId(e.target.value);const item=refunds.find(x=>x.id===e.target.value);if(item)setContribution(formatBRL(item.amountCents));}}><option value="">Somente anotação</option>{refunds.filter(e=>!plan.shared.some(s=>s.contributions.some(c=>!c.canceledAt&&c.linkedEventId===e.id))).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</NexoSelect></label></div>
       <button className="button button--secondary" type="button" disabled={busy||!person||!contribution} onClick={()=>void addContribution().catch(onFailure)}>{refundId?'Vincular reembolso existente':'Registrar somente no controle compartilhado'}</button>
-      <details><summary>Vincular registros anteriores ao extrato</summary><div className="planning-grid"><label>Despesa original de mesmo valor<select value={linkExpense} onChange={e=>setLinkExpense(e.target.value)}><option value="">Selecione</option>{expenses.filter(e=>e.amountCents===BigInt(active.totalCents)&&!plan.shared.some(s=>s.id!==active.id&&s.linkedExpenseId===e.id)).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</select></label><button type="button" className="button button--secondary" disabled={busy||!linkExpense} onClick={()=>void attachExpense().catch(onFailure)}>Conferir despesa original</button><label>Anotação sem vínculo<select value={linkContribution} onChange={e=>{setLinkContribution(e.target.value);setLinkRefund('');}}><option value="">Selecione</option>{active.contributions.filter(c=>!c.canceledAt&&!c.linkedEventId).map(c=><option key={c.id} value={c.id}>{c.participant} · {money(c.cents)} · {c.on}</option>)}</select></label><label>Recebimento de mesmo valor<select value={linkRefund} onChange={e=>setLinkRefund(e.target.value)}><option value="">Selecione</option>{refunds.filter(e=>active.contributions.some(c=>c.id===linkContribution&&BigInt(c.cents)===e.amountCents)&&!plan.shared.some(s=>s.contributions.some(c=>!c.canceledAt&&c.linkedEventId===e.id))).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description}</option>)}</select></label><button type="button" className="button button--secondary" disabled={busy||!linkContribution||!linkRefund} onClick={()=>void attachRefund().catch(onFailure)}>Vincular anotação existente</button></div></details>
+      <details><summary>Vincular registros anteriores ao extrato</summary><div className="planning-grid"><label>Despesa original de mesmo valor<NexoSelect value={linkExpense} onChange={e=>setLinkExpense(e.target.value)}><option value="">Selecione</option>{expenses.filter(e=>e.amountCents===BigInt(active.totalCents)&&!plan.shared.some(s=>s.id!==active.id&&s.linkedExpenseId===e.id)).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</NexoSelect></label><button type="button" className="button button--secondary" disabled={busy||!linkExpense} onClick={()=>void attachExpense().catch(onFailure)}>Conferir despesa original</button><label>Anotação sem vínculo<NexoSelect value={linkContribution} onChange={e=>{setLinkContribution(e.target.value);setLinkRefund('');}}><option value="">Selecione</option>{active.contributions.filter(c=>!c.canceledAt&&!c.linkedEventId).map(c=><option key={c.id} value={c.id}>{c.participant} · {money(c.cents)} · {c.on}</option>)}</NexoSelect></label><label>Recebimento de mesmo valor<NexoSelect value={linkRefund} onChange={e=>setLinkRefund(e.target.value)}><option value="">Selecione</option>{refunds.filter(e=>active.contributions.some(c=>c.id===linkContribution&&BigInt(c.cents)===e.amountCents)&&!plan.shared.some(s=>s.contributions.some(c=>!c.canceledAt&&c.linkedEventId===e.id))).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description}</option>)}</NexoSelect></label><button type="button" className="button button--secondary" disabled={busy||!linkContribution||!linkRefund} onClick={()=>void attachRefund().catch(onFailure)}>Vincular anotação existente</button></div></details>
       <ul>{active.contributions.map(c=><li key={c.id}>{c.participant}: {money(c.cents)} em {c.on} {c.linkedEventId?'· Vinculado ao extrato ':''}{c.canceledAt?'(anulado em '+c.canceledAt+')':<button className="text-button" type="button" disabled={busy} onClick={()=>void change(prev=>({...prev,shared:updateItem(prev.shared,active.id,row=>({...row,contributions:updateItem(row.contributions,c.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Anular anotação</button>}</li>)}</ul>
     </div>:null}
   </section>;
@@ -463,14 +464,14 @@ function Rules({plan,categories,change,busy,onFailure}:{plan:FinancialPlan;categ
   }
   return <section className="planning-section"><h2>Regras inteligentes aprovadas</h2><p className="form-note">Somente identificadores estáveis e verificados, nunca nomes parecidos. Estas regras ficam registradas para futura vinculação ao importador bancário; <strong>não alteram automaticamente os lançamentos atuais</strong>.</p>
     <div className="planning-grid">
-      <label>Tipo de identificação<select value={identifierType} onChange={e=>setIdentifierType(e.target.value as ApprovedRule['identifierType'])}><option value="merchant_id">Identificador confiável do estabelecimento</option><option value="counterparty_id">Identificador confiável do destinatário</option></select></label>
+      <label>Tipo de identificação<NexoSelect value={identifierType} onChange={e=>setIdentifierType(e.target.value as ApprovedRule['identifierType'])}><option value="merchant_id">Identificador confiável do estabelecimento</option><option value="counterparty_id">Identificador confiável do destinatário</option></NexoSelect></label>
       <label>Identificador verificado<input value={identifier} onChange={e=>setIdentifier(e.target.value)} maxLength={160} placeholder="ID exato da origem autorizada"/></label>
-      <label>Categoria<select value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecione</option>{categories.filter(c=>c.kind==='income'||c.kind==='expense'||c.kind==='both').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>Categoria<NexoSelect variant="category" value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecione</option>{categories.filter(c=>c.kind==='income'||c.kind==='expense'||c.kind==='both').map(c=><option data-nexo-kind={c.kind} key={c.id} value={c.id}>{c.name}</option>)}</NexoSelect></label>
     </div>
     <label className="planning-check"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>Eu conferi o identificador na origem e autorizo memorizar a categoria.</label>
     <button type="button" className="button button--primary" disabled={busy||!ack||!identifier.trim()||!categoryId} onClick={()=>void add().catch(onFailure)}>Memorizar regra</button>
     <div className="planning-records">{plan.rules.map(row=><article className="planning-record" key={row.id}><div><strong>{row.identifierType==='merchant_id'?'Estabelecimento':'Destinatário'}: {row.identifier}</strong><p>{categories.find(c=>c.id===row.categoryId)?.name??'Categoria não encontrada'} · autorizado em {row.approvedAt}</p></div>
-      <label>Regra<select value={row.enabled?'enabled':'disabled'} disabled={busy} onChange={e=>void change(prev=>({...prev,rules:updateItem(prev.rules,row.id,item=>({...item,enabled:e.target.value==='enabled'}))})).catch(onFailure)}><option value="enabled">Guardada</option><option value="disabled">Desativada</option></select></label></article>)}</div>
+      <label>Regra<NexoSelect value={row.enabled?'enabled':'disabled'} disabled={busy} onChange={e=>void change(prev=>({...prev,rules:updateItem(prev.rules,row.id,item=>({...item,enabled:e.target.value==='enabled'}))})).catch(onFailure)}><option value="enabled">Guardada</option><option value="disabled">Desativada</option></NexoSelect></label></article>)}</div>
   </section>;
 }
 
@@ -489,12 +490,12 @@ function EventNeeds({plan,ledger,change,busy,onFailure}:{plan:FinancialPlan;ledg
       const current=(plan.eventNecessities??[]).find(row=>row.eventId===event.id);
       return <article key={event.id} className="planning-record">
         <div><strong>{event.description}</strong><p>{event.competenceDate} · {money(Number(event.amountCents))}</p></div>
-        <label>Necessidade<select disabled={busy} value={current?.necessity??''} onChange={e=>void change(prev=>({
+        <label>Necessidade<NexoSelect disabled={busy} value={current?.necessity??''} onChange={e=>void change(prev=>({
           ...prev,eventNecessities:e.target.value===''?
             (prev.eventNecessities??[]).filter(row=>row.eventId!==event.id):
             [...(prev.eventNecessities??[]).filter(row=>row.eventId!==event.id),
               {eventId:event.id,necessity:e.target.value as Importance}]
-        })).catch(onFailure)}><option value="">A definir</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></select></label>
+        })).catch(onFailure)}><option value="">A definir</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></NexoSelect></label>
       </article>;
     })}</div>}
     {result.pages>1?<nav className="planning-pagination" aria-label="Paginação do histórico">
@@ -521,9 +522,9 @@ function AccountPreferences({plan,accounts,change,busy,onFailure}:{plan:Financia
   }
   return <section className="planning-section"><h2>Preferências de conta</h2><p className="form-note">Instituição, liquidez e restrições são anotações. Não alteram saldo, titularidade, instituição na Pluggy nem o cadastro original da conta.</p>
     <div className="planning-grid">
-      <label>Conta existente<select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+      <label>Conta existente<NexoSelect variant="account" value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{accounts.map(a=><option data-nexo-kind={a.kind} key={a.id} value={a.id}>{a.name}</option>)}</NexoSelect></label>
       <label>Instituição<input value={institution} maxLength={120} onChange={e=>setInstitution(e.target.value)}/></label>
-      <label>Liquidez<select value={liquidity} onChange={e=>setLiquidity(e.target.value as AccountPreference['liquidity'])}><option value="unknown">A confirmar</option><option value="immediate">Disponível imediatamente</option><option value="restricted">Resgate/uso restrito</option></select></label>
+      <label>Liquidez<NexoSelect value={liquidity} onChange={e=>setLiquidity(e.target.value as AccountPreference['liquidity'])}><option value="unknown">A confirmar</option><option value="immediate">Disponível imediatamente</option><option value="restricted">Resgate/uso restrito</option></NexoSelect></label>
       <label>Restrição de uso<input value={restriction} maxLength={240} onChange={e=>setRestriction(e.target.value)} placeholder="Ex.: transporte, prazo de resgate"/></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!accountId} onClick={()=>void save().catch(onFailure)}>Salvar anotação</button>

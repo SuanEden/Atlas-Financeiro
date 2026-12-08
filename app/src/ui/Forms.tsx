@@ -1,3 +1,4 @@
+import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
 import {suggestExpenseCategory} from './category-suggestions';
 import {isReimbursementCategory} from '../domain/reimbursements';
@@ -95,11 +96,11 @@ export function AccountForm({ today, busy, onCancel, onSave, initialKind = 'chec
     <form className="stack-form" onSubmit={submit}>
       <label>Nome da conta<input autoFocus value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Ex.: Conta principal" /></label>
       <div className="form-grid">
-        <label>Tipo<select value={kind} onChange={(event) => setKind(event.target.value as Account['kind'])}>{Object.entries(accountKindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>Disponibilidade<select disabled={kind === 'transport'} value={kind === 'transport' ? 'restricted' : availability} onChange={(event) => setAvailability(event.target.value as Account['availability'])}>{Object.entries(availabilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Tipo<NexoSelect value={kind} onChange={(event) => setKind(event.target.value as Account['kind'])}>{Object.entries(accountKindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</NexoSelect></label>
+        <label>Disponibilidade<NexoSelect disabled={kind === 'transport'} value={kind === 'transport' ? 'restricted' : availability} onChange={(event) => setAvailability(event.target.value as Account['availability'])}>{Object.entries(availabilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</NexoSelect></label>
       </div>
       <label>Saldo inicial <span className="field-hint">opcional; aceite zero ou valor negativo</span><input inputMode="decimal" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} placeholder="R$ 0,00" /></label>
-      {openingBalance.trim() === '' ? null : <div className="form-grid"><label>Origem do saldo<input value={openingBalanceSource} onChange={(event) => setOpeningBalanceSource(event.target.value)} placeholder="Ex.: aplicativo do banco" /></label><label>Condição<select value={openingBalanceCertainty} onChange={(event) => setOpeningBalanceCertainty(event.target.value as 'confirmed' | 'estimated')}><option value="confirmed">Confirmado</option><option value="estimated">Estimado</option></select></label></div>}
+      {openingBalance.trim() === '' ? null : <div className="form-grid"><label>Origem do saldo<input value={openingBalanceSource} onChange={(event) => setOpeningBalanceSource(event.target.value)} placeholder="Ex.: aplicativo do banco" /></label><label>Condição<NexoSelect value={openingBalanceCertainty} onChange={(event) => setOpeningBalanceCertainty(event.target.value as 'confirmed' | 'estimated')}><option value="confirmed">Confirmado</option><option value="estimated">Estimado</option></NexoSelect></label></div>}
       <p className="form-note">O saldo inicial será registrado como ajuste, nunca como renda. Estimativas não entram no saldo conciliado.</p>
       <FormError message={error} />
       <footer className="dialog-actions"><button className="button button--ghost" type="button" onClick={onCancel}>Cancelar</button><button className="button button--primary" disabled={busy} type="submit">{busy ? 'Salvando…' : 'Criar conta'}</button></footer>
@@ -136,13 +137,13 @@ export function MetadataEditForm({ entity, accounts, categories, busy, onCancel,
     <label>Nome<input autoFocus maxLength={120} value={name} onChange={event=>setName(event.target.value)} /></label>
     <div className="form-grid">
       <label>{account?'Tipo de conta':'Natureza'}
-        <select value={kind} onChange={event=>setKind(event.target.value)}>
+        <NexoSelect value={kind} onChange={event=>setKind(event.target.value)}>
           {account?Object.entries(accountKindLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)
             : <><option value="expense">Despesa</option><option value="income">Receita</option><option value="both">Receita e despesa</option></>}
-        </select>
+        </NexoSelect>
       </label>
-      {account?<label>Disponibilidade<select disabled={kind==='transport'} value={kind==='transport'?'restricted':availability} onChange={event=>setAvailability(event.target.value as Account['availability'])}>{Object.entries(availabilityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>:
-        <label>Categoria superior<select value={parentId} onChange={event=>setParentId(event.target.value)}><option value="">Nenhuma</option>{categories?.filter(row=>row.id!==entity.id).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}
+      {account?<label>Disponibilidade<NexoSelect disabled={kind==='transport'} value={kind==='transport'?'restricted':availability} onChange={event=>setAvailability(event.target.value as Account['availability'])}>{Object.entries(availabilityLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</NexoSelect></label>:
+        <label>Categoria superior<NexoSelect variant="category" value={parentId} onChange={event=>setParentId(event.target.value)}><option value="">Nenhuma</option>{categories?.filter(row=>row.id!==entity.id).map(row=><option data-nexo-kind={row.kind} key={row.id} value={row.id}>{row.name}</option>)}</NexoSelect></label>}
     </div>
     <p className="form-note">O identificador será preservado. Nenhum lançamento ou saldo será apagado.</p>
     <FormError message={error}/>
@@ -182,7 +183,7 @@ export function AccountReconciliationForm({ account, today, busy, onCancel, onSa
     <label>Saldo atual<input autoFocus inputMode="decimal" value={balance} onChange={(event) => setBalance(event.target.value)} placeholder="R$ 0,00" /></label>
     <NexoDateField label="Data de referência" value={referenceDate} onChange={setReferenceDate}/>
     <label>Origem da informação<input value={sourceDescription} onChange={(event) => setSourceDescription(event.target.value)} placeholder="Ex.: saldo exibido no aplicativo do banco" maxLength={300} /></label>
-    <label>Condição<select value={certainty} onChange={(event) => setCertainty(event.target.value as 'confirmed' | 'estimated')}><option value="confirmed">Saldo confirmado</option><option value="estimated">Saldo estimado</option></select></label>
+    <label>Condição<NexoSelect value={certainty} onChange={(event) => setCertainty(event.target.value as 'confirmed' | 'estimated')}><option value="confirmed">Saldo confirmado</option><option value="estimated">Saldo estimado</option></NexoSelect></label>
     <FormError message={error} />
     <footer className="dialog-actions"><button className="button button--ghost" type="button" onClick={onCancel}>Cancelar</button><button className="button button--primary" disabled={busy} type="submit">{busy ? 'Conciliando…' : 'Registrar saldo inicial'}</button></footer>
   </form>;
@@ -215,8 +216,8 @@ export function CategoryForm({ categories, busy, onCancel, onSave }: CategoryFor
     <form className="stack-form" onSubmit={submit}>
       <label>Nome<input autoFocus value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Ex.: Mercado" /></label>
       <div className="form-grid">
-        <label>Natureza<select value={kind} onChange={(event) => setKind(event.target.value as Category['kind'])}><option value="expense">Despesa</option><option value="income">Receita</option><option value="both">Receita e despesa</option></select></label>
-        <label>Categoria superior <span className="field-hint">opcional</span><select value={parentId} onChange={(event) => setParentId(event.target.value)}><option value="">Nenhuma</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label>Natureza<NexoSelect value={kind} onChange={(event) => setKind(event.target.value as Category['kind'])}><option value="expense">Despesa</option><option value="income">Receita</option><option value="both">Receita e despesa</option></NexoSelect></label>
+        <label>Categoria superior <span className="field-hint">opcional</span><NexoSelect variant="category" value={parentId} onChange={(event) => setParentId(event.target.value)}><option value="">Nenhuma</option>{categories.map((category) => <option data-nexo-kind={category.kind} key={category.id} value={category.id}>{category.name}</option>)}</NexoSelect></label>
       </div>
       <FormError message={error} />
       <footer className="dialog-actions"><button className="button button--ghost" type="button" onClick={onCancel}>Cancelar</button><button className="button button--primary" disabled={busy} type="submit">{busy ? 'Salvando…' : 'Criar categoria'}</button></footer>
@@ -310,10 +311,10 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
       <div className="segment-control" aria-label="Tipo de lançamento">{(['expense', 'income', 'transfer'] as const).map((value) => <button className={kind === value ? 'is-active' : ''} key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setCategoryId(''); }}>{value === 'expense' ? 'Despesa' : value === 'income' ? 'Receita' : 'Transferência'}</button>)}</div>
       <label className="amount-field">Valor<span><span className="currency-prefix">R$</span><input autoFocus inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" aria-label="Valor em reais" /></span></label>
       <div className="form-grid">
-        <label>Conta<select value={accountId} onChange={(event) => setAccountId(event.target.value)}><option value="">Selecione uma conta</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+        <label>Conta<NexoSelect variant="account" value={accountId} onChange={(event) => setAccountId(event.target.value)}><option value="">Selecione uma conta</option>{accounts.map((account) => <option data-nexo-kind={account.kind} key={account.id} value={account.id}>{account.name}</option>)}</NexoSelect></label>
         {kind === 'transfer'
-          ? <label>Conta de destino<select value={transferAccountId} onChange={(event) => setTransferAccountId(event.target.value)}><option value="">Selecione o destino</option>{accounts.filter((account) => account.id !== accountId).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-          : <label>Categoria <span className="field-hint">opcional</span><select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}><option value="">Sem categoria</option>{compatibleCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>}
+          ? <label>Conta de destino<NexoSelect variant="account" value={transferAccountId} onChange={(event) => setTransferAccountId(event.target.value)}><option value="">Selecione o destino</option>{accounts.filter((account) => account.id !== accountId).map((account) => <option data-nexo-kind={account.kind} key={account.id} value={account.id}>{account.name}</option>)}</NexoSelect></label>
+          : <label>Categoria <span className="field-hint">opcional</span><NexoSelect variant="category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}><option value="">Sem categoria</option>{compatibleCategories.map((category) => <option data-nexo-kind={category.kind} key={category.id} value={category.id}>{category.name}</option>)}</NexoSelect></label>}
       </div>
       {kind === 'transfer' ? <p className="form-note">Pagamento de fatura de cartão deve ser registrado como transferência para a conta do cartão, não como uma segunda despesa. Assim, o pagamento não duplica as compras já lançadas.</p> : null}
       {kind==='income'&&isReimbursementCategory(categories,categoryId,categories.find(c=>c.id===categoryId)?.userId??'')?<p className="form-note">Registre apenas o valor efetivamente devolvido. O relatório mensal separa reembolsos de outras receitas, preservando o resultado de caixa. Use uma transferência para movimentações entre suas próprias contas.</p>:null}
@@ -322,8 +323,8 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
       <NexoDateField label="Data" value={date} onChange={setDate}/>
       <details className="form-details"><summary>Mais detalhes</summary>
         <div className="form-grid">
-          <label>Status<select value={realized ? 'realized' : 'planned'} onChange={(event) => setRealized(event.target.value === 'realized')}><option value="realized">Realizado</option><option value="planned">Previsto / pendente</option></select></label>
-          {realized ? null : <label>Certeza<select value={estimated ? 'estimated' : 'confirmed'} onChange={(event) => setEstimated(event.target.value === 'estimated')}><option value="confirmed">Valor confirmado</option><option value="estimated">Estimativa</option></select></label>}
+          <label>Status<NexoSelect value={realized ? 'realized' : 'planned'} onChange={(event) => setRealized(event.target.value === 'realized')}><option value="realized">Realizado</option><option value="planned">Previsto / pendente</option></NexoSelect></label>
+          {realized ? null : <label>Certeza<NexoSelect value={estimated ? 'estimated' : 'confirmed'} onChange={(event) => setEstimated(event.target.value === 'estimated')}><option value="confirmed">Valor confirmado</option><option value="estimated">Estimativa</option></NexoSelect></label>}
           <NexoDateField label={<>Vencimento <span className="field-hint">opcional</span></>} value={dueDate} onChange={setDueDate}/>
         </div>
         {recurrenceRuleId === '' ? <label className="check-field"><input type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} /> Repetir mensalmente</label> : null}
@@ -333,15 +334,15 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
             <NexoDateField label={<>Data exata de início <span className="field-hint">se conhecida</span></>} value={recurrenceStartDate} onChange={setRecurrenceStartDate}/>
             <label>Próxima competência<input type="month" value={recurrenceNextMonth} onChange={(event) => setRecurrenceNextMonth(event.target.value)} /></label>
             <label>Dia do vencimento <span className="field-hint">em branco se desconhecido</span><input type="number" min="1" max="31" value={recurrenceDueDay} onChange={(event) => setRecurrenceDueDay(event.target.value)} placeholder="Não informado" /></label>
-            <label>Necessidade<select value={recurrenceNecessity} onChange={(event) => setRecurrenceNecessity(event.target.value as MonthlyRecurrenceRule['necessity'])}><option value="unknown">Não classificada</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></select></label>
-            {kind === 'income' ? <label>Base do valor<select value={recurrenceAmountBasis} onChange={(event) => setRecurrenceAmountBasis(event.target.value as MonthlyRecurrenceRule['amountBasis'])}><option value="fixed">Valor de caixa / líquido</option><option value="gross">Salário bruto (não soma ao caixa projetado)</option></select></label> : null}
-            <label>Primeira ocorrência<select value={firstOccurrence} onChange={(event) => setFirstOccurrence(event.target.value as MonthlyRecurrenceRule['firstOccurrence'])}><option value="normal">Valor integral</option><option value="prorated_unknown">Proporcional ainda desconhecido</option></select></label>
+            <label>Necessidade<NexoSelect value={recurrenceNecessity} onChange={(event) => setRecurrenceNecessity(event.target.value as MonthlyRecurrenceRule['necessity'])}><option value="unknown">Não classificada</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></NexoSelect></label>
+            {kind === 'income' ? <label>Base do valor<NexoSelect value={recurrenceAmountBasis} onChange={(event) => setRecurrenceAmountBasis(event.target.value as MonthlyRecurrenceRule['amountBasis'])}><option value="fixed">Valor de caixa / líquido</option><option value="gross">Salário bruto (não soma ao caixa projetado)</option></NexoSelect></label> : null}
+            <label>Primeira ocorrência<NexoSelect value={firstOccurrence} onChange={(event) => setFirstOccurrence(event.target.value as MonthlyRecurrenceRule['firstOccurrence'])}><option value="normal">Valor integral</option><option value="prorated_unknown">Proporcional ainda desconhecido</option></NexoSelect></label>
             {firstOccurrence === 'prorated_unknown' ? <label>Mês da primeira ocorrência<input type="month" value={firstOccurrenceMonth} onChange={(event) => setFirstOccurrenceMonth(event.target.value)} /></label> : null}
-            <label>Situação da regra<select value={recurrenceStatus} onChange={(event) => setRecurrenceStatus(event.target.value as MonthlyRecurrenceRule['status'])}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="ended">Encerrada</option></select></label>
+            <label>Situação da regra<NexoSelect value={recurrenceStatus} onChange={(event) => setRecurrenceStatus(event.target.value as MonthlyRecurrenceRule['status'])}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="ended">Encerrada</option></NexoSelect></label>
           </div>
           <p className="form-note">A regra cria previsões mensais. Nenhuma ocorrência é marcada como paga automaticamente. Se o dia não for informado, a previsão fica apenas no mês.</p>
         </div> : null}
-        {recurrenceRules.length > 0 && !recurring ? <label>Vincular a recorrência <span className="field-hint">opcional; registra o histórico da cobrança</span><select value={recurrenceRuleId} onChange={(event) => setRecurrenceRuleId(event.target.value)}><option value="">Não vincular</option>{recurrenceRules.filter((rule) => rule.kind === kind && rule.id !== initial?.id && parseMonthlyRecurrenceRule(rule.recurrenceJson)?.status === 'active').map((rule) => <option key={rule.id} value={rule.id}>{rule.description}</option>)}</select></label> : null}
+        {recurrenceRules.length > 0 && !recurring ? <label>Vincular a recorrência <span className="field-hint">opcional; registra o histórico da cobrança</span><NexoSelect value={recurrenceRuleId} onChange={(event) => setRecurrenceRuleId(event.target.value)}><option value="">Não vincular</option>{recurrenceRules.filter((rule) => rule.kind === kind && rule.id !== initial?.id && parseMonthlyRecurrenceRule(rule.recurrenceJson)?.status === 'active').map((rule) => <option key={rule.id} value={rule.id}>{rule.description}</option>)}</NexoSelect></label> : null}
       </details>
       <p className="form-note">Salvo somente neste dispositivo. A sincronização remota ainda não está ativa.</p>
       <FormError message={error} />

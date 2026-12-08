@@ -1,3 +1,4 @@
+import { NexoSelect } from './NexoSelect';
 import {useMemo,useState} from 'react';
 import type {LocalFinancialState} from '../domain';
 import {BookOpen,ChevronRight} from 'lucide-react';
@@ -13,7 +14,7 @@ export function CategoryLibrary({onImport,busy,state}:{onImport:(keys:string[])=
  const parents=categoryLibrary.filter(template=>!template.parentKey&&(nature==='all'||template.kind===nature)&&[template,...categoryLibrary.filter(c=>c.parentKey===template.key)].some(c=>normalizeCategoryName(c.name).includes(normalizeCategoryName(query))));
  return <details className="category-library"><summary><span className="account-icon"><BookOpen size={21}/></span><span><strong>Biblioteca de categorias</strong><small>Selecione somente o que combina com suas finanças.</small></span><ChevronRight size={20}/></summary>
  <div className="category-library-body"><p className="form-note">Subcategorias incluem automaticamente a categoria superior. Nenhum lançamento existente será modificado. Categorias equivalentes serão reutilizadas.</p>
- <div className="category-library-filters"><label>Buscar na biblioteca<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex.: Spotify, transporte"/></label><label>Filtrar receitas e despesas<select value={nature} onChange={e=>setNature(e.target.value as typeof nature)}><option value="all">Todas</option><option value="expense">Despesas</option><option value="income">Receitas</option></select></label></div>
+ <div className="category-library-filters"><label>Buscar na biblioteca<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ex.: Spotify, transporte"/></label><label>Filtrar receitas e despesas<NexoSelect value={nature} onChange={e=>setNature(e.target.value as typeof nature)}><option value="all">Todas</option><option value="expense">Despesas</option><option value="income">Receitas</option></NexoSelect></label></div>
  {parents.length===0?<p>Nenhuma categoria encontrada.</p>:null}
  <div className="category-library-grid">{parents.map(parent=>{
   const children=categoryLibrary.filter(template=>template.parentKey===parent.key);

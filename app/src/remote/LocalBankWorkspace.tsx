@@ -1,3 +1,4 @@
+import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState } from 'react';
 import { FinancialWorkspace } from '../App';
@@ -274,11 +275,11 @@ export default function LocalBankWorkspace(){
       {a.id?<button className="text-button" disabled={busy} onClick={()=>void movement(a.id!)}>Ver movimentações</button>:null}
       {a.id&&links[a.id]?<p>Importação futura ativa desde {links[a.id]!.activatedOn}. <button className="text-button" disabled={busy||importing} onClick={()=>stopImport(a.id!)}>Parar importação</button></p>:null}
       {a.id&&!links[a.id]?<div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:8}}>
-        <select aria-label={'Conta do NEXO Bank para '+(a.name||'banco')} value={mappingTarget[a.id]||''} onChange={event=>setMappingTarget(current=>({...current,[a.id!]:event.target.value}))}>
+        <NexoSelect variant="account" aria-label={'Conta do NEXO Bank para '+(a.name||'banco')} value={mappingTarget[a.id]||''} onChange={event=>setMappingTarget(current=>({...current,[a.id!]:event.target.value}))}>
           <option value="">Selecione uma conta do NEXO Bank</option>
           <option value="__new">Criar uma conta com saldo inicial</option>
-          {finance.state.accounts.map(local=><option key={local.id} value={local.id}>{local.name}</option>)}
-        </select>
+          {finance.state.accounts.map(local=><option data-nexo-kind={local.kind} key={local.id} value={local.id}>{local.name}</option>)}
+        </NexoSelect>
         <button className="button button--secondary" disabled={busy||importing} onClick={()=>void activateImport(a, BANKS.find(b=>b.itemId===bankId)?.itemId||'')}>Ativar importação automática</button>
       </div>:null}
     </div>)}</section>:null}

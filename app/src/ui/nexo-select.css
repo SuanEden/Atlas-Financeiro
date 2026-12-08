@@ -1,0 +1,34 @@
+/* NEXO UI: accessible native control underneath premium picker. */
+.nexo-select{position:relative;display:block;width:100%;min-width:0}
+.nexo-select>select.nexo-select-native{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;pointer-events:none!important;margin:0!important;z-index:0}
+.nexo-select-trigger{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:48px;padding:8px 12px;border:1px solid var(--atlas-field-line,#767C86);border-radius:var(--atlas-radius-control,12px);background:var(--atlas-field,#232329);color:var(--ink,#F5F7FA);cursor:pointer;box-sizing:border-box}
+.nexo-select-trigger-text{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.9rem;font-weight:600}
+.nexo-select:focus-within .nexo-select-trigger,.nexo-select[data-open] .nexo-select-trigger{outline:2px solid var(--atlas-focus,#A6FF00);outline-offset:2px}
+.nexo-select[data-disabled] .nexo-select-trigger{opacity:.55;cursor:not-allowed}
+.nexo-select-chevron{flex:none;opacity:.75;transition:transform .15s ease}
+.nexo-select[data-open] .nexo-select-chevron{transform:rotate(180deg)}
+.nexo-select-mark{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:var(--nexo-picker-mark,#29351B);color:var(--nexo-picker-accent,#A6FF00)}
+.nexo-select-mark[data-kind="transport"]{background:#233447;color:#60A5FA}
+.nexo-select-mark[data-kind="investment"]{background:#293A36;color:#4ADE80}
+.nexo-select-mark[data-kind="card"]{background:#312747;color:#C4B5FD}
+.nexo-select-popup{--nexo-picker-bg:#1B1B1F;--nexo-picker-field:#232329;--nexo-picker-text:#F5F7FA;--nexo-picker-muted:#B8BDC7;--nexo-picker-line:#3A3A42;--nexo-picker-accent:#A6FF00;--nexo-picker-selection:#283A16;--nexo-picker-mark:#29351B;position:fixed;inset:auto;margin:0;z-index:10000;box-sizing:border-box;display:flex;flex-direction:column;padding:8px;border:1px solid var(--nexo-picker-line);border-radius:16px;background:var(--nexo-picker-bg);color:var(--nexo-picker-text);overflow:hidden;box-shadow:0 14px 36px #0005;font:inherit;text-align:left}
+.nexo-select-popup[popover]:not(:popover-open){display:none}
+.nexo-select-popup[data-theme="light"]{--nexo-picker-bg:#fff;--nexo-picker-field:#F4F5F2;--nexo-picker-text:#18251B;--nexo-picker-muted:#536257;--nexo-picker-line:#CAD3CA;--nexo-picker-accent:#176B46;--nexo-picker-selection:#E7F3E7;--nexo-picker-mark:#E7F3E7;box-shadow:0 14px 36px #1e35291a}
+.nexo-select-search{display:flex;align-items:center;gap:8px;flex:none;margin:0 0 6px;padding:0 10px;background:var(--nexo-picker-field);border:1px solid var(--nexo-picker-line);border-radius:12px;color:var(--nexo-picker-muted)}
+.nexo-select-search:focus-within{border-color:var(--nexo-picker-accent)}
+.nexo-select-popup .nexo-select-search input{min-width:0;flex:1;width:100%;height:42px;padding:0;border:0;box-shadow:none;outline:none;border-radius:0;color:var(--nexo-picker-text);background:transparent;font:inherit}
+.nexo-select-search input::placeholder{color:var(--nexo-picker-muted)}
+.nexo-select-options{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.nexo-select-option{display:flex;align-items:center;gap:10px;min-height:44px;border:1px solid transparent;border-radius:10px;padding:8px;color:var(--nexo-picker-text);cursor:pointer}
+.nexo-select-option+.nexo-select-option{margin-top:2px}
+.nexo-select-option[data-active]{background:var(--nexo-picker-field);border-color:var(--nexo-picker-line)}
+.nexo-select-option[aria-selected="true"]{background:var(--nexo-picker-selection);border-color:var(--nexo-picker-accent)}
+.nexo-select-option[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.nexo-select-option-text{display:grid;gap:2px;min-width:0;flex:1;overflow-wrap:anywhere;font-size:.86rem;line-height:1.35}
+.nexo-select-option-text small{color:var(--nexo-picker-muted);font-size:.73rem}
+.nexo-select-check{flex:none;color:var(--nexo-picker-accent)}
+.nexo-select-empty{padding:12px;margin:0;color:var(--nexo-picker-muted);font-size:.85rem}
+.nexo-select-mark img{width:100%;height:100%;border-radius:inherit;object-fit:contain}
+.app-shell[data-theme="light"] .nexo-select-trigger .nexo-select-mark:not([data-kind="transport"],[data-kind="investment"],[data-kind="card"]){--nexo-picker-mark:#E7F3E7;--nexo-picker-accent:#176B46}
+@media(max-width:760px){.nexo-select-popup .nexo-select-search input{font-size:16px}.nexo-select-trigger,.nexo-select-option{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.nexo-select-chevron{transition:none}}

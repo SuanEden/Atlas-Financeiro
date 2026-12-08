@@ -1,3 +1,4 @@
+import { NexoSelect } from './NexoSelect';
 import {FinancialSearch} from './FinancialSearch';
 import {SmartPeriodPicker} from './SmartPeriodPicker';
 import {dateInPeriod,periodLabel,presetPeriod} from './smart-period';
@@ -292,9 +293,9 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
         </label>
         <div className="movement-filter-controls">
         <SmartPeriodPicker today={today} label="Período das movimentações" value={movementPeriod} onChange={setMovementPeriod} onAll={()=>setMovementPeriod(null)}/>
-        <label>Status<select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Ativos (padrão)</option><option value="history-all">Todos, inclusive cancelados</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
-        <label>Categoria<select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option key={c.id} value={'category:'+c.id}>{c.name}</option>)}</select></label>
-        <label>Conta<select aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        <label>Status<NexoSelect variant="filter" aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Ativos (padrão)</option><option value="history-all">Todos, inclusive cancelados</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></NexoSelect></label>
+        <label>Categoria<NexoSelect variant="category" aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option data-nexo-kind={c.kind} key={c.id} value={'category:'+c.id}>{c.name}</option>)}</NexoSelect></label>
+        <label>Conta<NexoSelect variant="account" aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option data-nexo-kind={a.kind} key={a.id} value={a.id}>{a.name}</option>)}</NexoSelect></label>
           <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
         </div>
       </section>

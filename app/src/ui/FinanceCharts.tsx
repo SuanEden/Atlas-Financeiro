@@ -1,3 +1,4 @@
+import { NexoSelect } from './NexoSelect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, GripVertical, Maximize2, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { calculateFinancialForecast, formatBRL, type LocalFinancialState } from '../domain';
@@ -351,17 +352,17 @@ function ChartEditor({ initial, state, month, onSave, onCancel }: { initial: Cha
     <form className="chart-editor" onSubmit={(event) => { event.preventDefault(); if (!periodValid) return; onSave({ ...draft, title: draft.title.trim() || 'Meu gráfico' }); }}>
       <div className="chart-editor-group"><div className="chart-editor-group-heading"><span>01</span><div><strong>Apresentação</strong><small>Nome e formato do gráfico</small></div></div><div className="chart-editor-fields">
         <label className="chart-field chart-field--full">Título do gráfico<input maxLength={80} value={draft.title} onChange={(event) => set('title', event.target.value)} placeholder="Ex.: Minhas despesas" /></label>
-        <label className="chart-field">Visualização<select value={draft.type} onChange={(event) => {
+        <label className="chart-field">Visualização<NexoSelect value={draft.type} onChange={(event) => {
           const type = event.target.value as ChartType;
           setDraft((previous) => ({ ...previous, type, measure: (type === 'pie' || type === 'donut') && (previous.measure === 'both' || previous.measure === 'net') ? 'expense' : previous.measure }));
-        }}>{types.map((type) => <option key={type} value={type}>{typeLabel[type]}</option>)}</select></label>
-        <label className="chart-field">Origem dos dados<select value={draft.source} onChange={(event) => set('source', event.target.value as ChartSource)}><option value="realized">Realizado · valores pagos/recebidos</option><option value="forecast">Previsto · compromissos futuros</option></select></label>
-        <label className="chart-field">Valores<select value={draft.measure} onChange={(event) => set('measure', event.target.value as ChartMeasure)}>{measures.filter((measure) => !circular || (measure !== 'both' && measure !== 'net')).map((measure) => <option key={measure} value={measure}>{measureLabel[measure]}</option>)}</select></label>
-        <label className="chart-field">Agrupar por<select value={draft.dimension} onChange={(event) => set('dimension', event.target.value as ChartDimension)}>{dimensions.map((dimension) => <option key={dimension} value={dimension}>{dimensionLabel[dimension]}</option>)}</select></label>
+        }}>{types.map((type) => <option key={type} value={type}>{typeLabel[type]}</option>)}</NexoSelect></label>
+        <label className="chart-field">Origem dos dados<NexoSelect value={draft.source} onChange={(event) => set('source', event.target.value as ChartSource)}><option value="realized">Realizado · valores pagos/recebidos</option><option value="forecast">Previsto · compromissos futuros</option></NexoSelect></label>
+        <label className="chart-field">Valores<NexoSelect value={draft.measure} onChange={(event) => set('measure', event.target.value as ChartMeasure)}>{measures.filter((measure) => !circular || (measure !== 'both' && measure !== 'net')).map((measure) => <option key={measure} value={measure}>{measureLabel[measure]}</option>)}</NexoSelect></label>
+        <label className="chart-field">Agrupar por<NexoSelect value={draft.dimension} onChange={(event) => set('dimension', event.target.value as ChartDimension)}>{dimensions.map((dimension) => <option key={dimension} value={dimension}>{dimensionLabel[dimension]}</option>)}</NexoSelect></label>
         </div></div>
         <div className="chart-editor-group"><div className="chart-editor-group-heading"><span>02</span><div><strong>Dados e período</strong><small>Escolha o que entra na análise</small></div></div><div className="chart-editor-fields">
-        <label className="chart-field">Período<select value={dayPeriod ? 'days' : customPeriod ? 'custom' : String(draft.months)} onChange={(event) => changePeriod(event.target.value)}>{periods.map((period) => <option key={period} value={period}>{period === 1 ? '1 mês' : period + ' meses'}</option>)}<option value="custom">Calendário · intervalo</option><option value="days">Calendário · dias específicos</option></select></label>
-        <label className="chart-field">Tamanho<select value={draft.size} onChange={(event) => set('size', event.target.value as ChartSize)}>{sizes.map((size) => <option key={size} value={size}>{sizeLabel[size]}</option>)}</select></label>
+        <label className="chart-field">Período<NexoSelect value={dayPeriod ? 'days' : customPeriod ? 'custom' : String(draft.months)} onChange={(event) => changePeriod(event.target.value)}>{periods.map((period) => <option key={period} value={period}>{period === 1 ? '1 mês' : period + ' meses'}</option>)}<option value="custom">Calendário · intervalo</option><option value="days">Calendário · dias específicos</option></NexoSelect></label>
+        <label className="chart-field">Tamanho<NexoSelect value={draft.size} onChange={(event) => set('size', event.target.value as ChartSize)}>{sizes.map((size) => <option key={size} value={size}>{sizeLabel[size]}</option>)}</NexoSelect></label>
         {customPeriod ? <div className="chart-custom-period chart-field--full">
           <NexoCalendar key={dayPeriod?'days':'range'} mode={dayPeriod?'days':'range'} start={draft.dateStart ?? ''} end={draft.dateEnd ?? ''}
             days={draft.selectedDates ?? []} focusMonth={dayPeriod ? (draft.selectedDates?.[0]?.slice(0,7)??month) : (draft.dateStart?.slice(0,7)??month)}
