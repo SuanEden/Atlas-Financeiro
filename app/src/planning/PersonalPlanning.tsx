@@ -389,7 +389,7 @@ function Shared({plan,ledger,change,busy,onFailure}:{plan:FinancialPlan;ledger:L
     if(!title||totalCents===null||personalCents>totalCents)throw new TypeError('Informe valores válidos e participação pessoal menor ou igual ao total.');
     const names=participants.split(',').map(x=>x.trim()).filter(Boolean);
     if(!names.length||new Set(names).size!==names.length)throw new TypeError('Informe participantes distintos, separados por vírgulas.');
-    const participantShares=splitMode==='custom'?names.map(participant=>({participant,cents:Number(parseBRL(shares[participant]??'')))})):undefined;
+    const participantShares=splitMode==='custom'?names.map(participant=>({participant,cents:Number(parseBRL(shares[participant]??''))})):undefined;
     if(expenseId&&!expenses.some(e=>e.id===expenseId&&e.amountCents===BigInt(totalCents)))throw new TypeError('A despesa vinculada deve corresponder ao valor total confirmado.');
     await change(prev=>{
       if(prev.shared.some(x=>same(x.name,title)))throw new TypeError('Compartilhamento já cadastrado.');
