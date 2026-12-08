@@ -2,6 +2,7 @@ import {useId,useRef,useState} from 'react';
 import {CalendarDays,ChevronDown,Check} from 'lucide-react';
 import type {DatePeriod} from '../domain';
 import {formatFinancialDate} from './financial-view';
+import {NexoCalendar} from './NexoCalendar';
 import {maskBrazilianDate,parseBrazilianDate,periodLabel,periodPresets,presetPeriod,samePeriod,validPeriod} from './smart-period';
 
 type Props={today:string;label:string;value:DatePeriod|null;onChange:(period:DatePeriod)=>void;onAll?:()=>void};
@@ -15,6 +16,7 @@ export function SmartPeriodPicker({today,label,value,onChange,onAll}:Props){
  }
  function close(){setOpen(false);trigger.current?.focus();}
  function apply(period:DatePeriod){onChange(period);close();}
+ function calendarDate(value:string){try{return parseBrazilianDate(value);}catch{return '';}}
  function custom(){
   try{apply(validPeriod(parseBrazilianDate(start),parseBrazilianDate(end)));}
   catch(e){setError(e instanceof Error?e.message:'Intervalo inválido.');}
@@ -35,6 +37,7 @@ export function SmartPeriodPicker({today,label,value,onChange,onAll}:Props){
     <label htmlFor={id+'-start'}>Data inicial<input id={id+'-start'} type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={start} onChange={e=>{setStart(maskBrazilianDate(e.target.value));setError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();custom();}}}/></label>
     <label htmlFor={id+'-end'}>Data final<input id={id+'-end'} type="text" inputMode="numeric" placeholder="DD/MM/AAAA" maxLength={10} value={end} onChange={e=>{setEnd(maskBrazilianDate(e.target.value));setError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();custom();}}}/></label>
    </div>
+   <details className="smart-period-calendar"><summary>Escolher datas no calendário</summary>{<NexoCalendar compact today={today} mode="range" start={calendarDate(start)} end={calendarDate(end)} days={[]} focusMonth={(calendarDate(start)||today).slice(0,7)} onRange={(a,b)=>{setStart(formatFinancialDate(a));setEnd(formatFinancialDate(b));setError('');}} onDays={()=>{}} onClear={()=>{setStart('');setEnd('');setError('');}}/>}</details>
    {error?<p role="alert" className="form-error">{error}</p>:null}
    <button type="button" className="button button--primary smart-period-apply" onClick={custom}>Aplicar período</button>
   </div>:null}

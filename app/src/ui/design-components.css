@@ -323,3 +323,12 @@
 .app-shell.atlas-premium-access[data-theme] :is(.atlas-premium-kicker,.atlas-premium-hero p,.atlas-premium-content .text-button) {color:var(--nexo-text-secondary)}
 .app-shell.atlas-premium-access[data-theme] .atlas-login-track span {background:var(--nexo-primary)}
 .app-shell.atlas-premium-access[data-theme] .atlas-premium-content .button--primary {background:var(--nexo-primary);color:var(--nexo-on-primary)}
+
+.app-shell[data-theme] .nexo-bank-logo {display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px;background:var(--atlas-field);color:var(--muted);overflow:hidden;border:1px solid var(--line)}
+.app-shell[data-theme] .nexo-bank-logo img {width:100%;height:100%;object-fit:contain;background:white;padding:5px}
+.app-shell[data-theme] .bank-import-bank.is-selected {border-color:var(--accent);background:var(--accent-soft)}
+.app-shell[data-theme] .chart-calendar-months--single {grid-template-columns:minmax(0,1fr)}
+.app-shell[data-theme] .smart-period-calendar > summary {cursor:pointer;color:var(--accent-dark);font-weight:650;padding:10px 0;min-height:44px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar {margin-top:8px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar-nav {gap:4px}
+.app-shell[data-theme] .smart-period-calendar .chart-calendar-day {aspect-ratio:auto;min-height:36px}

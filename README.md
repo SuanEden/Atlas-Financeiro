@@ -1,6 +1,6 @@
 # NEXO Bank (anteriormente Atlas Financeiro)
 
-Base NEXO UI v0.11.67 integrada à main pelo PR #77, CI aprovada. Candidato v0.11.68: identidade visual NEXO Bank, nome de instalação e título versionado. O repositório, URL, chaves de persistência e contratos técnicos Atlas permanecem compatíveis.
+Base NEXO UI v0.11.67 integrada à main pelo PR #77, CI aprovada. Candidato v0.11.68: identidade visual NEXO Bank, nome de instalação, título versionado, calendário compartilhado e nomes/logos bancários dos metadados autorizados da Pluggy. O repositório, URL, chaves de persistência e contratos técnicos Atlas permanecem compatíveis.
 
 **Checkpoint histórico em 04/12/2026 — v0.11.33:** commit `14f2bfd` incorporado à `main`. O PR #43 foi integrado e a publicação no GitHub Pages concluiu com verificação HTTPS pública. O PR #41 foi encerrado como substituído pela implementação sincronizável.
 

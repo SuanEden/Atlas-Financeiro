@@ -5,7 +5,8 @@ import { createSupabaseAdapter } from '../auth/supabase-adapter';
 import { consumeAuthReturn } from '../auth/callback';
 import { createAccountCommand } from '../application';
 import { syncLinkedBankAccount, type BankLink } from './bank-auto-import';
-import {validateBankConnections} from './bank-connections';
+import {BankInstitutionLogo} from './BankInstitutionLogo';
+import {enrichBankConnections,validateBankConnections} from './bank-connections';
 
 type BankAccount={id?:string;name?:string;type?:string;balance?:number;currencyCode?:string};
 type BankSnapshot={accounts:BankAccount[];lastUpdated:string;bankUpdatedAt?:string;status?:string;error?:string};
@@ -33,7 +34,7 @@ export default function LocalBankWorkspace(){
   const [busy,setBusy]=useState(false);
   const [bankName,setBankName]=useState('');
   const [bankId,setBankId]=useState('');
-  const [BANKS,setBanks]=useState<{name:string;itemId:string}[]>([]);
+  const [BANKS,setBanks]=useState<{name:string;itemId:string;imageUrl?:string}[]>([]);
   const [accounts,setAccounts]=useState<BankAccount[]>([]);
   const [transactions,setTransactions]=useState<BankTransaction[]>([]);
   const [selected,setSelected]=useState('');
@@ -62,7 +63,7 @@ export default function LocalBankWorkspace(){
         if(result.kind==='error')throw new Error('O provedor recusou o retorno.');
         if(result.kind==='code')await adapter.auth.callback(result.code);
         const ok=await adapter.auth.verifyBankLogin?.();
-        const banks=ok?validateBankConnections(await adapter.auth.readBank?.('connections')).map(b=>({name:b.name,itemId:b.id})):[];
+        const banks=ok?(await enrichBankConnections(validateBankConnections(await adapter.auth.readBank?.('connections')),async id=>adapter.auth.readBank?.('item',id))).map(b=>({name:b.name,itemId:b.id,...(b.imageUrl?{imageUrl:b.imageUrl}:{})})):[];
         if(live){setBanks(banks);setSession(ok?'connected':'disconnected');}
       }catch{
         if(live){setSession('disconnected');setMessage('Não foi possível concluir a autenticação bancária.');}
@@ -246,7 +247,7 @@ export default function LocalBankWorkspace(){
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:16,margin:'18px 0 24px'}}>
       {BANKS.map(b=><button key={b.itemId} type="button" disabled={busy} className="button button--secondary" style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12,minHeight:132,borderRadius:16}}
         onClick={()=>{if(session==='connected')void consult(b.name,b.itemId);else if(session==='disconnected')void connectBank();else setMessage('Aguarde a verificação da conexão bancária.');}}>
-        <span aria-hidden="true" style={{width:58,height:58,display:'grid',placeItems:'center',borderRadius:16,background:b.name==='Nubank'?'#820ad1':'#1b2434',color:'#fff',fontSize:30,fontWeight:700}}>{b.name==='Nubank'?'nu':b.name.toLowerCase().includes('infinite')?'∞':'•'}</span>
+        <BankInstitutionLogo imageUrl={b.imageUrl}/>
         <strong>{b.name}</strong>
         {session==='connected' && snapshots[b.itemId]?.lastUpdated ? <span style={{display:'flex',flexDirection:'column',alignItems:'center',gap:5}}>
           <strong>{balanceText(snapshots[b.itemId]!.accounts)}</strong>
