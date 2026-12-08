@@ -98,3 +98,16 @@ it('permite preflight e consulta somente nos dois domínios aprovados',async()=>
  expect(r.status).toBe(200);expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://atlas-financeiro-nine.vercel.app');expect(ok.upstream()).toHaveLength(0);
  const denied=setup({user:foreign});expect((await denied.call('resource=connections','GET',{Origin:'https://atlas-financeiro-nine.vercel.app',Authorization:'Bearer synthetic'})).status).toBe(403);
 });
+
+it('normaliza espaços externos e usa chave pública legada se o mapa estiver malformado',async()=>{
+ const s=setup({env:{ATLAS_PLUGGY_OWNER_ID:' '+owner+'\n',ATLAS_PLUGGY_ITEM_IDS:' '+item+' ',SUPABASE_PUBLISHABLE_KEYS:'invalid-json'}});
+ expect((await s.call('resource=connections')).status).toBe(200);
+});
+it('registra somente um código de falha sem valores privados ou consulta ao provedor',async()=>{
+ const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+ try{const s=setup({env:{ATLAS_PLUGGY_OWNER_ID:'not-a-uuid'}});expect((await s.call('resource=connections')).status).toBe(503);expect(s.calls).toHaveLength(0);expect(warn).toHaveBeenCalledWith('atlas-pluggy: configuration invalid',JSON.stringify({reason:'OWNER_FORMAT'}));}finally{warn.mockRestore();}
+});
+it('rejeita chaves administrativas mesmo quando estiverem na variável pública',async()=>{
+ const secret=setup({env:{SUPABASE_ANON_KEY:'sb_secret_synthetic'}});expect((await secret.call('resource=connections')).status).toBe(503);expect(secret.calls).toHaveLength(0);
+ const jwt='eyJhbGciOiJIUzI1NiJ9.'+btoa(JSON.stringify({role:'service_role'})).replace(/=+$/,'')+'.synthetic';const legacy=setup({env:{SUPABASE_ANON_KEY:jwt}});expect((await legacy.call('resource=connections')).status).toBe(503);expect(legacy.calls).toHaveLength(0);
+});
