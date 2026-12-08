@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { adapterFromClient, mapRemoteError, readRemoteConfig } from './supabase-adapter';
+import { adapterFromClient, mapRemoteError, readRemoteConfig, resolveBankGateway } from './supabase-adapter';
 import { consumeAuthReturn } from './callback';
 import type { SyncEnvelope } from '../sync/protocol';
 import {emptyPlan} from '../planning/model';
@@ -170,4 +170,34 @@ describe('consulta bancária com recuperação limitada de sessão',()=>{
   const {auth}=adapterFromClient(client,'https://synthetic.example.invalid');const fetchMock=vi.fn().mockResolvedValueOnce(new Response('{}',{status:401}));vi.stubGlobal('fetch',fetchMock);
   try{await expect(auth.readBank!('connections')).rejects.toThrow(/HTTP 401/);expect(fetchMock).toHaveBeenCalledOnce();fetchMock.mockRejectedValueOnce(new Error('synthetic secret URL'));await expect(auth.readBank!('connections')).rejects.toThrow(/alcançar o gateway/);}finally{vi.unstubAllGlobals();}
  });
+});
+
+describe('roteamento bancário independente do endereço OAuth',()=>{
+  const production={url:'https://zxancpaardzuqyyikwio.supabase.co',serverId:'zxancpaardzuqyyikwio.supabase.co',publishableKey:'sb_publishable_synthetic123456'};
+  const staging={url:'https://synthetic.supabase.co',serverId:'synthetic.supabase.co',publishableKey:production.publishableKey};
+  it('produção nunca cai no proxy legado, inclusive com origem alternativa',()=>{
+    for(const origin of ['https://suaneden.github.io','https://legacy.example.invalid','http://127.0.0.1:5173']){
+      expect(resolveBankGateway(production,origin)).toEqual({endpoint:production.url+'/functions/v1/atlas-pluggy',publishableKey:production.publishableKey});
+    }
+    expect(resolveBankGateway(staging,'https://suaneden.github.io').endpoint).toBe(staging.url+'/functions/v1/atlas-pluggy');
+    expect(resolveBankGateway(staging,'http://127.0.0.1:5173')).toEqual({endpoint:'/api/pluggy'});
+  });
+  it('recusa servidor divergente e chave administrativa',()=>{
+    expect(()=>resolveBankGateway({...production,url:'https://evil.example.invalid'},'https://suaneden.github.io')).toThrow();
+    expect(()=>resolveBankGateway({...production,publishableKey:'sb_secret_synthetic123456'},'https://suaneden.github.io')).toThrow();
+  });
+  it('consultas de produção usam somente o gateway absoluto com a chave publicável',async()=>{
+    const f=sdk(),user=f.user;
+    const client={...f.client,auth:{...f.client.auth,getSession:vi.fn(async()=>({data:{session:{user,access_token:'synthetic-user-token'}},error:null}))}} as unknown as Parameters<typeof adapterFromClient>[0];
+    const g=resolveBankGateway(production,'https://legacy.example.invalid');
+    const {auth}=adapterFromClient(client,'https://legacy.example.invalid',()=>{},g.endpoint,g.publishableKey);
+    const mock=vi.fn().mockResolvedValue(new Response(JSON.stringify({results:[]})));
+    vi.stubGlobal('fetch',mock);
+    try{
+      await auth.readBank!('connections');
+      expect(mock).toHaveBeenCalledTimes(1);
+      expect(mock.mock.calls[0]![0]).toBe(production.url+'/functions/v1/atlas-pluggy?resource=connections');
+      expect(mock.mock.calls[0]![1].headers).toEqual({Authorization:'Bearer synthetic-user-token',apikey:production.publishableKey});
+    }finally{vi.unstubAllGlobals();}
+  });
 });

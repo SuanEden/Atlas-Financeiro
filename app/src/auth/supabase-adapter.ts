@@ -45,7 +45,16 @@ export function readRemoteConfig(env:Record<string,unknown>):RemoteConfig|undefi
   return {url:parsed.origin,publishableKey:key,serverId:parsed.hostname};
 }
 
-export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:Storage=localStorage,localMode=false) {
+/** The production gateway belongs to the configured Supabase project, not the OAuth redirect origin.
+ * Keep the legacy proxy only for isolated non-Pages development/staging. */
+export function resolveBankGateway(config:RemoteConfig,runtimeOrigin:string):{endpoint:string;publishableKey?:string}{
+  const project=new URL(config.url);
+  if(project.origin!=='https://'+config.serverId||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(project.origin)||project.pathname!=='/'||project.search||project.hash||project.username||project.password||!/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(config.publishableKey))throw new Error('Configuração bancária inválida.');
+  const isProduction=project.hostname==='zxancpaardzuqyyikwio.supabase.co';
+  const onPages=new URL(runtimeOrigin).hostname.endsWith('.github.io');
+  return isProduction||onPages?{endpoint:new URL('/functions/v1/atlas-pluggy',project).href,publishableKey:config.publishableKey}:{endpoint:'/api/pluggy'};
+}
+export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:Storage=localStorage,localMode=false,runtimeOrigin=origin) {
   const key=`atlas-financeiro:supabase:v1:${config.serverId}`;
   const sessionStorage={getItem:(name:string)=>storage.getItem(name),removeItem:(name:string)=>storage.removeItem(name),setItem:(name:string,value:string)=>{
     if(name===key) {
@@ -54,11 +63,10 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
     } else storage.setItem(name,value);
   }};
   const client=createClient(config.url,config.publishableKey,{db:{schema:'api'},auth:{flowType:'pkce',detectSessionInUrl:false,persistSession:true,autoRefreshToken:true,storage:sessionStorage,storageKey:key},global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})}});
-  const onPages=new URL(origin).hostname.endsWith('.github.io');
-  const bankEndpoint=onPages?new URL('/functions/v1/atlas-pluggy',config.url).href:'/api/pluggy';
+  const gateway=resolveBankGateway(config,runtimeOrigin);
   // Only the isolated staging environment may opt in until server-side isolation and commit are homologated.
   const realtimeEnabled=config.serverId==='eiqsrredrboxxhxwibyy.supabase.co'&&import.meta.env.VITE_ATLAS_REALTIME==='1'&&!localMode;
-  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},bankEndpoint,onPages?config.publishableKey:undefined,localMode,realtimeEnabled,'postgres_changes');
+  return adapterFromClient(client,origin,()=>{storage.removeItem(key);storage.removeItem(`${key}-code-verifier`);},gateway.endpoint,gateway.publishableKey,localMode,realtimeEnabled,'postgres_changes');
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
