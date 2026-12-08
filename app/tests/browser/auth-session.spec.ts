@@ -26,7 +26,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   page.on('console',message=>{if(['error','warning'].includes(message.type()))errors.push(message.text());});
   await syntheticApp(page);
-  expect(new URL(page.url()).pathname).toBe('/');await expect(page).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| NEXO Bank$/);
+  expect(new URL(page.url()).pathname).toBe('/');await expect(page).toHaveTitle(/^NEXO Bank \| v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7})$/);
   await expect(page.getByRole('heading',{name:'Visão geral'})).toHaveCount(0);
   await page.getByRole('button',{name:'Entrar com Google',exact:true}).click();
   await expect(page.getByRole('button',{name:'Iniciar uma base vazia'})).toBeDisabled();
