@@ -1,4 +1,7 @@
 import {FinancialSearch} from './FinancialSearch';
+import {SmartPeriodPicker} from './SmartPeriodPicker';
+import {dateInPeriod,periodLabel,presetPeriod} from './smart-period';
+import type {DatePeriod} from '../domain';
 import {PersonalPlanning,type PersonalPlanningTab} from '../planning/PersonalPlanning';
 import type {PlanningCloudPort} from '../planning/cloud-model';
 import {financialActions} from '../application/nexos-actions';
@@ -40,6 +43,8 @@ import {
   CreditCard,
   CalendarDays,
   PieChart,
+  Search,
+  RotateCcw,
 } from 'lucide-react';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
@@ -57,7 +62,7 @@ import {
   type LocalFinancialState,
 } from '../domain';
 import { backupFilename, serializeLocalBackup } from '../backup';
-import { groupMovementHistory, activeEventIds, accountKindLabels, availabilityLabels, eventAmountSign, eventLabel, eventStatusLabel, formatFinancialDate, financialMonthPeriod, isRecurringTemplate } from './financial-view';
+import { groupMovementHistory, activeEventIds, accountKindLabels, availabilityLabels, eventAmountSign, eventLabel, eventStatusLabel, formatFinancialDate, isRecurringTemplate } from './financial-view';
 
 type Page = 'dashboard' | 'movements' | 'accounts' | 'categories' | 'backup';
 
@@ -74,8 +79,9 @@ interface DashboardProps {
 }
 
 export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false }: DashboardProps) {
-  const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7));
-  const period = financialMonthPeriod(`${selectedMonth}-01`);
+  const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
+  // Charts and forecast retain their monthly anchor; realized cash uses the entire range.
+  const selectedMonth=period.end.slice(0,7);
   const cash = calculateCashTotals(state, period);
   const forecast = calculateFinancialForecast(state, selectedMonth, 6);
   const safe = calculateSafeSpend(state,today);
@@ -130,7 +136,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><span className="balance-hero-symbol">A</span></div>
       </section>
-      <FinancialSearch state={state} today={today} month={selectedMonth} onMonth={setSelectedMonth} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
+      <FinancialSearch state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
       <div className="dashboard-quick-actions" aria-label="Ações rápidas">
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
         <button type="button" onClick={()=>onNavigate('movements')}><span className="quick-action-icon"><ArrowLeftRight size={19}/></span><span>Ver movimentações</span></button>
@@ -139,8 +145,8 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       </div>
       <section className="flow-section dashboard-realized" aria-labelledby="flow-title">
         <div className="section-heading">
-          <div><p className="section-kicker">{monthLabel(`${selectedMonth}-01`)}</p><h2 id="flow-title">Resultado realizado</h2></div>
-          <label className="period-filter">Período <input aria-label="Mês do dashboard" type="month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || today.slice(0, 7))} /></label>
+          <div><p className="section-kicker">{periodLabel(period)}</p><h2 id="flow-title">Resultado realizado</h2></div>
+          <div className="dashboard-period-control"><SmartPeriodPicker today={today} label="Período do resultado" value={period} onChange={setPeriod}/></div>
         </div>
         <div className="flow-band">
           <div><span>Entradas realizadas</span><strong className="positive">{formatBRL(cash.incomeCents)}</strong></div>
@@ -173,7 +179,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
       </section>
       <section className="flow-section dashboard-forecast" aria-labelledby="forecast-title">
-        <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
+        <div className="section-heading"><div><p className="section-kicker">6 meses a partir de {monthLabel(selectedMonth+'-01')}</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
         <div className="forecast-grid">
           <MoneyStat label="Receitas previstas (caixa)" value={formatBRL(forecast.plannedIncomeCents)} />
           <MoneyStat label="Despesas previstas" value={formatBRL(forecast.plannedExpenseCents)} />
@@ -201,6 +207,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 
 interface MovementsProps {
   integration?:boolean;
+  today:string;
   state: LocalFinancialState;
   onAdd: () => void;
   onEdit: (event: FinancialEvent) => void;
@@ -208,9 +215,9 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ state, onAdd, onEdit, onReverse, integration=false, initialReview=false }: MovementsProps) {
+export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
-  const [selectedMonth, setSelectedMonth] = useState('all');
+  const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
   const deferredQuery=useDeferredValue(query);
@@ -219,12 +226,16 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
   const [accountFilter,setAccountFilter]=useState('all');
   const [reviewOpen,setReviewOpen]=useState(initialReview);
   const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
+  const hasFilters=movementPeriod!==null||statusFilter!=='all'||categoryFilter!=='all'||accountFilter!=='all'||query!==''||!!groupFilter;
+  function clearFilters(){
+    setMovementPeriod(null);setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPageLimit({key:'',count:80});
+  }
   const queue=useMemo(()=>classificationQueue(state),[state]);
   const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
   const groups = useMemo(()=>groupMovementHistory(state.events),[state.events]);
   const categoryById=useMemo(()=>new Map(state.categories.map(c=>[c.id,c])),[state.categories]);
   const accountById=useMemo(()=>new Map(state.accounts.map(a=>[a.id,a])),[state.accounts]);
-  const filterKey=JSON.stringify([selectedMonth,statusFilter,deferredQuery,categoryFilter,accountFilter,groupFilter]);
+  const filterKey=JSON.stringify([movementPeriod,statusFilter,deferredQuery,categoryFilter,accountFilter,groupFilter]);
   const visibleCount=pageLimit.key===filterKey?pageLimit.count:80;
   const filteredGroups = useMemo(()=>groups.filter(({ current: event, history, cancelled }) => {
     if(accountFilter!=='all'&&event.accountId!==accountFilter&&event.transferAccountId!==accountFilter)return false;
@@ -232,7 +243,7 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
     if(categoryFilter==='categorized'&&(cancelled||!event.categoryId))return false;
     if(categoryFilter.startsWith('category:')&&event.categoryId!==categoryFilter.slice(9))return false;
     if(groupFilter&&!groupFilter.includes(event.id))return false;
-    if (selectedMonth !== 'all' && event.competenceDate.slice(0, 7) !== selectedMonth) return false;
+    if (!dateInPeriod(event.competenceDate,movementPeriod)) return false;
     const category = event.categoryId?categoryById.get(event.categoryId):undefined;
     const label = eventStatusLabel(event, category);
     if (statusFilter === 'realized' && (event.status !== 'confirmed' || cancelled)) return false;
@@ -249,7 +260,7 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
       if (!searchable.includes(deferredQuery.trim().toLocaleLowerCase('pt-BR'))) return false;
     }
     return true;
-  }),[groups,accountFilter,categoryFilter,groupFilter,selectedMonth,statusFilter,deferredQuery,categoryById,accountById]);
+  }),[groups,accountFilter,categoryFilter,groupFilter,movementPeriod,statusFilter,deferredQuery,categoryById,accountById]);
   return (
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
@@ -257,17 +268,26 @@ export function MovementsView({ state, onAdd, onEdit, onReverse, integration=fal
       <section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
         {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>
-        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setSelectedMonth('all');setQuery('');}}>Conferir grupo</button></article>)}</div>}
+        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');}}>Conferir grupo</button></article>)}</div>}
         <p className="form-note">A fila é de conferência. Para despesas realizadas/importadas, a reclassificação sem alterar o histórico de caixa ainda será implementada; não use edição ou estorno apenas para categorizar registros antigos.</p></>:null}
       </section>
-      <div className="movement-filters">
-        <label>Período <input aria-label="Filtrar movimentações por mês" type="month" value={selectedMonth === 'all' ? '' : selectedMonth} onChange={(event) => setSelectedMonth(event.target.value || 'all')} /></label>
-        <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
+      <section className="movement-filters movement-filters--premium" aria-labelledby="movement-filters-title">
+        <header className="movement-filter-header">
+          <h2 id="movement-filters-title">Encontrar movimentações</h2>
+          <p>Pesquise e refine seus lançamentos financeiros.</p>
+        </header>
+        <label className="movement-search">
+          <span className="sr-only">Buscar</span>
+          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por descrição, conta ou categoria..." /></span>
+        </label>
+        <div className="movement-filter-controls">
+        <SmartPeriodPicker today={today} label="Período das movimentações" value={movementPeriod} onChange={setMovementPeriod} onAll={()=>setMovementPeriod(null)}/>
+        <label>Status<select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
         <label>Categoria<select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option key={c.id} value={'category:'+c.id}>{c.name}</option>)}</select></label>
         <label>Conta<select aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-        <label className="movement-search">Buscar<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Descrição, conta ou categoria" /></label>
-        {selectedMonth !== 'all' ? <button className="text-button" onClick={() => setSelectedMonth('all')}>Todos os meses</button> : null}
-      </div>
+          <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
+        </div>
+      </section>
       {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
         <><p className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+Math.min(visibleCount,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(0,visibleCount).map(({ current: event, history, cancelled }) => (
