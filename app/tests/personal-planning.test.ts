@@ -71,3 +71,10 @@ describe('planejamento pessoal isolado do livro-caixa',()=>{
     expect(()=>validatePlan({...emptyPlan(owner),goals:[goal('one'),goal('one')]})).toThrow();
   });
 });
+
+it('preserva vínculos opcionais e rejeita reutilização de uma despesa ou reembolso ativo',()=>{
+ const item:SharedExpense={id:'sh1',name:'Compra',totalCents:1000,personalCents:400,participants:['A','B'],carriedCreditCents:0,status:'active',equalSplit:true,linkedExpenseId:'expense',contributions:[{id:'c1',participant:'A',cents:200,on:'2026-12-07',linkedEventId:'refund'}]};
+ const plan={...emptyPlan(owner),shared:[item]};expect(()=>validatePlan(plan)).not.toThrow();
+ expect(()=>validatePlan({...plan,shared:[item,{...item,id:'sh2'}]})).toThrow(/vinculada/);
+ expect(()=>validatePlan({...plan,shared:[item,{...item,id:'sh2',linkedExpenseId:'other'}]})).toThrow(/vinculado/);
+});

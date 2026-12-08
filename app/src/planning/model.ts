@@ -18,10 +18,11 @@ export interface PlannedObligation {
   id:string; name:string; cents:number|null; status:DueState;
   dueDate:string|null; linkedEventId:string|null; notes:string;
 }
-export interface Contribution { id:string; participant:string; cents:number; on:string; canceledAt?:string; }
+export interface Contribution { id:string; participant:string; cents:number; on:string; canceledAt?:string; linkedEventId?:string; }
 export interface SharedExpense {
   id:string; name:string; totalCents:number; personalCents:number;
   participants:string[]; contributions:Contribution[]; carriedCreditCents:number; status:'active'|'paused';
+  linkedExpenseId?:string; equalSplit?:boolean;
 }
 export interface ApprovedRule {
   id:string; identifierType:'merchant_id'|'counterparty_id';
@@ -131,6 +132,7 @@ export function validatePlan(input:unknown,ownerId?:string):asserts input is Fin
     nullableDate(row.dueDate,'Vencimento');
     // Only a real ledger operation may settle an obligation; planning never does.
   }
+  const linkedExpenses=new Set<string>(),linkedRefunds=new Set<string>();
   for(const row of shared){
     text(row.name,'Assinatura compartilhada');
     if(!validMoney(row.totalCents)||!validMoney(row.personalCents)||!validMoney(row.carriedCreditCents)||
@@ -138,12 +140,16 @@ export function validatePlan(input:unknown,ownerId?:string):asserts input is Fin
       throw new TypeError('Valores de compartilhamento inválidos.');
     if(!Array.isArray(row.participants)||row.participants.length>50||row.participants.some(v=>typeof v!=='string'||v.length===0||v.length>120)||
       new Set(row.participants).size!==row.participants.length)throw new TypeError('Participantes inválidos.');
+    if(row.equalSplit!==undefined&&typeof row.equalSplit!=='boolean')throw new TypeError('Rateio inválido.');
+    if(row.equalSplit&&row.participants.length===0)throw new TypeError('Rateio sem participantes.');
+    if(row.linkedExpenseId!==undefined){if(!uuid(row.linkedExpenseId)||linkedExpenses.has(row.linkedExpenseId))throw new TypeError('Despesa já vinculada ou inválida.');linkedExpenses.add(row.linkedExpenseId);}
     const contributions=arrayOf(row.contributions,'Contribuições');
     for(const c of contributions){
       if(!uuid(c.id)||typeof c.participant!=='string'||!row.participants.includes(c.participant)||
         !validMoney(c.cents)||c.cents===0)throw new TypeError('Contribuição inválida.');
       nullableDate(c.on,'Data da contribuição');if(c.canceledAt!==undefined)nullableDate(c.canceledAt,'Data do cancelamento');
       if(c.on===null)throw new TypeError('Data da contribuição obrigatória.');
+      if(c.linkedEventId!==undefined){if(!uuid(c.linkedEventId)||(!c.canceledAt&&linkedRefunds.has(c.linkedEventId)))throw new TypeError('Reembolso já vinculado ou inválido.');if(!c.canceledAt)linkedRefunds.add(c.linkedEventId);}
     }
     idsUnique(contributions as {id:string}[],'contribuições');
   }

@@ -9,6 +9,7 @@ import {
 import { readPlanning, mutatePlanning, exportPlanning, importPlanning, readPlanningCloudEnabled, setPlanningCloudEnabled, syncPlanningCloud } from './store';
 import type { PlanningCloudPort } from './cloud-model';
 import { encryptPlanningBackup, decryptPlanningBackup, isEncryptedPlanningBackup } from './encrypted-backup';
+import {sharedLedgerEvents,sharedLedgerCheck,equalParticipantShares} from './shared-ledger';
 import { searchExpenseEvents, NECESSITY_PAGE_SIZE } from './event-needs';
 
 export type PersonalPlanningTab='goals'|'recurrences'|'shared'|'obligations'|'rules'|'accounts'|'necessities';
@@ -199,7 +200,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     </div>:null}
     {tab==='goals'?<Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='recurrences'?<Recurrences plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
-    {tab==='shared'?<Shared plan={plan} change={change} busy={busy} onFailure={onFailure}/>:null}
+    {tab==='shared'?<Shared plan={plan} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='obligations'?<Obligations plan={plan} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='rules'?<Rules plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='necessities'?<EventNeeds plan={plan} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
@@ -365,7 +366,7 @@ function Obligations({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Edi
   </section>;
 }
 
-function Shared({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Editor;busy:boolean;onFailure:(reason:unknown)=>void}){
+function Shared({plan,ledger,change,busy,onFailure}:{plan:FinancialPlan;ledger:LocalFinancialState;change:Editor;busy:boolean;onFailure:(reason:unknown)=>void}){
   const [name,setName]=useState('');
   const [total,setTotal]=useState('');
   const [personal,setPersonal]=useState('');
@@ -373,50 +374,60 @@ function Shared({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Editor;b
   const [selected,setSelected]=useState('');
   const [person,setPerson]=useState('');
   const [contribution,setContribution]=useState('');
+  const [equalSplit,setEqualSplit]=useState(false);
+  const [expenseId,setExpenseId]=useState('');
+  const [refundId,setRefundId]=useState('');
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const expenses=sharedLedgerEvents(ledger,plan.ownerId,'expense',today),refunds=sharedLedgerEvents(ledger,plan.ownerId,'income',today);
   async function add(){
     const title=name.trim(),totalCents=cents(total),personalCents=cents(personal,true)??0;
     if(!title||totalCents===null||personalCents>totalCents)throw new TypeError('Informe valores válidos e participação pessoal menor ou igual ao total.');
     const names=participants.split(',').map(x=>x.trim()).filter(Boolean);
     if(!names.length||new Set(names).size!==names.length)throw new TypeError('Informe participantes distintos, separados por vírgulas.');
+    if(expenseId&&!expenses.some(e=>e.id===expenseId&&e.amountCents===BigInt(totalCents)))throw new TypeError('A despesa vinculada deve corresponder ao valor total confirmado.');
     await change(prev=>{
       if(prev.shared.some(x=>same(x.name,title)))throw new TypeError('Compartilhamento já cadastrado.');
-      const item:SharedExpense={id:crypto.randomUUID(),name:title,totalCents,personalCents,participants:names,contributions:[],carriedCreditCents:0,status:'active'};
+      const item:SharedExpense={id:crypto.randomUUID(),name:title,totalCents,personalCents,participants:names,contributions:[],carriedCreditCents:0,status:'active',equalSplit,...(expenseId?{linkedExpenseId:expenseId}:{})};
       return {...prev,shared:[...prev.shared,item]};
     });
-    setName('');setTotal('');setPersonal('');setParticipants('');
+    setName('');setTotal('');setPersonal('');setParticipants('');setExpenseId('');setEqualSplit(false);
   }
   async function addContribution(){
     const amount=cents(contribution);
+    const linked=refunds.find(e=>e.id===refundId);
+    if(refundId&&(!linked||linked.amountCents!==BigInt(amount??0)))throw new TypeError('O reembolso vinculado deve corresponder ao valor recebido.');
     if(!selected||!person||amount===null)throw new TypeError('Informe o pagamento recebido e o participante.');
     await change(prev=>{
       const existing=prev.shared.find(s=>s.id===selected);
       if(!existing||!existing.participants.includes(person))throw new TypeError('Participante não pertence ao compartilhamento.');
       return {...prev,shared:updateItem(prev.shared,selected,row=>({...row,contributions:[...row.contributions,{
-        id:crypto.randomUUID(),participant:person,cents:amount,on:new Date().toISOString().slice(0,10)
+        id:crypto.randomUUID(),participant:person,cents:amount,on:today,...(linked?{linkedEventId:linked.id}:{})
       }]}))};
     });
-    setContribution('');
+    setContribution('');setRefundId('');
   }
   const active=plan.shared.find(s=>s.id===selected);
   return <section className="planning-section"><h2>Despesas compartilhadas</h2>
-    <p className="form-note">Contribuições de outras pessoas são dinheiro administrado para terceiros e <strong>não são renda pessoal</strong>. Registros daqui não criam transações bancárias.</p>
+    <p className="form-note">Contribuições de outras pessoas são dinheiro administrado para terceiros e <strong>não são renda pessoal</strong>. Registros daqui não criam transações bancárias. Vínculos são opcionais e conferem lançamentos já realizados; as anotações manuais continuam separadas do caixa. O rateio igual não distribui o crédito anterior do grupo.</p>
     <div className="planning-grid">
       <label>Assinatura/despesa<input value={name} onChange={e=>setName(e.target.value)}/></label>
       <label>Valor total<input inputMode="decimal" value={total} onChange={e=>setTotal(e.target.value)}/></label>
       <label>Minha parte (vazio = R$ 0,00)<input inputMode="decimal" value={personal} onChange={e=>setPersonal(e.target.value)}/></label>
       <label>Participantes (separados por vírgulas)<input value={participants} onChange={e=>setParticipants(e.target.value)}/></label>
+      <label>Despesa original (opcional)<select value={expenseId} onChange={e=>{setExpenseId(e.target.value);const item=expenses.find(x=>x.id===e.target.value);if(item)setTotal(formatBRL(item.amountCents));}}><option value="">Sem vínculo</option>{expenses.filter(e=>!plan.shared.some(s=>s.linkedExpenseId===e.id)).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</select></label>
+      <label className="planning-check"><input type="checkbox" checked={equalSplit} onChange={e=>setEqualSplit(e.target.checked)}/>Dividir a parte de terceiros igualmente entre participantes</label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()||!total} onClick={()=>void add().catch(onFailure)}>Criar controle compartilhado</button>
     <div className="planning-records">{plan.shared.map(row=>{
-      const summary=sharedSummary(row);
-      return <article className="planning-record" key={row.id}><div><strong>{row.name}</strong><p>Total {money(row.totalCents)} · Minha parte {money(row.personalCents)}</p><small>Recebido {money(summary.receivedCents)} · Pendente {money(summary.pendingCents)} · Crédito excedente {money(summary.surplusCents)}</small></div>
-      <button className="button button--ghost" type="button" onClick={()=>{setSelected(row.id);setPerson('')}}>Contribuições</button></article>;
+      const summary=sharedSummary(row),check=sharedLedgerCheck(row,expenses,refunds);
+      return <article className="planning-record" key={row.id}><div><strong>{row.name}</strong><p>Total {money(row.totalCents)} · Minha parte {money(row.personalCents)}</p><small>Recebido {money(summary.receivedCents)} · Pendente {money(summary.pendingCents)} · Crédito excedente {money(summary.surplusCents)}</small><p>Reembolsos conferidos no extrato: {formatBRL(check.verifiedCents)}. {row.linkedExpenseId?(check.invalidExpense?'Despesa vinculada precisa de revisão.':'Despesa original conferida.'):'Sem vínculo com despesa original.'} {check.invalidCount?check.invalidCount+' vínculo(s) de reembolso precisa(m) de revisão.':''}</p>{equalParticipantShares(row).map(s=><p key={s.participant}>{s.participant}: parte {formatBRL(s.expected)} · anotado {formatBRL(s.received)} · pendente {formatBRL(s.pending)}</p>)}</div>
+      <button className="button button--ghost" type="button" onClick={()=>{setSelected(row.id);setPerson('');setContribution('');setRefundId('')}}>Contribuições</button></article>;
     })}</div>
     {active?<div className="planning-contribution"><h3>Registrar contribuição: {active.name}</h3>
       <div className="planning-grid"><label>Participante<select value={person} onChange={e=>setPerson(e.target.value)}><option value="">Selecione</option>{active.participants.map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-      <label>Valor recebido<input inputMode="decimal" value={contribution} onChange={e=>setContribution(e.target.value)}/></label></div>
-      <button className="button button--secondary" type="button" disabled={busy||!person||!contribution} onClick={()=>void addContribution().catch(onFailure)}>Registrar somente no controle compartilhado</button>
-      <ul>{active.contributions.map(c=><li key={c.id}>{c.participant}: {money(c.cents)} em {c.on} {c.canceledAt?'(anulado em '+c.canceledAt+')':<button className="text-button" type="button" disabled={busy} onClick={()=>void change(prev=>({...prev,shared:updateItem(prev.shared,active.id,row=>({...row,contributions:updateItem(row.contributions,c.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Anular anotação</button>}</li>)}</ul>
+      <label>Valor recebido<input inputMode="decimal" value={contribution} onChange={e=>setContribution(e.target.value)}/></label><label>Reembolso no extrato (opcional)<select value={refundId} onChange={e=>{setRefundId(e.target.value);const item=refunds.find(x=>x.id===e.target.value);if(item)setContribution(formatBRL(item.amountCents));}}><option value="">Somente anotação</option>{refunds.filter(e=>!plan.shared.some(s=>s.contributions.some(c=>!c.canceledAt&&c.linkedEventId===e.id))).map(e=><option key={e.id} value={e.id}>{e.competenceDate} · {e.description} · {formatBRL(e.amountCents)}</option>)}</select></label></div>
+      <button className="button button--secondary" type="button" disabled={busy||!person||!contribution} onClick={()=>void addContribution().catch(onFailure)}>{refundId?'Vincular reembolso existente':'Registrar somente no controle compartilhado'}</button>
+      <ul>{active.contributions.map(c=><li key={c.id}>{c.participant}: {money(c.cents)} em {c.on} {c.linkedEventId?'· Vinculado ao extrato ':''}{c.canceledAt?'(anulado em '+c.canceledAt+')':<button className="text-button" type="button" disabled={busy} onClick={()=>void change(prev=>({...prev,shared:updateItem(prev.shared,active.id,row=>({...row,contributions:updateItem(row.contributions,c.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Anular anotação</button>}</li>)}</ul>
     </div>:null}
   </section>;
 }
