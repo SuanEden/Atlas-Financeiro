@@ -46,7 +46,7 @@
 ) {
   background:var(--atlas-glass);
   /* Nontransparent fallback under the translucent gradient, including planning cards. */
-  background-color:color-mix(in srgb,var(--surface) 60%,transparent);
+  background-color:var(--surface);
   border-color:var(--line);color:var(--ink);
   border-radius:var(--atlas-radius-card);box-shadow:var(--atlas-shadow);
 }
@@ -141,7 +141,7 @@
   .app-shell[data-theme] :is(.button--primary,.button--secondary,.button--ghost,.icon-button) {transition:background-color .18s,border-color .18s,box-shadow .18s,filter .18s}
 }
 @media(max-width:760px) {
-  .app-shell[data-theme] {--atlas-page-gutter:14px;--atlas-panel-padding:14px;--atlas-page-gap:12px;--atlas-heading-size:1.68rem;--atlas-section-size:1.08rem}
+  .app-shell[data-theme] {--atlas-page-gutter:16px;--atlas-panel-padding:16px;--atlas-page-gap:12px;--atlas-heading-size:1.68rem;--atlas-section-size:1.08rem}
   .app-shell[data-theme] :is(.page-content,.cloud-hub) {padding-top:20px}
   .app-shell[data-theme] .page-heading {margin-bottom:18px;gap:12px}
   .app-shell[data-theme] .page-heading p {font-size:.83rem}
@@ -291,4 +291,24 @@
  .app-shell[data-theme] .dashboard-period-control{width:100%}
  .app-shell[data-theme] .smart-period-panel{padding:10px}
  .app-shell[data-theme] .smart-period-dates input{padding-inline:6px}
+}
+
+/* NEXO UI: solid surfaces, functional boundaries and consistent calendar states. */
+.app-shell[data-theme="dark"] :is(.sidebar,.topbar,.bottom-nav,.button--primary,.balance-hero,.dashboard-balance) {box-shadow:none}
+.app-shell[data-theme="dark"] :is(.button--secondary,.button--ghost,.icon-button,.entity-action,.chart-calendar-nav button,.smart-period-preset,.chart-filter-details > summary) {border-color:var(--nexo-border-strong);background:var(--atlas-field);color:var(--ink)}
+.app-shell[data-theme="dark"] :is(.button--secondary,.button--ghost,.icon-button,.entity-action,.chart-calendar-nav button,.smart-period-preset):hover:not(:disabled) {background:var(--atlas-hover);border-color:var(--accent)}
+.app-shell[data-theme="dark"] :is(.chart-calendar-month,.chart-custom-period,.smart-period-panel,.dialog-sheet,.dialog-sheet--wide) {background:var(--nexo-surface-2);border-color:var(--line)}
+.app-shell[data-theme="dark"] :is(.chart-calendar-footer,.chart-filter-dropdown) {background:var(--nexo-surface-3)}
+.app-shell[data-theme] .chart-calendar-day {border-radius:8px;font-size:.875rem;min-height:32px}
+.app-shell[data-theme] .chart-calendar-day[aria-current="date"] {border-color:var(--accent);font-weight:750}
+.app-shell[data-theme] .chart-calendar-day.is-selected {background:var(--accent-soft);color:var(--accent-dark)}
+.app-shell[data-theme] :is(.chart-calendar-day.is-endpoint,.chart-calendar-day.is-endpoint:hover) {background:var(--accent);color:var(--atlas-on-accent);border-color:var(--accent)}
+.app-shell[data-theme] .chart-calendar-nav button {min-width:44px;min-height:44px}
+.app-shell[data-theme] .smart-period-preset[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
+.app-shell[data-theme] :is(input,textarea,select)[aria-invalid=true] {border-color:var(--danger)}
+.app-shell[data-theme] :is(.movement-amount,.money-summary strong,.flow-band strong,.forecast-grid strong,.account-row b) {font-variant-numeric:tabular-nums lining-nums}
+.app-shell[data-theme="dark"] .status-text--planned {color:var(--nexo-warning)}
+@media(max-width:760px){
+  .app-shell[data-theme] .icon-button {width:44px;height:44px}
+  .app-shell[data-theme] .chart-calendar-day {min-height:36px}
 }

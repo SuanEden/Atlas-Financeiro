@@ -336,8 +336,10 @@ function ChartCalendar({mode, start, end, days, focusMonth, onRange, onDays, onC
   const pointerOrigin = useRef<string|null>(null);
   const dragged = useRef(false);
   const selected = new Set(days);
-  const now = new Date();
-  const todayMonth = String(now.getFullYear()).padStart(4,'0')+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const parts = new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'America/Fortaleza'}).formatToParts(new Date());
+  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
+  const todayDate=part('year')+'-'+part('month')+'-'+part('day');
+  const todayMonth=todayDate.slice(0,7);
   const selectionDescription = mode==='range'
     ? start&&end ? 'De '+start.split('-').reverse().join('/')+' até '+end.split('-').reverse().join('/') : 'Selecione o primeiro dia'
     : days.length+' '+(days.length===1?'dia selecionado':'dias selecionados');
@@ -353,7 +355,7 @@ function ChartCalendar({mode, start, end, days, focusMonth, onRange, onDays, onC
           const date=month+'-'+String(i+1).padStart(2,'0');
           const marked=mode==='days'?selected.has(date):Boolean(start && end && date>=start && date<=end);
           return <button type="button" key={date} data-chart-date={date}
-            aria-label={date} aria-pressed={marked} className={'chart-calendar-day'+(marked?' is-selected':'')+(mode==='range' && (date===start||date===end)?' is-endpoint':'')}
+            aria-label={date} aria-current={date===todayDate?'date':undefined} aria-pressed={marked} className={'chart-calendar-day'+(marked?' is-selected':'')+(mode==='range' && (date===start||date===end)?' is-endpoint':'')}
             onPointerDown={mode==='range' ? (event)=>{
               if(event.button!==0)return;
               event.preventDefault();
