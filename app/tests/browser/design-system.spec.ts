@@ -7,11 +7,24 @@ async function tokens(page:Page,theme:'light'|'dark'){
   const s=getComputedStyle(el);
   return Object.fromEntries(['--bg','--accent','--positive','--negative','--atlas-radius-card','--atlas-radius-control','--atlas-page-gutter'].map(k=>[k,s.getPropertyValue(k).trim().toLowerCase()]));
  });
- expect(values['--bg']).toBe(theme==='dark'?'#090a09':'#f4f5ed');
- expect(values['--accent']).toBe(theme==='dark'?'#c5fb42':'#176b46');
+ expect(values['--bg']).toBe(theme==='dark'?'#0e0e10':'#f4f5ed');
+ expect(values['--accent']).toBe(theme==='dark'?'#a6ff00':'#176b46');
  expect(values['--positive']).not.toBe(values['--negative']);
- expect(values['--atlas-radius-card']).toBe('18px');
- expect(values['--atlas-radius-control']).toBe('11px');
+ if(theme==='dark'){
+  const contrast=await shell.evaluate(el=>{
+   const s=getComputedStyle(el);
+   const lum=(hex:string)=>{const rgb=hex.trim().match(/[0-9a-f]{2}/gi)!.map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]!*.2126+rgb[1]!*.7152+rgb[2]!*.0722};
+   const ratio=(a:string,b:string)=>{const x=lum(s.getPropertyValue(a)),y=lum(s.getPropertyValue(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+   return {text:ratio('--ink','--surface'),muted:ratio('--muted','--surface'),action:ratio('--atlas-on-accent','--accent'),field:ratio('--atlas-field-line','--atlas-field'),error:ratio('--danger','--surface')};
+  });
+  expect(contrast.text).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.muted).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.action).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.field).toBeGreaterThanOrEqual(3);
+  expect(contrast.error).toBeGreaterThanOrEqual(4.5);
+ }
+ expect(values['--atlas-radius-card']).toBe('16px');
+ expect(values['--atlas-radius-control']).toBe('12px');
 }
 test('Atlas: identidade original, acabamento e dimensões consistentes nos dois temas',async({page},info)=>{
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -33,8 +46,8 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
  for(const theme of ['dark','light'] as const){
   await tokens(page,theme);
   await open('Início','Visão geral');
-  await expect(page.locator('.money-summary > div').first()).toHaveCSS('border-radius','18px');
-  await expect(page.locator('.money-summary > div').first()).toHaveCSS('background-image',/linear-gradient/);
+  await expect(page.locator('.money-summary > div').first()).toHaveCSS('border-radius','16px');
+  await expect(page.locator('.money-summary > div').first()).toHaveCSS('background-image',theme==='dark'?'none':/linear-gradient/);
   await expect(page.locator('.money-summary > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   if(mobile){
    const viewport=page.viewportSize()!;
@@ -53,7 +66,7 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
   await page.getByRole('button',{name:'Nova conta'}).click();
   const dialog=page.getByRole('dialog');
   const field=dialog.getByLabel('Nome da conta');
-  await expect(field).toHaveCSS('border-radius','11px');
+  await expect(field).toHaveCSS('border-radius','12px');
   await field.focus();
   await expect(field).not.toHaveCSS('box-shadow','none');
   await expect(field).toHaveCSS('transition-duration','0s');
@@ -62,7 +75,7 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
   await open('Investimentos','Investimentos');
   await open('Planejamento','Planejamento financeiro');
   const planningCard=page.locator('#planning-panel-overview > section[aria-labelledby="planning-summary-title"] > .forecast-grid > div').first();
-  await expect(planningCard).toHaveCSS('background-image',/linear-gradient/);
+  await expect(planningCard).toHaveCSS('background-image',theme==='dark'?'none':/linear-gradient/);
   await expect(planningCard).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await open('Categorias','Categorias');
   await open('Bancos','Bancos conectados');

@@ -9,7 +9,7 @@ test('viewport scrollbar follows theme and remains scrollable',async({page})=>{
  const root=page.locator('html');
  await expect(root).toHaveCSS('color-scheme','dark');
  await expect(root).toHaveCSS('scrollbar-width','thin');
- await expect(root).toHaveCSS('scrollbar-color','rgb(105, 115, 96) rgb(9, 10, 9)');
+ await expect(root).toHaveCSS('scrollbar-color','rgb(118, 124, 134) rgb(14, 14, 16)');
  await expect.poll(()=>page.evaluate(()=>{
   const el=document.scrollingElement;
   return el ? el.scrollHeight-el.clientHeight : 0;

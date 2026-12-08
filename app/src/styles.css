@@ -2239,10 +2239,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 :root:has(.app-shell[data-theme="dark"]) {
   color-scheme: dark;
-  --scroll-track: #090a09;
-  --scroll-thumb: #697360;
-  --scroll-hover: #a0b58b;
-  --scroll-active: #c5f653;
+  --scroll-track: var(--nexo-bg);
+  --scroll-thumb: var(--nexo-border-strong);
+  --scroll-hover: var(--nexo-text-muted);
+  --scroll-active: var(--nexo-primary);
   background: var(--scroll-track);
 }
 :root:has(.app-shell[data-theme="dark"]) body {

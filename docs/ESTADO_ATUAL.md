@@ -1,3 +1,6 @@
+## Candidato 0.11.67 — NEXO UI, base visual
+Base oficial 0.11.66 (`8d90643`). Tokens semânticos escuros, superfícies sólidas, bordas funcionais, raios, ritmo, contraste e estados de calendário. Mantém tema claro, escopo PWA, IDs e dados. CI pendente. A identidade completa NEXO Bank e unificação comportamental de datas ainda não estão concluídas.
+
 ## Candidato 0.11.65 — revisão de desempenho e resiliência
 Base oficial 0.11.64, commit 557fcab. Melhoria da abertura com GIF binário único, consulta concorrente bancária compartilhada por época de sessão, redução da leitura redundante do feed sem pendências, agrupamento iterativo do histórico, prévia da limpeza mais segura e recuperação I3 para pendências que não podem ser importadas. Nenhuma migração, credencial ou lançamento real alterado. CI pendente; consulta real Pluggy e recuperação integral I4 ainda exigem homologação.
 
