@@ -225,14 +225,15 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
   const [statusFilter, setStatusFilter] = useState('all');
   const [query, setQuery] = useState('');
   const deferredQuery=useDeferredValue(query);
-  const [pageLimit,setPageLimit]=useState<{key:string;count:number}>({key:'',count:80});
+  const pageSize=25;
+  const [pagination,setPagination]=useState<{key:string;page:number}>({key:'',page:1});
   const [categoryFilter,setCategoryFilter]=useState(initialReview?'uncategorized':'all');
   const [accountFilter,setAccountFilter]=useState('all');
   const [reviewOpen,setReviewOpen]=useState(initialReview);
   const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
   const hasFilters=movementPeriod!==null||statusFilter!=='all'||categoryFilter!=='all'||accountFilter!=='all'||query!==''||!!groupFilter;
   function clearFilters(){
-    setMovementPeriod(null);setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPageLimit({key:'',count:80});
+    setMovementPeriod(null);setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPagination({key:'',page:1});
   }
   const queue=useMemo(()=>classificationQueue(state),[state]);
   const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
@@ -240,7 +241,8 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
   const categoryById=useMemo(()=>new Map(state.categories.map(c=>[c.id,c])),[state.categories]);
   const accountById=useMemo(()=>new Map(state.accounts.map(a=>[a.id,a])),[state.accounts]);
   const filterKey=JSON.stringify([movementPeriod,statusFilter,deferredQuery,categoryFilter,accountFilter,groupFilter]);
-  const visibleCount=pageLimit.key===filterKey?pageLimit.count:80;
+  const requestedPage=pagination.key===filterKey?pagination.page:1;
+  const cancelledCount=groups.filter(g=>g.cancelled).length;
   const filteredGroups = useMemo(()=>groups.filter(({ current: event, history, cancelled }) => {
     if(accountFilter!=='all'&&event.accountId!==accountFilter&&event.transferAccountId!==accountFilter)return false;
     if(categoryFilter==='uncategorized'&&(cancelled||event.kind!=='expense'||event.categoryId||event.recurrenceJson))return false;
@@ -250,6 +252,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
     if (!dateInPeriod(event.competenceDate,movementPeriod)) return false;
     const category = event.categoryId?categoryById.get(event.categoryId):undefined;
     const label = eventStatusLabel(event, category);
+    if (statusFilter === 'all' && cancelled) return false;
     if (statusFilter === 'realized' && (event.status !== 'confirmed' || cancelled)) return false;
     if (statusFilter === 'pending' && (label !== 'Pendente' || cancelled)) return false;
     if (statusFilter === 'planned' && (label !== 'Previsto' || cancelled)) return false;
@@ -265,6 +268,9 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
     }
     return true;
   }),[groups,accountFilter,categoryFilter,groupFilter,movementPeriod,statusFilter,deferredQuery,categoryById,accountById]);
+  const totalPages=Math.max(1,Math.ceil(filteredGroups.length/pageSize));
+  const currentPage=Math.min(requestedPage,totalPages),pageStart=(currentPage-1)*pageSize;
+  function goToPage(page:number){setPagination({key:filterKey,page});document.getElementById('movement-results')?.scrollIntoView({block:'start'});}
   return (
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
@@ -286,15 +292,16 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
         </label>
         <div className="movement-filter-controls">
         <SmartPeriodPicker today={today} label="Período das movimentações" value={movementPeriod} onChange={setMovementPeriod} onAll={()=>setMovementPeriod(null)}/>
-        <label>Status<select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Todos</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
+        <label>Status<select aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Ativos (padrão)</option><option value="history-all">Todos, inclusive cancelados</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></select></label>
         <label>Categoria<select aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option key={c.id} value={'category:'+c.id}>{c.name}</option>)}</select></label>
         <label>Conta<select aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
         </div>
       </section>
+      {statusFilter==='all'&&cancelledCount>0?<div className="section-heading"><p className="form-note">{cancelledCount} lançamento(s) estornado(s) ou cancelado(s) oculto(s). O histórico permanece preservado.</p><button type="button" className="button button--secondary" onClick={()=>{clearFilters();setStatusFilter('cancelled');}}>Ver estornados e cancelados</button></div>:null}
       {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
-        <><p className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+Math.min(visibleCount,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(0,visibleCount).map(({ current: event, history, cancelled }) => (
+        <><p id="movement-results" className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(pageStart,pageStart+pageSize).map(({ current: event, history, cancelled }) => (
           <MovementHistoryArticle
             key={event.id}
             event={event}
@@ -305,7 +312,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
             onEdit={onEdit}
             onReverse={onReverse}
           />
-        ))}</div>{visibleCount<filteredGroups.length?<button type="button" className="button button--secondary" onClick={()=>setPageLimit({key:filterKey,count:visibleCount+80})}>Carregar mais movimentações</button>:null}</>
+        ))}</div>{totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null}</>
       )}
     </div>
   );

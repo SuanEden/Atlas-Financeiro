@@ -85,6 +85,8 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   }
   // Correções e estornos ficam recolhidos no lançamento principal, não como linhas avulsas.
   const reversedExpense = page.locator('.history-row').filter({ has: page.locator('.movement-main strong').getByText('Despesa sintética', { exact: true }) });
+  await expect(reversedExpense).toHaveCount(0);
+  await page.getByRole('button',{name:'Ver estornados e cancelados'}).click();
   await expect(reversedExpense).toHaveCount(1);
   await reversedExpense.getByRole('button', { name: /Histórico de alterações de/ }).click();
   await expect(reversedExpense.locator('.movement-history li').filter({ hasText: 'Estorno: Despesa sintética' })).toBeVisible();
@@ -117,6 +119,8 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await navigate(reopened, 'Movimentações');
   await expect(reopened.getByText('10 operações locais pendentes', { exact: true })).toBeVisible();
   // Cinco grupos visuais; os nove eventos permanecem íntegros no backup.
+  await expect(reopened.locator('.history-row')).toHaveCount(2);
+  await reopened.getByRole('region',{name:'Encontrar movimentações'}).getByLabel('Status',{exact:true}).selectOption('history-all');
   await expect(reopened.locator('.history-row')).toHaveCount(5);
   await expect(reopened.locator('.movement-history')).toHaveCount(4);
   const otherTab = await context.newPage();
