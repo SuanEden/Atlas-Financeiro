@@ -1,4 +1,4 @@
-import type {Account} from '../domain';
+import {isEntitySelectable,type Account,type EntityLifecycleRecord} from '../domain';
 export type AccountImportRow=Pick<Account,'name'|'kind'|'availability'>;
 export const accountImportKey=(name:string)=>name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ');
 const kinds=['checking','savings','cash','digital','transport','investment','other'];
@@ -17,4 +17,13 @@ export function parseAccountImport(json:string):AccountImportRow[]{
   const key=accountImportKey(row.name);if(!key||names.has(key))throw new Error('Nomes repetidos no arquivo.');names.add(key);
   return {name:row.name.trim(),kind:row.kind as Account['kind'],availability:row.availability as Account['availability']};
  });
+}
+
+export function classifyAccountImport(row:AccountImportRow,accounts:readonly Account[],history:readonly EntityLifecycleRecord[],userId:string){
+ const matches=accounts.filter(a=>a.userId===userId&&accountImportKey(a.name)===accountImportKey(row.name));
+ const active=matches.filter(a=>isEntitySelectable(history,userId,'account',a.id));
+ if(active.length)return {status:'active' as const};
+ if(matches.length>1)return {status:'ambiguous' as const};
+ if(matches.length===1)return {status:'archived' as const,account:matches[0]!};
+ return {status:'new' as const};
 }

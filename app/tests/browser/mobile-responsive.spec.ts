@@ -46,6 +46,13 @@ for(const width of [320,360,390,430])test('todas as áreas principais sem rolage
     await openMoreDestination(page,'Planejamento');
     await expect(page.getByRole('heading',{name:'Planejamento financeiro',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Planejamento '+width);
+    await page.getByRole('tab',{name:'Crédito',exact:true}).click();
+    await page.getByRole('tab',{name:'Dívidas',exact:true}).click();
+    await expect(page.getByRole('region',{name:'Compromissos do mês'})).toBeVisible();
+    await expectNoMobileOverflow(page,'Dívidas '+width);
+    await page.getByRole('tab',{name:'Crédito',exact:true}).click();
+    await page.getByRole('tab',{name:'Cartões',exact:true}).click();
+    await expectNoMobileOverflow(page,'Cartões '+width);
     await openMoreDestination(page,'Categorias');
     await expect(page.getByRole('heading',{name:'Categorias',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Categorias '+width);

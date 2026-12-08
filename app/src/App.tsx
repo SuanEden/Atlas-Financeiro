@@ -1,6 +1,6 @@
 import {savePattern} from './application/category-patterns';
 import {AccountImportPanel} from './ui/AccountImportPanel';
-import {accountImportKey,type AccountImportRow} from './application/account-import';
+import {classifyAccountImport,type AccountImportRow} from './application/account-import';
 import type {AuxiliarySnapshotSyncView} from './ui/use-auxiliary-sync';
 import type {LiabilitySyncView} from './ui/use-liability-sync';
 import type { BudgetSyncView } from './ui/use-budget-sync';
@@ -114,16 +114,22 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     setModal(undefined);
   }
 
-  async function importAccounts(rows:AccountImportRow[]){
-    let created=0,skipped=0;
+  async function importAccounts(rows:AccountImportRow[],restoreIds:string[]){
+    let created=0,restored=0,skipped=0;
+    const approved=new Set(restoreIds);
+    if(approved.size&&(!integration||!entityManagementEnabled))throw new Error('A reativação exige sincronização autorizada.');
     try{
       for(const row of rows){
         const current=await readState();
-        if(current.accounts.some(a=>accountImportKey(a.name)===accountImportKey(row.name))){skipped++;continue;}
+        const match=classifyAccountImport(row,current.accounts,current.entityLifecycles??[],userId);
+        if(match.status==='archived'&&approved.has(match.account.id)){
+          await finance.restoreEntity('account',match.account.id);restored++;continue;
+        }
+        if(match.status!=='new'){skipped++;continue;}
         await execute(createAccountCommand({...row,openingDate:context.today()},context));created++;
       }
-      return {created,skipped};
-    }catch(reason){throw new Error(created+' conta(s) criada(s) antes da interrupção. '+(reason instanceof Error?reason.message:'Tente novamente.'));}
+      return {created,restored,skipped};
+    }catch(reason){throw new Error(created+' conta(s) criada(s), '+restored+' reativada(s) antes da interrupção. '+(reason instanceof Error?reason.message:'Tente novamente.'));}
   }
 
   async function saveReconciliation(input: AccountReconciliationInput) {
@@ -252,7 +258,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}
             {page === 'movements' ? <MovementsView today={today} initialReview={reviewExpenses} integration={integration} state={state} onAdd={openTransaction} onEdit={(event) => setModal({ type: 'transaction', initial: event })} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
-            {page === 'accounts' ? <AccountsView importPanel={<AccountImportPanel key={userId} accounts={state.accounts} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
+            {page === 'accounts' ? <AccountsView importPanel={<AccountImportPanel key={userId} accounts={state.accounts} history={state.entityLifecycles??[]} userId={userId} canRestore={integration&&entityManagementEnabled} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'investments' ? <AccountsView state={state} today={today} ownerId={userId} serverId={serverId??'local'} {...(assetSync?{assetSync}:{})} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'categories' || page === 'backup' ? <div className="mobile-settings-tabs"><button className={page === 'categories' ? 'is-active' : ''} onClick={() => setPage('categories')}>Categorias</button><button className={page === 'backup' ? 'is-active' : ''} onClick={() => setPage('backup')}>Central de dados</button></div> : null}
             {page === 'categories' ? <CategoriesView state={state} busy={busy} onImportLibrary={importCategoryLibrary} onReview={()=>{setReviewExpenses(true);setPage('movements');}} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'category' })} onEdit={(category)=>setModal({type:'edit_category',category})} onDelete={(category)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:category,kind:'category'});}} onRestore={(category)=>void restoreEntity('category',category.id).catch(()=>setDeleteFailure('Não foi possível reativar a categoria.'))} /> : null}
