@@ -16,8 +16,15 @@ test('dashboard local renderiza, alterna tema e mantém o primeiro uso vazio', a
 
   await page.goto('/');
   await expect(page).toHaveURL(new URL('/', testInfo.project.use.baseURL!).href);
-  await expect(page).toHaveTitle(/^v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7}) \| NEXO Bank$/);
+  await expect(page).toHaveTitle(/^NEXO Bank \| v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7})$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
+  await expect(page.locator('svg.balance-hero-symbol')).toHaveCount(1);
+  await expect(page.locator('svg.balance-hero-symbol path')).toHaveAttribute('fill','currentColor');
+  await expect(page.locator('.balance-hero-symbol')).toHaveText('');
+  const mark = page.locator('img.brand-mark:visible').first();
+  await expect(mark).toBeVisible();
+  await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /nexo-brand\.svg$/);
   await expect(page.getByText('Comece criando sua primeira conta')).toBeVisible();
   await expect(page.getByText('R$ 0,00').first()).toBeVisible();
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);

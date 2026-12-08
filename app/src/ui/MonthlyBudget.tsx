@@ -1,3 +1,4 @@
+import { NexoSelect } from './NexoSelect';
 import {useState} from 'react';
 import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
 import {budgetConflict,type BudgetSyncView} from './use-budget-sync';
@@ -52,7 +53,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
   {sync?.snapshot?.dismissed.length?<details className="budget-history"><summary>Tentativas preservadas · {sync.snapshot.dismissed.length}</summary>{sync.snapshot.dismissed.map(p=><p key={p.id}>{p.month} · {labelFor(p.categoryId)} · {p.limitCents===null?'Remoção':formatBRL(BigInt(p.limitCents))}</p>)}</details>:null}
   {sync&&localHistory.length>0?<details className="budget-history"><summary>Histórico local anterior · {localHistory.length} alterações</summary><p>Os registros anteriores permanecem preservados. Para levar um limite à nuvem, selecione o mês e categoria e use o valor como referência; salve explicitamente.</p>{localHistory.slice().reverse().map((r,i)=><p key={i}>{r.month} · {labelFor(r.categoryId)} · {r.limitCents===null?'Removido':formatBRL(BigInt(r.limitCents))}</p>)}</details>:null}
   <form className="budget-editor" onSubmit={e=>{e.preventDefault();void save();}}>
-   <label>Categoria<select aria-label="Categoria do orçamento" value={category} onChange={e=>choose(e.target.value)}><option value="">Selecione</option>{selectable.map(c=><option value={c.id} key={c.id}>{labelFor(c.id)}</option>)}</select></label>
+   <label>Categoria<NexoSelect variant="category" aria-label="Categoria do orçamento" value={category} onChange={e=>choose(e.target.value)}><option value="">Selecione</option>{selectable.map(c=><option data-nexo-kind={c.kind} value={c.id} key={c.id}>{labelFor(c.id)}</option>)}</NexoSelect></label>
    <label>Limite mensal (R$)<input aria-label="Limite mensal" inputMode="decimal" placeholder="0,00" value={value} onChange={e=>setValue(e.target.value)}/></label>
    <button className="button button--primary" disabled={!category||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))}>Salvar limite</button>
    <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))} onClick={()=>void save(true)}>Remover limite</button>

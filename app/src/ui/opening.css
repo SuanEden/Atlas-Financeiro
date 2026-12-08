@@ -37,6 +37,9 @@ html[data-atlas-opening-theme="light"] .atlas-opening-track{background:#354332}
 
 .atlas-opening,html[data-atlas-opening-theme="light"] .atlas-opening{background:var(--nexo-bg,#0E0E10);color:var(--nexo-text,#F5F7FA)}
 .atlas-opening-inner{background:var(--nexo-surface-1,#151518);border-color:var(--nexo-border-soft,#3A3A42);box-shadow:none}
-.atlas-opening-mark{background:var(--nexo-bg,#0E0E10) url('/icon.svg') center/100% 100% no-repeat;color:transparent}
+.atlas-opening-mark{background:var(--nexo-bg,#0E0E10) url('/nexo-brand.svg') center/100% 100% no-repeat;color:transparent}
 .atlas-opening p,html[data-atlas-opening-theme="light"] .atlas-opening p{color:var(--nexo-text-secondary,#B8BDC7)}
 .atlas-opening-track span,.atlas-opening button{background:var(--nexo-primary,#A6FF00);color:var(--nexo-on-primary,#0E0E10)}
+
+/* Use the same actual brand image in every application shell. */
+img.atlas-opening-mark{object-fit:contain;flex-shrink:0;background:#0E0E10}

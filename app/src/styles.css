@@ -1003,7 +1003,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .balance-hero-orbit {position:absolute;border:1px solid rgba(221,255,239,.22);border-radius:50%;}
 .balance-hero-orbit--one {inset:43px;}
 .balance-hero-orbit--two {inset:3px;}
-.balance-hero-symbol {position:absolute;right:120px;top:107px;font-size:10rem;font-weight:850;color:rgba(255,255,255,.075);letter-spacing:-.14em;transform:rotate(-12deg);}
+.balance-hero-symbol {position:absolute;right:105px;top:155px;width:160px;height:96px;color:rgba(255,255,255,.075);pointer-events:none;}
 .dashboard-quick-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:18px;}
 .dashboard-quick-actions button {display:flex;align-items:center;gap:12px;text-align:left;padding:13px 16px;background:var(--surface);border:1px solid var(--line);border-radius:15px;color:var(--ink);font-size:.82rem;font-weight:690;transition:border-color .15s,transform .15s;}
 .dashboard-quick-actions button:hover:not(:disabled) {border-color:var(--accent);transform:translateY(-1px);}
