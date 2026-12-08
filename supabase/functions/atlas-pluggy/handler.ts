@@ -12,25 +12,37 @@ const cors={'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
 const validDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 
-function config(env:Env){
- const owner=env('ATLAS_PLUGGY_OWNER_ID');
+function config(env:Env,invalid:(reason:string)=>null){
+ const owner=env('ATLAS_PLUGGY_OWNER_ID')?.trim();
  const items=(env('ATLAS_PLUGGY_ITEM_IDS')??'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
- const url=env('SUPABASE_URL');
+ const url=env('SUPABASE_URL')?.trim();
  const clientId=env('PLUGGY_CLIENT_ID'),clientSecret=env('PLUGGY_CLIENT_SECRET');
  let publishable:string|undefined;
  try{
-  const keys=JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS')??'{}') as {default?:unknown};
-  publishable=typeof keys.default==='string'?keys.default:env('SUPABASE_ANON_KEY');
- }catch{return null;}
- if(!uuid(owner)||!items.length||items.length>50||items.some(s=>!uuid(s))||new Set(items).size!==items.length||!url||!publishable||!clientId||!clientSecret)return null;
- try{const parsed=new URL(url);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||parsed.pathname!=='/'||parsed.search||parsed.hash||!parsed.hostname.endsWith('.supabase.co'))return null;}catch{return null;}
- // Never accept an explicit secret/service-role key as the public request key.
- if(publishable.startsWith('sb_secret_'))return null;
+  const keys:unknown=JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS')??'{}');
+  if(keys&&typeof keys==='object'&&!Array.isArray(keys)&&'default' in keys&&typeof keys.default==='string')publishable=keys.default.trim();
+ }catch{/* Fall back only to the separately provisioned public legacy key. */}
+ publishable ||= env('SUPABASE_ANON_KEY')?.trim();
+ if(!uuid(owner))return invalid('OWNER_FORMAT');
+ if(!items.length||items.length>50||items.some(s=>!uuid(s))||new Set(items).size!==items.length)return invalid('ITEM_IDS_FORMAT');
+ if(!clientId?.trim()||!clientSecret?.trim())return invalid('PLUGGY_CREDENTIALS_MISSING');
+ if(!url)return invalid('SUPABASE_URL_MISSING');
+ try{const parsed=new URL(url);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||parsed.pathname!=='/'||parsed.search||parsed.hash||!parsed.hostname.endsWith('.supabase.co'))return invalid('SUPABASE_URL_FORMAT');}catch{return invalid('SUPABASE_URL_FORMAT');}
+ // Accept a public key or a legacy JWT explicitly carrying the anon role.
+ if(!publishable)return invalid('PUBLIC_KEY_MISSING');
+ if(!/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable)){
+  try{
+   const parts=publishable.split('.');
+   if(parts.length!==3||!parts[1])return invalid('PUBLIC_KEY_FORMAT');
+   const payload=JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')));
+   if(payload?.role!=='anon')return invalid('PUBLIC_KEY_FORMAT');
+  }catch{return invalid('PUBLIC_KEY_FORMAT');}
+ }
  let names:Record<string,unknown>={};
- try{const raw:unknown=JSON.parse(env('ATLAS_PLUGGY_ITEM_NAMES')??'{}');if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;names=raw as Record<string,unknown>;}catch{return null;}
+ try{const raw:unknown=JSON.parse(env('ATLAS_PLUGGY_ITEM_NAMES')??'{}');if(!raw||typeof raw!=='object'||Array.isArray(raw))return invalid('ITEM_NAMES_FORMAT');names=raw as Record<string,unknown>;}catch{return invalid('ITEM_NAMES_FORMAT');}
  const labels=new Map<string,string>();
  for(const [id,name] of Object.entries(names)){
-  if(!items.includes(id.toLowerCase())||labels.has(id.toLowerCase())||typeof name!=='string'||!name.trim()||name.length>80||/[\x00-\x1f\x7f]/.test(name))return null;
+  if(!items.includes(id.toLowerCase())||labels.has(id.toLowerCase())||typeof name!=='string'||!name.trim()||name.length>80||/[\x00-\x1f\x7f]/.test(name))return invalid('ITEM_NAMES_FORMAT');
   labels.set(id.toLowerCase(),name.trim());
  }
  const connections=items.map((id,i)=>({id,name:labels.get(id)??'Conexão '+(i+1)}));
@@ -79,8 +91,8 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
   try{
    const token=/^Bearer (\S+)$/.exec(req.headers.get('Authorization')??'')?.[1];
    if(!token)return reply(403,{error:'Acesso não autorizado.'});
-   const c=config(env);
-   if(!c){console.warn('atlas-pluggy: configuration invalid',JSON.stringify({ownerConfigured:!!env('ATLAS_PLUGGY_OWNER_ID'),itemsConfigured:!!env('ATLAS_PLUGGY_ITEM_IDS'),clientConfigured:!!env('PLUGGY_CLIENT_ID'),secretConfigured:!!env('PLUGGY_CLIENT_SECRET')}));return reply(503,{error:'Integração bancária não configurada.',code:'BANK_CONFIG_INVALID'});}
+   const c=config(env,reason=>{console.warn('atlas-pluggy: configuration invalid',JSON.stringify({reason}));return null;});
+   if(!c)return reply(503,{error:'Integração bancária não configurada.',code:'BANK_CONFIG_INVALID'});
    if(!await authorized(c,token))return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
    const resource=q.get('resource'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
