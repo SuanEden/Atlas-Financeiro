@@ -57,6 +57,7 @@ import {
   calculateFinancialForecast,
   hasReconciledOpeningBalance,
   getAccountReconciliation,
+  currentLifecycle,
   isEntitySelectable,
   parseMonthlyRecurrenceRule,
   formatBRL,
@@ -356,13 +357,14 @@ function MovementHistoryArticle({
   </article>;
 }
 
-export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel}:{
+export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,onDeleteArchived,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel}:{
   importPanel?:ReactNode;investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
-  onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
+  onRestore?:(account:LocalFinancialState['accounts'][number])=>void;onDeleteArchived?:((account:LocalFinancialState['accounts'][number])=>void)|undefined;canManage?:boolean;integration?:boolean;
 }) {
   const [showArchived,setShowArchived]=useState(false);
-  const allAccounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
+  const visibleAccounts=state.accounts.filter(a=>currentLifecycle(state.entityLifecycles??[],a.userId,'account',a.id).state!=='deleted');
+  const allAccounts=investmentsOnly?visibleAccounts.filter(account=>account.kind==='investment'):visibleAccounts;
   const archivedCount=allAccounts.filter(a=>!isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)).length;
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   return <div className="page-content">
@@ -382,7 +384,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
         {!archived&&!confirmed?<button className="text-button" onClick={()=>onReconcile(account)}>{estimated?'Confirmar saldo':'Conciliar saldo'}</button>:null}
         <div className="entity-card-actions">
           <button type="button" className="entity-action" disabled={!canManage||archived} title={archived?'Reative a conta para editar':'Editar conta'} onClick={()=>onEdit?.(account)}><Pencil size={15}/>Editar</button>
-          {archived?<button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(account)}><RefreshCcw size={15}/>Reativar</button>
+          {archived?<><button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(account)}><RefreshCcw size={15}/>Reativar</button>{onDeleteArchived?<button type="button" className="entity-action entity-action--danger" disabled={!canManage} onClick={()=>onDeleteArchived(account)}><Trash2 size={15}/>Excluir da lista</button>:null}</>
             :<button type="button" className="entity-action entity-action--danger" disabled={!canManage} title={integration?'Arquivar conta e preservar histórico':'Excluir conta sem lançamentos'} onClick={()=>onDelete?.(account)}><Trash2 size={15}/>{integration?'Arquivar':'Excluir'}</button>}
         </div>
       </article>;

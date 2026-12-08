@@ -38,7 +38,7 @@ import {
   type CreateCategoryInput,
   type TransactionInput,
 } from './application';
-import { isEntitySelectable, type Account, type Category, type FinancialEvent } from './domain';
+import { currentLifecycle, isEntitySelectable, type Account, type Category, type FinancialEvent } from './domain';
 import { AccountForm, AccountReconciliationForm, CategoryForm, DialogFrame, MetadataEditForm, TransactionForm } from './ui/Forms';
 import { AccountsView, BackupView, CategoriesView, Dashboard, MovementsView, PlanningView, type PlanningSection, type Page } from './ui/Views';
 import { NexoTasksLink } from './ui/NexoTasksLink';
@@ -56,6 +56,7 @@ type Modal =
   | { type: 'category' }
   | { type: 'edit_account'; account: Account }
   | { type: 'edit_category'; category: Category }
+  | { type: 'delete_archived_account'; account: Account }
   | { type: 'delete_entity'; entity: Account | Category; kind: 'account' | 'category' }
   | { type: 'transaction'; initial?: FinancialEvent; kind?: TransactionInput['kind'] }
   | { type: 'reverse'; event: FinancialEvent };
@@ -81,6 +82,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   const [modal, setModal] = useState<Modal>();
   const [notice, setNotice] = useState('');
   const [deleteFailure, setDeleteFailure] = useState('');
+  const [deleteConfirm,setDeleteConfirm]=useState('');
+  const deletionEnabled=integration&&entityManagementEnabled&&import.meta.env.VITE_NEXO_ACCOUNT_DELETE_ENABLED==='true';
   // Navigation is presentation-only; financial state remains unchanged.
   const [dark, setDark] = useState(() => localStorage.getItem('atlas-financeiro:theme:v2') !== 'light');
   const today = context.today();
@@ -118,7 +121,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     try{
       for(const row of rows){
         const current=await readState();
-        if(current.accounts.some(a=>accountImportKey(a.name)===accountImportKey(row.name))){skipped++;continue;}
+        if(current.accounts.some(a=>currentLifecycle(current.entityLifecycles??[],userId,'account',a.id).state!=='deleted'&&accountImportKey(a.name)===accountImportKey(row.name))){skipped++;continue;}
         await execute(createAccountCommand({...row,openingDate:context.today()},context));created++;
       }
       return {created,skipped};
@@ -167,6 +170,20 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
   async function restoreEntity(kind:'account'|'category',id:string) {
     await finance.restoreEntity(kind,id);
     setNotice(kind==='account'?'Conta reativada.':'Categoria reativada.');
+  }
+
+  async function deleteArchivedAccount(){
+    if(modal?.type!=='delete_archived_account'||!deletionEnabled||busy||syncing||deleteConfirm!=='EXCLUIR')return;
+    setDeleteFailure('');
+    try{
+      const current=await readState();
+      if(currentLifecycle(current.entityLifecycles??[],userId,'account',modal.account.id).state!=='archived')throw new Error('A conta mudou em outro dispositivo. Atualize a página.');
+      if(!readCleanupProtection)throw new Error('Não foi possível confirmar os vínculos bancários.');
+      const protectedRows=await readCleanupProtection();
+      if(protectedRows.accountIds.includes(modal.account.id))throw new Error('Desative primeiro o vínculo bancário desta conta.');
+      await finance.deleteArchivedAccount(modal.account.id);
+      setNotice('Conta removida da lista. Histórico financeiro preservado.');setModal(undefined);
+    }catch(reason){setDeleteFailure(reason instanceof Error?reason.message:'Exclusão não concluída.');}
   }
 
   async function deleteEntity() {
@@ -248,8 +265,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={state} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={state} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}
             {page === 'movements' ? <MovementsView today={today} initialReview={reviewExpenses} integration={integration} state={state} onAdd={openTransaction} onEdit={(event) => setModal({ type: 'transaction', initial: event })} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
-            {page === 'accounts' ? <AccountsView importPanel={<AccountImportPanel key={userId} accounts={state.accounts} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
-            {page === 'investments' ? <AccountsView state={state} today={today} ownerId={userId} serverId={serverId??'local'} {...(assetSync?{assetSync}:{})} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
+            {page === 'accounts' ? <AccountsView importPanel={<AccountImportPanel key={userId} accounts={state.accounts.filter(a=>currentLifecycle(state.entityLifecycles??[],userId,'account',a.id).state!=='deleted')} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} state={state} integration={integration} canManage={entityManagementEnabled} onDeleteArchived={deletionEnabled&&!syncing&&!busy?(account)=>{setDeleteFailure('');setDeleteConfirm('');setModal({type:'delete_archived_account',account});}:undefined} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
+            {page === 'investments' ? <AccountsView state={state} today={today} ownerId={userId} serverId={serverId??'local'} {...(assetSync?{assetSync}:{})} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onDeleteArchived={deletionEnabled&&!syncing&&!busy?(account)=>{setDeleteFailure('');setDeleteConfirm('');setModal({type:'delete_archived_account',account});}:undefined} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'categories' || page === 'backup' ? <div className="mobile-settings-tabs"><button className={page === 'categories' ? 'is-active' : ''} onClick={() => setPage('categories')}>Categorias</button><button className={page === 'backup' ? 'is-active' : ''} onClick={() => setPage('backup')}>Central de dados</button></div> : null}
             {page === 'categories' ? <CategoriesView state={state} busy={busy} onImportLibrary={importCategoryLibrary} onReview={()=>{setReviewExpenses(true);setPage('movements');}} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'category' })} onEdit={(category)=>setModal({type:'edit_category',category})} onDelete={(category)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:category,kind:'category'});}} onRestore={(category)=>void restoreEntity('category',category.id).catch(()=>setDeleteFailure('Não foi possível reativar a categoria.'))} /> : null}
             {page === 'backup' ? <div className="cloud-hub data-center" aria-label="Central de dados">
@@ -287,6 +304,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       {modal?.type === 'category' ? <DialogFrame title="Nova categoria" onClose={() => setModal(undefined)}><CategoryForm categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} busy={busy} onCancel={() => setModal(undefined)} onSave={saveCategory} /></DialogFrame> : null}
       {modal?.type === 'edit_account' ? <DialogFrame title="Editar conta" onClose={()=>setModal(undefined)}><MetadataEditForm entity={modal.account} accounts={state.accounts} busy={busy} onCancel={()=>setModal(undefined)} onSave={saveMetadata}/></DialogFrame> : null}
       {modal?.type === 'edit_category' ? <DialogFrame title="Editar categoria" onClose={()=>setModal(undefined)}><MetadataEditForm entity={modal.category} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} busy={busy} onCancel={()=>setModal(undefined)} onSave={saveMetadata}/></DialogFrame> : null}
+      {modal?.type==='delete_archived_account'?<DialogFrame title="Excluir conta da lista" onClose={()=>{if(!busy)setModal(undefined);}}><div className="confirm-dialog"><p>Excluir <strong>{modal.account.name}</strong> da lista de contas, inclusive arquivadas?</p><p className="form-note">A conta não poderá ser reativada. Seus lançamentos, conciliações e registros históricos serão preservados. Esta ação não apaga os registros financeiros do banco de dados.</p><label>Digite EXCLUIR para confirmar<input value={deleteConfirm} disabled={busy||syncing} onChange={event=>setDeleteConfirm(event.target.value)} autoComplete="off"/></label>{deleteFailure?<p role="alert" className="form-error">{deleteFailure}</p>:null}<footer className="dialog-actions"><button type="button" className="button button--ghost" disabled={busy} onClick={()=>setModal(undefined)}>Cancelar</button><button type="button" className="button button--danger" disabled={busy||syncing||!deletionEnabled||deleteConfirm!=='EXCLUIR'} onClick={()=>void deleteArchivedAccount()}>Excluir da lista</button></footer></div></DialogFrame>:null}
       {modal?.type === 'delete_entity' ? <DialogFrame title={integration?(modal.kind==='account'?'Arquivar conta':'Arquivar categoria'):(modal.kind==='account'?'Excluir conta':'Excluir categoria')} onClose={()=>setModal(undefined)}><div className="confirm-dialog"><p>Deseja {integration?'arquivar':'excluir'} <strong>{modal.entity.name}</strong>?</p><p className="form-note">{integration?'O registro e todo o histórico financeiro serão preservados. Ele deixará de aparecer nas opções de novos lançamentos e poderá ser reativado.':'A exclusão é permitida apenas para registros sem lançamentos, conciliações, importações vinculadas ou dependências. Caso contrário, será bloqueada para preservar o histórico financeiro.'}</p>{deleteFailure?<p className="form-error" role="alert">{deleteFailure}</p>:null}<footer className="dialog-actions"><button type="button" className="button button--ghost" onClick={()=>setModal(undefined)}>Cancelar</button><button type="button" className="button button--danger" disabled={busy} onClick={()=>void deleteEntity()}>{busy?'Excluindo…':'Confirmar exclusão'}</button></footer></div></DialogFrame> : null}
       {modal?.type === 'transaction' ? <DialogFrame title={modal.initial === undefined ? 'Novo lançamento' : 'Corrigir lançamento'} onClose={() => setModal(undefined)} wide><TransactionForm defaultKind={modal.kind ?? 'expense'} accounts={state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'account',row.id))} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} categoryHistory={(()=>{const active=activeEventIds(state);return state.events.filter(event=>active.has(event.id));})()} recurrenceRules={state.events.filter((event) => event.recurrenceJson !== undefined && event.status === 'planned')} {...(modal.initial === undefined ? {} : { initial: modal.initial })} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveTransaction} /></DialogFrame> : null}
       {modal?.type === 'reverse' ? <DialogFrame title="Confirmar estorno" onClose={() => setModal(undefined)}><div className="confirm-dialog"><p>O lançamento <strong>{modal.event.description}</strong> não será apagado. Uma contrapartida inversa será adicionada para preservar o histórico.</p><div className="dialog-actions"><button className="button button--ghost" onClick={() => setModal(undefined)}>Cancelar</button><button className="button button--danger" disabled={busy} onClick={() => void confirmReverse()}>{busy ? 'Estornando…' : 'Estornar lançamento'}</button></div></div></DialogFrame> : null}

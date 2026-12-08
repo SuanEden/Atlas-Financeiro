@@ -10,7 +10,7 @@ const op2='22222222-2222-4222-8222-222222222222';
 const op3='33333333-3333-4333-8333-333333333333';
 const accountMeta={name:'Conta de teste',kind:'checking' as const,availability:'free' as const};
 const categoryMeta={name:'Categoria de teste',kind:'expense' as const};
-const change=(operationId:string,expectedVersion:number,nextState:'active'|'archived',entity:'account'|'category'='account',entityId=account,metadata:import('./models').LifecycleMetadata=accountMeta):LifecycleChange=>({
+const change=(operationId:string,expectedVersion:number,nextState:'active'|'archived'|'deleted',entity:'account'|'category'='account',entityId=account,metadata:import('./models').LifecycleMetadata=accountMeta):LifecycleChange=>({
   operationId,userId:user,entity,entityId,expectedVersion,nextState,metadata,
 });
 
@@ -71,5 +71,19 @@ describe('P03 versioned entity metadata and lifecycle',()=>{
     const source:LifecycleRecord[]=[first];
     expect(()=>decideLifecycleChange(source,change(op2,0,'active'),2,true)).toThrow(LifecycleConflict);
     expect(source).toEqual([first]);
+  });
+});
+
+describe('terminal account deletion tombstone',()=>{
+  it('removes only archived accounts from selection and cannot restore them',()=>{
+    const archived=decideLifecycleChange([],change(op1,0,'archived'),1,true).record;
+    const deleted=decideLifecycleChange([archived],change(op2,1,'deleted'),2,true).record;
+    const history=incorporateLifecyclePage([archived],[deleted],user);
+    expect(currentLifecycle(history,user,'account',account).state).toBe('deleted');
+    expect(isEntitySelectable(history,user,'account',account)).toBe(false);
+    expect(()=>decideLifecycleChange(history,change(op3,2,'active'),3,true)).toThrow(/excluída/);
+    expect(()=>incorporateLifecyclePage(history,[{...change(op3,2,'active'),version:3,revision:3}],user)).toThrow(/excluída/);
+    expect(()=>decideLifecycleChange([],change(op1,0,'deleted'),1,true)).toThrow(/arquivada/);
+    expect(()=>decideLifecycleChange([archived],change(op2,1,'deleted','account',account,{...accountMeta,name:'Outro'}),2,true)).toThrow(/metadados/);
   });
 });

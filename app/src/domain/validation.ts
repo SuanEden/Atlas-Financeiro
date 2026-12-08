@@ -56,19 +56,24 @@ export function assertFinancialDataset(dataset: FinancialDataset, expectedUserId
   const lifecycleRows=dataset.entityLifecycles??[];
   if(!Array.isArray(lifecycleRows))fail('Histórico de versões inválido.');
   const operations=new Set<string>(),versions=new Map<string,number>(),revisions=new Set<number>();
+  const lifecycleStates=new Map<string,import('./models').EntityLifecycleRecord>();
   let lastRevision=0;
   for(const row of lifecycleRows) {
     if(!row||typeof row!=='object')fail('Histórico de versões contém registro inválido.');
     assertEntityId(row.operationId,'Operação de versão');assertEntityId(row.userId,'Proprietário da versão');assertEntityId(row.entityId,'Entidade versionada');
     if(row.userId!==expectedUserId)fail('O histórico de versões pertence a outro proprietário.');
     if(row.entity!=='account'&&row.entity!=='category')fail('Tipo de entidade versionada inválido.');
-    if(row.nextState!=='active'&&row.nextState!=='archived')fail('Estado de entidade inválido.');
+    if(row.nextState!=='active'&&row.nextState!=='archived'&&row.nextState!=='deleted')fail('Estado de entidade inválido.');
     if(!Number.isSafeInteger(row.expectedVersion)||row.expectedVersion<0||!Number.isSafeInteger(row.version)||row.version<=0||row.version!==row.expectedVersion+1)fail('Sequência de versões inválida.');
     if(!Number.isSafeInteger(row.revision)||row.revision<0)fail('Revisão de versão inválida.');
     if(operations.has(row.operationId))fail('Operação de versão duplicada.');
     operations.add(row.operationId);
     const key=row.entity+':'+row.entityId,prior=versions.get(key)??0;
     if(row.expectedVersion!==prior)fail('Histórico de versões fora de sequência.');
+    const previous=lifecycleStates.get(key);
+    if(previous?.nextState==='deleted')fail('Uma conta excluída não pode ser alterada.');
+    if(row.nextState==='deleted'&&(row.entity!=='account'||previous?.nextState!=='archived'||JSON.stringify(Object.entries(previous.metadata).sort())!==JSON.stringify(Object.entries(row.metadata).sort())))fail('Exclusão exige conta arquivada com metadados preservados.');
+    lifecycleStates.set(key,row);
     versions.set(key,row.version);
     if(row.revision>0) {
       if(row.revision<=lastRevision||revisions.has(row.revision))fail('Revisões do histórico fora de ordem.');
