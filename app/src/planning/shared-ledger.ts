@@ -20,10 +20,10 @@ export function sharedLedgerCheck(row:SharedExpense,expenses:readonly FinancialE
 /** Equal split of third-party share, with leftover centavos assigned in participant order.
  * Carried credit belongs to the group; never allocate it arbitrarily to a person. */
 export function equalParticipantShares(row:SharedExpense){
- if(!row.equalSplit||!row.participants.length)return [];
+ if((!row.equalSplit&&!row.participantShares)||!row.participants.length)return [];
  const total=BigInt(row.totalCents)-BigInt(row.personalCents),n=BigInt(row.participants.length);
  return row.participants.map((participant,index)=>{
-  const expected=total/n+(BigInt(index)<total%n?1n:0n);
+  const expected=row.participantShares?BigInt(row.participantShares.find(s=>s.participant===participant)?.cents??0):total/n+(BigInt(index)<total%n?1n:0n);
   const received=row.contributions.filter(c=>c.participant===participant&&!c.canceledAt).reduce((sum,c)=>sum+BigInt(c.cents),0n);
   return {participant,expected,received,pending:expected>received?expected-received:0n};
  });

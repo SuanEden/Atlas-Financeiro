@@ -4,7 +4,7 @@ import {budgetConflict,type BudgetSyncView} from './use-budget-sync';
 import {financialMonthPeriod} from './financial-view';
 
 type Revision={categoryId:string;month:string;limitCents:string|null;recordedAt:string};
-function load(key:string):Revision[]{
+export function load(key:string):Revision[]{
  const raw=localStorage.getItem(key);if(raw===null)return [];
  const parsed:unknown=JSON.parse(raw);
  if(!Array.isArray(parsed)||parsed.some(r=>!r||typeof r.categoryId!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.month)||typeof r.recordedAt!=='string'||!(r.limitCents===null||(typeof r.limitCents==='string'&&/^[1-9]\d{0,10}$/.test(r.limitCents)))))throw new Error('Histórico de orçamento local inválido. Nenhum dado foi substituído.');

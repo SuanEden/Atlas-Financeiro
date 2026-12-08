@@ -13,3 +13,8 @@ it('divide centavos sem perda e só confere reembolsos classificados, liquidados
  expect(sharedLedgerCheck(row,[],sharedLedgerEvents(data,'u','income','2026-12-07'))).toEqual({invalidExpense:true,verifiedCents:0n,invalidCount:1});
  expect(sharedLedgerEvents(data,'other','income','2026-12-07')).toEqual([]);
 });
+
+it('aceita partes desiguais sem mudar o dinheiro recebido',()=>{
+ const row:SharedExpense={id:'s',name:'Compra',totalCents:1000,personalCents:200,participants:['A','B'],contributions:[],carriedCreditCents:0,status:'active',participantShares:[{participant:'A',cents:700},{participant:'B',cents:100}]};
+ expect(equalParticipantShares(row).map(s=>s.pending)).toEqual([700n,100n]);
+});

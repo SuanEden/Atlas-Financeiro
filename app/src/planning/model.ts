@@ -22,7 +22,7 @@ export interface Contribution { id:string; participant:string; cents:number; on:
 export interface SharedExpense {
   id:string; name:string; totalCents:number; personalCents:number;
   participants:string[]; contributions:Contribution[]; carriedCreditCents:number; status:'active'|'paused';
-  linkedExpenseId?:string; equalSplit?:boolean;
+  linkedExpenseId?:string; equalSplit?:boolean; participantShares?:{participant:string;cents:number}[];
 }
 export interface ApprovedRule {
   id:string; identifierType:'merchant_id'|'counterparty_id';
@@ -33,12 +33,14 @@ export interface AccountPreference {
   liquidity:'immediate'|'restricted'|'unknown'; usageRestriction:string;
 }
 export interface EventNecessity { eventId:string; necessity:Importance; }
+export interface NetWorthSnapshot { date:string; accountBalanceCents:string; externalAssetsCents:string; externalLiabilitiesCents:string; accountCount:number; }
 export interface FinancialPlan {
   schemaVersion:1; ownerId:string; revision:number;
   goals:Goal[]; recurrences:PlannedRecurrence[]; obligations:PlannedObligation[];
   shared:SharedExpense[]; rules:ApprovedRule[]; accountPreferences:AccountPreference[];
   /** Local note for an individual expense, not a rewrite of the ledger event. */
   eventNecessities?:EventNecessity[];
+  netWorthSnapshots?:NetWorthSnapshot[];
 }
 export const emptyPlan=(ownerId:string):FinancialPlan=>({
   schemaVersion:1,ownerId,revision:0,goals:[],recurrences:[],obligations:[],
@@ -143,6 +145,10 @@ export function validatePlan(input:unknown,ownerId?:string):asserts input is Fin
     if(row.equalSplit!==undefined&&typeof row.equalSplit!=='boolean')throw new TypeError('Rateio inválido.');
     if(row.equalSplit&&row.participants.length===0)throw new TypeError('Rateio sem participantes.');
     if(row.linkedExpenseId!==undefined){if(!uuid(row.linkedExpenseId)||linkedExpenses.has(row.linkedExpenseId))throw new TypeError('Despesa já vinculada ou inválida.');linkedExpenses.add(row.linkedExpenseId);}
+    if(row.participantShares!==undefined){
+      const shares=arrayOf(row.participantShares,'Rateios personalizados',50);
+      if(row.equalSplit||shares.length!==row.participants.length||new Set(shares.map(s=>s.participant)).size!==shares.length||shares.some(s=>typeof s.participant!=='string'||!(row.participants as unknown[]).includes(s.participant)||!validMoney(s.cents))||shares.reduce((n,s)=>n+BigInt(Number(s.cents)),0n)!==BigInt(Number(row.totalCents)-Number(row.personalCents)))throw new TypeError('Rateio personalizado deve distribuir exatamente a parte de terceiros.');
+    }
     const contributions=arrayOf(row.contributions,'Contribuições');
     for(const c of contributions){
       if(!uuid(c.id)||typeof c.participant!=='string'||!row.participants.includes(c.participant)||
@@ -169,6 +175,9 @@ export function validatePlan(input:unknown,ownerId?:string):asserts input is Fin
   if(new Set(prefs.map(row=>row.accountId)).size!==prefs.length)throw new TypeError('Preferências de conta duplicadas.');
   for(const row of needs){if(!uuid(row.eventId)||!['essential','important','optional'].includes(String(row.necessity)))throw new TypeError('Necessidade individual inválida.');}
   if(new Set(needs.map(row=>row.eventId)).size!==needs.length)throw new TypeError('Necessidade individual duplicada.');
+  const snapshots=input.netWorthSnapshots===undefined?[]:arrayOf(input.netWorthSnapshots,'Histórico patrimonial');
+  if(new Set(snapshots.map(r=>r.date)).size!==snapshots.length)throw new TypeError('Data patrimonial duplicada.');
+  for(const s of snapshots){nullableDate(s.date,'Data patrimonial');if(s.date===null||typeof s.date!=='string'||typeof s.accountBalanceCents!=='string'||! /^(0|-?[1-9]\d{0,17})$/.test(s.accountBalanceCents)||typeof s.externalAssetsCents!=='string'||! /^(0|[1-9]\d{0,17})$/.test(s.externalAssetsCents)||typeof s.externalLiabilitiesCents!=='string'||! /^(0|[1-9]\d{0,17})$/.test(s.externalLiabilitiesCents)||!Number.isSafeInteger(s.accountCount)||Number(s.accountCount)<1)throw new TypeError('Posição patrimonial inválida.');}
 }
 export function sumGoalAllocations(goal:Goal):number {
   return goal.allocations.reduce((sum,x)=>sum+(x.canceledAt?0:x.cents),0);
@@ -214,6 +223,7 @@ export function mergeImportedPlan(current:FinancialPlan,imported:FinancialPlan):
     obligations:unique(current.obligations,imported.obligations),
     shared:unique(current.shared,imported.shared),rules:unique(current.rules,imported.rules),
     accountPreferences:[...prefs.values()],
+    netWorthSnapshots:unique((current.netWorthSnapshots??[]).map(r=>({...r,id:r.date})),(imported.netWorthSnapshots??[]).map(r=>({...r,id:r.date}))).map(({id:_id,...r})=>r),
     eventNecessities:(()=>{const map=new Map((current.eventNecessities??[]).map(row=>[row.eventId,row]));for(const row of imported.eventNecessities??[]){const existing=map.get(row.eventId);if(existing&&existing.necessity!==row.necessity)throw new TypeError('Classificações de necessidade conflitantes.');map.set(row.eventId,row);}return [...map.values()];})()
   };
   validatePlan(merged,current.ownerId);

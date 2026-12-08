@@ -78,3 +78,13 @@ it('preserva vínculos opcionais e rejeita reutilização de uma despesa ou reem
  expect(()=>validatePlan({...plan,shared:[item,{...item,id:'sh2'}]})).toThrow(/vinculada/);
  expect(()=>validatePlan({...plan,shared:[item,{...item,id:'sh2',linkedExpenseId:'other'}]})).toThrow(/vinculado/);
 });
+
+it('valida rateio personalizado e preserva posições patrimoniais em importação',()=>{
+ const row:SharedExpense={id:'sh',name:'Compra',totalCents:1000,personalCents:400,participants:['A','B'],contributions:[],carriedCreditCents:0,status:'active',participantShares:[{participant:'A',cents:500},{participant:'B',cents:100}]};
+ const snap={date:'2026-12-07',accountBalanceCents:'10000',externalAssetsCents:'2000',externalLiabilitiesCents:'3000',accountCount:2};
+ const p={...emptyPlan(owner),shared:[row],netWorthSnapshots:[snap]};
+ expect(()=>validatePlan(p)).not.toThrow();
+ expect(()=>validatePlan({...p,shared:[{...row,participantShares:[{participant:'A',cents:1},{participant:'B',cents:100}]}]})).toThrow(/Rateio/);
+ expect(()=>validatePlan({...p,netWorthSnapshots:[snap,snap]})).toThrow(/duplicada/);
+ expect(mergeImportedPlan(emptyPlan(owner),p).netWorthSnapshots).toEqual([snap]);
+});
