@@ -7,7 +7,7 @@
 type Env=(name:string)=>string|undefined;
 type Options={env:Env;fetch?:typeof fetch;now?:()=>number};
 const origin='https://suaneden.github.io';
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type','Vary':'Origin'};
+const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin'};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
 const validDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -69,14 +69,20 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
  }
  return async(req:Request):Promise<Response>=>{
   const from=req.headers.get('Origin');
+  // Preflight never accesses credentials, Auth, Pluggy or financial data.
+  // Return the single canonical allowed origin even for an unrecognized caller;
+  // browsers with any other origin still cannot read or send the actual request.
+  if(req.method==='OPTIONS'){
+   if(from&&from!==origin)console.warn('atlas-pluggy: preflight origin mismatch');
+   return new Response(null,{status:204,headers:cors});
+  }
   if(from&&from!==origin)return reply(403,{error:'Origem não autorizada.'});
-  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(req.method!=='GET'&&req.method!=='POST')return reply(405,{error:'Método não permitido.'});
   try{
    const token=/^Bearer (\S+)$/.exec(req.headers.get('Authorization')??'')?.[1];
    if(!token)return reply(403,{error:'Acesso não autorizado.'});
    const c=config(env);
-   if(!c)return reply(503,{error:'Integração bancária não configurada.'});
+   if(!c){console.warn('atlas-pluggy: configuration invalid',JSON.stringify({ownerConfigured:!!env('ATLAS_PLUGGY_OWNER_ID'),itemsConfigured:!!env('ATLAS_PLUGGY_ITEM_IDS'),clientConfigured:!!env('PLUGGY_CLIENT_ID'),secretConfigured:!!env('PLUGGY_CLIENT_SECRET')}));return reply(503,{error:'Integração bancária não configurada.',code:'BANK_CONFIG_INVALID'});}
    if(!await authorized(c,token))return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
    const resource=q.get('resource'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
