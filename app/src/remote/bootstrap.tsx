@@ -27,6 +27,6 @@ export default function RemoteBootstrap() {
   const [result]=useState(()=>{
     try {runtime??=createRuntime();return {controller:runtime};}catch{return {controller:undefined};}
   });
-  if(!result.controller)return <main className="access-page"><h1>Atlas Financeiro</h1><p role="alert">A configuração de integração não pôde ser validada. O acesso aos dados permanece bloqueado. Confira o ambiente aprovado.</p></main>;
+  if(!result.controller)return <main className="access-page"><h1>NEXO Bank</h1><p role="alert">A configuração de integração não pôde ser validada. O acesso aos dados permanece bloqueado. Confira o ambiente aprovado.</p></main>;
   return <RemoteApp controller={result.controller} />;
 }

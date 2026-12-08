@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Atlas Financeiro">
-  <rect width="512" height="512" rx="112" fill="#0d2b22"/>
-  <path d="M151 369 235 135h45l82 234h-54l-17-54h-72l-18 54h-50Zm82-99h44l-21-72-23 72Z" fill="#fff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NEXO Bank">
+<defs><linearGradient id="ribbon" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#c4ff00"/><stop offset=".52" stop-color="#87cf00"/><stop offset="1" stop-color="#b4ff00"/></linearGradient><linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4e7900"/><stop offset="1" stop-color="#a6ff00"/></linearGradient><linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b8ff00"/><stop offset="1" stop-color="#608d00"/></linearGradient></defs>
+<rect width="512" height="512" fill="#0E0E10"/>
+<g transform="translate(-35.45 -20.95) scale(1.45)">
+<path d="M83 236 Q83 230 89 216 L113 151 Q124 123 151 123 L170 123 Q177 123 184 131 L247 192 L265 140 Q269 127 280 127 H300 Q323 127 318 150 L292 226 Q280 259 252 259 H236 Q229 259 222 252 L160 191 L140 245 Q135 258 126 258 H101 Q82 258 83 236Z" fill="url(#ribbon)"/>
+<path d="M89 216 Q117 183 143 184 Q153 184 160 191 L140 245 Q135 258 126 258 H101 Q82 258 83 236Z" fill="url(#fold)"/>
+<path d="M247 192 L265 140 Q269 127 280 127 H300 Q323 127 318 150 L309 177 Q276 206 247 192Z" fill="url(#right)"/>
+</g></svg>

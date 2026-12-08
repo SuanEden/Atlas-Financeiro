@@ -13,7 +13,7 @@ test('logo abre diálogo de compartilhamento com URL oficial, QR local e cópia'
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
   await expect(page.locator('.topbar .device-status')).toHaveCount(0);
-  const brand = page.getByRole('button', { name: 'Compartilhar Atlas Financeiro', exact: true });
+  const brand = page.getByRole('button', { name: 'Compartilhar NEXO Bank', exact: true });
   await expect(brand).toBeVisible();
   await brand.click();
   const dialog = page.getByRole('dialog', { name: 'Compartilhar' });
@@ -21,7 +21,7 @@ test('logo abre diálogo de compartilhamento com URL oficial, QR local e cópia'
   const input = dialog.getByRole('textbox', { name: 'Endereço para compartilhar' });
   await expect(input).toHaveValue('https://suaneden.github.io/Atlas-Financeiro/');
   await expect(input).toHaveAttribute('readonly', '');
-  await expect(dialog.getByRole('img', { name: 'QR Code para abrir Atlas Financeiro' })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'QR Code para abrir NEXO Bank' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Copiar link' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Link copiado.');
   expect(await page.evaluate(() => sessionStorage.getItem('atlas-share-test'))).toBe('https://suaneden.github.io/Atlas-Financeiro/');
@@ -30,7 +30,7 @@ test('logo abre diálogo de compartilhamento com URL oficial, QR local e cópia'
   await expect(brand).toBeFocused();
   await page.getByRole('button', { name: 'Usar tema claro' }).click();
   await brand.click();
-  await expect(dialog.getByRole('img', { name: 'QR Code para abrir Atlas Financeiro' })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'QR Code para abrir NEXO Bank' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect(external).toEqual([]);
@@ -44,7 +44,7 @@ test('sem clipboard, mantém link selecionável e orienta a cópia manual', asyn
     Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Compartilhar Atlas Financeiro', exact: true }).click();
+  await page.getByRole('button', { name: 'Compartilhar NEXO Bank', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Compartilhar' });
   await dialog.getByRole('button', { name: 'Copiar link' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Selecione e copie o link acima.');
