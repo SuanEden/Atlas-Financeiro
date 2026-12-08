@@ -41,6 +41,8 @@ import { AccountForm, AccountReconciliationForm, CategoryForm, DialogFrame, Meta
 import { AccountsView, BackupView, CategoriesView, Dashboard, MovementsView, PlanningView, type PlanningSection, type Page } from './ui/Views';
 import { NexoTasksLink } from './ui/NexoTasksLink';
 import { ShareDialog } from './ui/ShareDialog';
+import {TemporaryCleanupPanel} from './ui/TemporaryCleanupPanel';
+import type {CleanupProtection} from './ui/temporary-cleanup';
 import {activeEventIds} from './ui/financial-view';
 import { useLocalFinance } from './ui/use-local-finance';
 import type { PlanningCloudPort } from './planning/cloud-model';
@@ -69,7 +71,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
   return <FinancialWorkspace finance={useLocalFinance()} bankPanel={bankPanel} />;
 }
 
-export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetSync,liabilitySync,assetSync,planningCloud,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
+export function FinancialWorkspace({finance,sessionControls,sessionManagement,budgetSync,liabilitySync,assetSync,planningCloud,readCleanupProtection,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;readCleanupProtection?:()=>Promise<CleanupProtection>;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
   const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>(()=>{const view=new URLSearchParams(location.search).get('view');return view==='backup'?'backup':view==='banks'&&integration?'banks':'dashboard';});
   const [planningEntry,setPlanningEntry]=useState<{section:PlanningSection;backup:boolean}>({section:'overview',backup:false});
@@ -247,6 +249,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
                 {sessionControls ?? <div className="cloud-hub-local"><HardDrive size={20}/><div><strong>Dados armazenados neste dispositivo</strong><p>A sincronização remota não está ativa. Você ainda pode exportar e restaurar cópias locais abaixo.</p></div></div>}
               </section>
               <section className="cloud-hub-section" aria-label="Diagnóstico do aplicativo"><DiagnosticsPanel key={userId+':'+String(serverId)} owner={userId} readState={readState} integration={integration} testMode={testMode} disabled={busy||syncing}/></section>
+              {integration&&exportJson&&readCleanupProtection?<TemporaryCleanupPanel key={userId} owner={userId} context={context} readState={readState} readProtection={readCleanupProtection} execute={execute} archive={(kind,id)=>modifyEntity('delete',kind,id)} exportJson={exportJson} disabled={!entityManagementEnabled||busy||syncing}/>:null}
               <section className="cloud-hub-section cloud-hub-section--backup" aria-label="Backup e recuperação">
                 <BackupView {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionManagement={sessionManagement} testMode={testMode} integration={integration} {...(serverId?{serverId}:{})} {...(exportJson?{exportJson}:{})} {...(importJson?{importJson}:{})} onRecover={recover} busy={busy} readState={readState} state={state} userId={userId} today={today} />
               </section>

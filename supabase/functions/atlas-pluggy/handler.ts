@@ -7,10 +7,11 @@
 type Env=(name:string)=>string|undefined;
 type Options={env:Env;fetch?:typeof fetch;now?:()=>number};
 const origin='https://suaneden.github.io';
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin'};
+const allowedOrigins=new Set([origin,'https://atlas-financeiro-nine.vercel.app']);
+const cors={'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin'};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(v);
 const validDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+
 function config(env:Env){
  const owner=env('ATLAS_PLUGGY_OWNER_ID');
  const items=(env('ATLAS_PLUGGY_ITEM_IDS')??'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
@@ -69,14 +70,11 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
  }
  return async(req:Request):Promise<Response>=>{
   const from=req.headers.get('Origin');
-  // Preflight never accesses credentials, Auth, Pluggy or financial data.
-  // Return the single canonical allowed origin even for an unrecognized caller;
-  // browsers with any other origin still cannot read or send the actual request.
-  if(req.method==='OPTIONS'){
-   if(from&&from!==origin)console.warn('atlas-pluggy: preflight origin mismatch');
-   return new Response(null,{status:204,headers:cors});
-  }
-  if(from&&from!==origin)return reply(403,{error:'Origem não autorizada.'});
+  const permitted=from===null||allowedOrigins.has(from);
+  const headers={...cors,...(permitted?{'Access-Control-Allow-Origin':from??origin}:{})};
+  const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  if(!permitted)return reply(403,{error:'Origem não autorizada.'});
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(req.method!=='GET'&&req.method!=='POST')return reply(405,{error:'Método não permitido.'});
   try{
    const token=/^Bearer (\S+)$/.exec(req.headers.get('Authorization')??'')?.[1];
