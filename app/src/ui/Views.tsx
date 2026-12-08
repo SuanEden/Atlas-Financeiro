@@ -356,8 +356,8 @@ function MovementHistoryArticle({
   </article>;
 }
 
-export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync}:{
-  investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
+export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel}:{
+  importPanel?:ReactNode;investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
   onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
 }) {
@@ -367,6 +367,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   return <div className="page-content">
     <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+    {importPanel}
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
     {archivedCount>0?<div className="section-heading"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button></div>:null}
