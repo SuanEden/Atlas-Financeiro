@@ -1,0 +1,2 @@
+# Reclassificação sem estorno — candidata
+Mantém os eventos e lançamentos originais imutáveis. Projeção local por usuário e servidor, com troca individual e em grupo. Não enviar para produção antes de validar compatibilidade com relatórios, sincronização, backup e recuperação, inclusive alterações posteriores de categoria e estornos. Não modifica vínculos bancários.
