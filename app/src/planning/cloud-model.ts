@@ -38,7 +38,7 @@ const equal=(x:unknown,y:unknown)=>JSON.stringify(canonical(x))===JSON.stringify
 
 /** Top-level revision is local to each browser and is not a conflict signal. */
 export function samePlanContent(a:FinancialPlan,b:FinancialPlan):boolean {
-  const normalized=(p:FinancialPlan)=>({...p,revision:0,eventNecessities:p.eventNecessities??[]});
+  const normalized=(p:FinancialPlan)=>({...p,revision:0,eventNecessities:p.eventNecessities??[],netWorthSnapshots:p.netWorthSnapshots??[]});
   return equal(normalized(a),normalized(b));
 }
 
@@ -83,6 +83,7 @@ export function mergePlanningThreeWay(
     rules:records('regras',x=>x.id,original.rules,local.rules,theirs.rules),
     accountPreferences:records('preferências',x=>x.accountId,original.accountPreferences,local.accountPreferences,theirs.accountPreferences),
     eventNecessities:records('necessidades',x=>x.eventId,original.eventNecessities??[],local.eventNecessities??[],theirs.eventNecessities??[]),
+    netWorthSnapshots:records('patrimônio',x=>x.date,original.netWorthSnapshots??[],local.netWorthSnapshots??[],theirs.netWorthSnapshots??[]),
   };
   validatePlan(merged,ownerId);
   return merged;
