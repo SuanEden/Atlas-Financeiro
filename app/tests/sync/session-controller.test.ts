@@ -211,3 +211,10 @@ describe('recuperação I3 não concede autenticação nem escrita remota',()=>{
     expect(other.getSnapshot().session.canView).toBe(false);
   });
 });
+
+it('compartilha apenas consultas bancárias simultâneas idênticas; nova tentativa continua independente',async()=>{
+ const f=await setup();let finish!:(value:unknown)=>void;const pending=new Promise(resolve=>{finish=resolve;});const read=vi.fn().mockReturnValueOnce(pending).mockResolvedValue({results:[]});f.auth.readBank=read;
+ const first=f.controller.readBank('connections'),second=f.controller.readBank('connections');expect(read).toHaveBeenCalledTimes(1);finish({results:[]});expect(await first).toEqual(await second);
+ await f.controller.readBank('connections');expect(read).toHaveBeenCalledTimes(2);
+ await Promise.all([f.controller.readBank('accounts','a'),f.controller.readBank('accounts','b')]);expect(read).toHaveBeenCalledTimes(4);
+});
