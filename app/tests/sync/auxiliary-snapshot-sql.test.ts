@@ -34,3 +34,17 @@ describe('snapshots auxiliares privados e versionados',()=>{
   await server.db.exec('set role anon');try{await expect(server.db.query("select api.auxiliary_snapshot_list('asset_positions')")).rejects.toThrow(/permission denied/);}finally{await server.db.exec('reset role');}
  });
 });
+
+it('recusa metadados de ativo inválidos antes de consultar a conta',async()=>{
+ const owner=await server.user(),row={id:crypto.randomUUID(),accountId:crypto.randomUUID(),symbol:'TEST',quantityMicros:'1000000',costPriceMicros:'1000000',marketPriceMicros:'1200000',quoteDate:'2026-12-07'};
+ await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{...row,metadata:{assetClass:'wrong',liquidity:'term',maturityDate:null}}])).rejects.toThrow(/Invalid asset metadata/);
+ await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{...row,metadata:{assetClass:'fixed_income',liquidity:'term',maturityDate:'2026-02-30'}}])).rejects.toThrow(/Invalid asset maturity/);
+ await expect(append(owner,'asset_positions','0',crypto.randomUUID(),[{...row,metadata:{assetClass:'fixed_income',liquidity:'term',maturityDate:'2026-12-20'}}])).rejects.toThrow(/Investment account not found/);
+});
+it('protege datas patrimoniais de cliente antigo',async()=>{
+ const owner=await server.user();
+ const plan={schemaVersion:1,ownerId:owner,revision:1,goals:[],recurrences:[],obligations:[],shared:[],rules:[],accountPreferences:[],netWorthSnapshots:[{date:'2026-12-07',accountBalanceCents:'10000',externalAssetsCents:'0',externalLiabilitiesCents:'0',accountCount:1}]};
+ await server.asUser(owner,()=>server.db.query('select api.planning_compare_swap($1,$2::jsonb)',[0,JSON.stringify(plan)]));
+ const {netWorthSnapshots:_history,...legacy}=plan;
+ await expect(server.asUser(owner,()=>server.db.query('select api.planning_compare_swap($1,$2::jsonb)',[1,JSON.stringify(legacy)]))).rejects.toThrow(/Net worth history/);
+});
