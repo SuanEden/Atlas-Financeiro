@@ -20,8 +20,8 @@ export function removeArchivedAccounts(state:FinancialDataset,owner:string,ids:r
  const next=new Map(prior.map(r=>[(r.kind??'account')+':'+r.id,r]));
  for(const id of ids){
   const account=(kind==='category'?state.categories:state.accounts).find(a=>a.id===id&&a.userId===owner);
-  const life=currentLifecycle(state.entityLifecycles??[],owner,'account',id);
-  if(!account||life.state!=='archived'||life.version<1)throw new Error('Uma conta não está mais arquivada. Atualize a lista antes de excluir.');
+  const life=currentLifecycle(state.entityLifecycles??[],owner,kind,id);
+  if(!account||life.state!=='archived'||life.version<1)throw new Error('Um registro não está mais arquivado. Atualize a lista antes de excluir.');
   next.set(kind+':'+id,{id,archiveVersion:life.version,...(kind==='category'?{kind}:{})});
  }
  return validateRemovedAccounts([...next.values()]);
