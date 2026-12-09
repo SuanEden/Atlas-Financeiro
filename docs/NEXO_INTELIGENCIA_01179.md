@@ -1,0 +1,2 @@
+# Inteligência NEXO — v0.11.79
+Central no início e extrato, padrões por expressão normalizada, escopo de conta e direção, revisão explícita individual/em lote, conflitos exigem escolha. Reutiliza classificação local e alocação append-only de faturas manuais. Pagamentos conectados seguem a conferência existente, não se presume novo abatimento. O fluxo bruto de caixa continua intacto; não há dedução geral das compras de cartão em relatórios. Regras locais, sem envio automático a gestor. Nenhum dado real alterado.

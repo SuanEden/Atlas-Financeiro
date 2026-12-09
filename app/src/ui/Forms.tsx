@@ -1,3 +1,4 @@
+import {NexoMonthField} from './NexoMonthField';
 import {canRememberPattern,findPattern,patternKey,readPatterns,removePattern,type CategoryPattern} from '../application/category-patterns';
 import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
@@ -341,14 +342,14 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
         {recurrenceRuleId === '' ? <label className="check-field"><input type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} /> Repetir mensalmente</label> : null}
         {recurring ? <div className="recurrence-fields">
           <div className="form-grid">
-            <label>Início da regra<input type="month" value={recurrenceStartMonth} onChange={(event) => setRecurrenceStartMonth(event.target.value)} /></label>
+            <NexoMonthField label="Início da regra" value={recurrenceStartMonth||today.slice(0,7)} onChange={setRecurrenceStartMonth}/>
             <NexoDateField label={<>Data exata de início <span className="field-hint">se conhecida</span></>} value={recurrenceStartDate} onChange={setRecurrenceStartDate}/>
-            <label>Próxima competência<input type="month" value={recurrenceNextMonth} onChange={(event) => setRecurrenceNextMonth(event.target.value)} /></label>
+            <NexoMonthField label="Próxima competência" value={recurrenceNextMonth||today.slice(0,7)} onChange={setRecurrenceNextMonth}/>
             <label>Dia do vencimento <span className="field-hint">em branco se desconhecido</span><input type="number" min="1" max="31" value={recurrenceDueDay} onChange={(event) => setRecurrenceDueDay(event.target.value)} placeholder="Não informado" /></label>
             <label>Necessidade<NexoSelect value={recurrenceNecessity} onChange={(event) => setRecurrenceNecessity(event.target.value as MonthlyRecurrenceRule['necessity'])}><option value="unknown">Não classificada</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></NexoSelect></label>
             {kind === 'income' ? <label>Base do valor<NexoSelect value={recurrenceAmountBasis} onChange={(event) => setRecurrenceAmountBasis(event.target.value as MonthlyRecurrenceRule['amountBasis'])}><option value="fixed">Valor de caixa / líquido</option><option value="gross">Salário bruto (não soma ao caixa projetado)</option></NexoSelect></label> : null}
             <label>Primeira ocorrência<NexoSelect value={firstOccurrence} onChange={(event) => setFirstOccurrence(event.target.value as MonthlyRecurrenceRule['firstOccurrence'])}><option value="normal">Valor integral</option><option value="prorated_unknown">Proporcional ainda desconhecido</option></NexoSelect></label>
-            {firstOccurrence === 'prorated_unknown' ? <label>Mês da primeira ocorrência<input type="month" value={firstOccurrenceMonth} onChange={(event) => setFirstOccurrenceMonth(event.target.value)} /></label> : null}
+            {firstOccurrence === 'prorated_unknown' ? <NexoMonthField label="Mês da primeira ocorrência" value={firstOccurrenceMonth||today.slice(0,7)} onChange={setFirstOccurrenceMonth}/> : null}
             <label>Situação da regra<NexoSelect value={recurrenceStatus} onChange={(event) => setRecurrenceStatus(event.target.value as MonthlyRecurrenceRule['status'])}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="ended">Encerrada</option></NexoSelect></label>
           </div>
           <p className="form-note">A regra cria previsões mensais. Nenhuma ocorrência é marcada como paga automaticamente. Se o dia não for informado, a previsão fica apenas no mês.</p>
