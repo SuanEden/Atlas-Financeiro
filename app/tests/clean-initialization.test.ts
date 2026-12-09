@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import {buildCleanSeed,rehearseCleanSeed} from '../src/application/clean-seed';
 import {describe,expect,it} from 'vitest';
 import {jsonDigest} from '../src/sync/protocol';
