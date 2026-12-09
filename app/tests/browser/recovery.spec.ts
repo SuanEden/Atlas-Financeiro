@@ -23,8 +23,12 @@ async function exported(page: Page) {
 }
 
 async function selectFile(page: Page, json: string) {
-  if(await page.locator('.data-action--import:not([open]) > summary').count())await page.locator('.data-action--import > summary').click();
-  await page.getByLabel('Arquivo JSON de I2').setInputFiles({ name: 'synthetic-i2.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  const panel = page.locator('.data-action--import');
+  await expect(panel).toBeVisible();
+  if (await panel.getAttribute('open') === null) await panel.locator('summary').click();
+  const input = panel.getByLabel('Arquivo JSON de I2');
+  await expect(input).toBeVisible();
+  await input.setInputFiles({ name: 'synthetic-i2.json', mimeType: 'application/json', buffer: Buffer.from(json) });
 }
 
 test('exportação I2 é recuperada em perfil novo com IDs, histórico e pendências; repetição não duplica', async ({ page, browser }, info) => {

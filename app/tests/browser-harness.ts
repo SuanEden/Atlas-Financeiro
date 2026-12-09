@@ -148,3 +148,25 @@ export async function proveNativeRollback() {
     reopened.close();
   }
 }
+
+export async function seedBankRefundStatement() {
+  const owner = localStorage.getItem(LOCAL_OWNER_KEY)!;
+  const accountId = crypto.randomUUID();
+  const store = createLocalFinancialStore(owner);
+  try {
+    const events = [
+      {id: crypto.randomUUID(), kind: 'expense' as const, description: 'Compra sintética no débito', amountCents: 1590n, competenceDate: '2026-01-31'},
+      {id: crypto.randomUUID(), kind: 'income' as const, description: 'Estorno bancário sintético', amountCents: 600n, competenceDate: '2026-02-01'},
+    ].map(event => ({...event, userId: owner, accountId, status: 'confirmed' as const, certainty: 'confirmed' as const, source: 'manual' as const}));
+    const settlements = events.map(event => ({id: crypto.randomUUID(), userId: owner, eventId: event.id,
+      amountCents: event.amountCents, paymentDate: event.competenceDate, settlementDate: event.competenceDate}));
+    await store.appendAggregate({
+      accounts: [{id: accountId, userId: owner, name: 'Conta sintética', kind: 'checking', availability: 'free'}],
+      categories: [], events, settlements,
+      postings: settlements.map((settlement, index) => ({id: crypto.randomUUID(), userId: owner, accountId,
+        settlementId: settlement.id, amountCents: index === 0 ? -settlement.amountCents : settlement.amountCents})),
+    });
+  } finally {
+    store.close();
+  }
+}

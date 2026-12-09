@@ -1,3 +1,4 @@
+import {organizationStorageEntries} from './organization-backup';
 import {validateBudgetBackup} from './budget-sync';
 import {assertEntityId,sumCents} from '../domain';
 import type {FinancialPlan} from '../planning/model';
@@ -40,6 +41,7 @@ export async function prepareRecovery(json:string,owner:string,server:string){
   assertEntityId(row.categoryId);
  }
  storage.setItem('atlas:budget-draft:v1:'+encodeURIComponent(server)+':'+owner,JSON.stringify(local.localHistory));
+ if(s.organization){for(const [key,value] of organizationStorageEntries(JSON.parse(s.organization),server+':'+owner))storage.setItem(key,value);}
  const cloud=s.budget?await validateBudgetBackup(s.budget,owner,server):null;
  const categoryIds=new Set(state.categories.map(c=>c.id));
  const missingBudgetReferences=[...local.localHistory,...(cloud?.confirmed??[]),...(cloud?.pending??[]),...(cloud?.dismissed??[])].filter(row=>!categoryIds.has(row.categoryId)).length;

@@ -95,6 +95,9 @@ it('persiste todos os módulos presentes, inclusive orçamentos, obrigações e 
  const {BudgetStore}=await import('../src/application/budget-sync');
  const {emptyPlan}=await import('../src/planning/model');
  const {readPlanning}=await import('../src/planning/store');
+ const {collectOrganizationBackup}=await import('../src/application/organization-backup');
+ const organization=collectOrganizationBackup({getItem:key=>key.startsWith('nexo:removed-accounts:v1:')
+  ? JSON.stringify([{id:crypto.randomUUID(),archiveVersion:1}]) : null},server+':'+owner);
  const obligations=new LiabilityStore(owner,server),budget=new BudgetStore(owner,server);
  const card={id:crypto.randomUUID(),kind:'card',name:'Cartão sintético',limitCents:'10000',closingDay:5,dueDay:12};
  const liability={format:'atlas-liabilities-local',version:1,ownerId:owner,serverId:server,records:[card]};
@@ -105,9 +108,9 @@ it('persiste todos os módulos presentes, inclusive orçamentos, obrigações e 
  const plan={...emptyPlan(owner),revision:4,goals:[{id:crypto.randomUUID(),name:'Meta sintética',targetCents:10000,deadline:null,priority:'high',status:'active',allocations:[]}]};
  try{
   const before=await exportSyncBackup(active,server);
-  const raw=await createBackupPackage(owner,server,{finance:before,liabilities:JSON.stringify({...liability,integritySha256:await jsonDigest(liability)}),budget:JSON.stringify({...cloud,integritySha256:await jsonDigest(cloud)}),localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:[{categoryId:revision.categoryId,month:revision.month,limitCents:'4000',recordedAt:revision.recordedAt}]}),bankReconciliations:JSON.stringify({...bank,integritySha256:await jsonDigest(bank)}),assets:'[]',billPayments:'[]',planning:JSON.stringify(plan)});
+  const raw=await createBackupPackage(owner,server,{finance:before,liabilities:JSON.stringify({...liability,integritySha256:await jsonDigest(liability)}),budget:JSON.stringify({...cloud,integritySha256:await jsonDigest(cloud)}),localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:[{categoryId:revision.categoryId,month:revision.month,limitCents:'4000',recordedAt:revision.recordedAt}]}),bankReconciliations:JSON.stringify({...bank,integritySha256:await jsonDigest(bank)}),assets:'[]',billPayments:'[]',planning:JSON.stringify(plan),organization:JSON.stringify(organization)});
   const result=await verifyRecoveryPersistence(raw,owner,server);
-  expect(result).toMatchObject({liabilities:1,cloudBudgets:2,localBudgets:1,planning:true,missingBudgetReferences:3,persistedModules:['finance','liabilities','budget','planning','localBudget','bankReconciliations','assets','billPayments']});
+  expect(result).toMatchObject({liabilities:1,cloudBudgets:2,localBudgets:1,planning:true,missingBudgetReferences:3,persistedModules:['finance','liabilities','budget','planning','localBudget','bankReconciliations','assets','billPayments','organization']});
   expect(await obligations.read()).toEqual([]);expect(await budget.read()).toEqual({confirmed:null,pending:[],dismissed:[]});expect(await readPlanning(owner)).toEqual(emptyPlan(owner));
   expect(JSON.parse(await exportSyncBackup(active,server)).integritySha256).toBe(JSON.parse(before).integritySha256);
   expect((await Dexie.getDatabaseNames()).some(n=>n.startsWith('atlas-financeiro:recovery-lab:'))).toBe(false);

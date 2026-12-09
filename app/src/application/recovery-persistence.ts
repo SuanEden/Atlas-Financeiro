@@ -72,6 +72,7 @@ export async function verifyRecoveryPersistence(json:string,owner:string,server:
   const order=(rows:{key:string;value:string}[])=>rows.sort((a,b)=>a.key.localeCompare(b.key));
   if(await jsonDigest(order(actual))!==await jsonDigest(order(expected)))throw new Error('Módulos auxiliares temporários divergentes.');
   persistedModules.push('localBudget','bankReconciliations','assets','billPayments');
+  if(sections.organization)persistedModules.push('organization');
  }finally{auxiliary.close();await Dexie.delete(name);}
  return {...summary,persistedModules};
 }

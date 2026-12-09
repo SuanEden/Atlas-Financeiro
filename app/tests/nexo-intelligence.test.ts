@@ -20,6 +20,14 @@ describe('Inteligência NEXO',()=>{
   expect(result.matches.map(m=>[m.event.id,m.categoryIds])).toEqual([[trip.id,[category]],[eats.id,[category,food]]]);
   expect(result.review.map(e=>e.id)).toEqual([outside.id]);expect(state.events[0]?.categoryId).toBeUndefined();
  });
+ it('preserva a regra existente quando outra categoria é proposta para a mesma expressão', () => {
+  const original = rule('uber');
+  const rows = [original];
+  expect(upsertKeywordRule(rows, rule(' Uber '))).toEqual(rows);
+  expect(() => upsertKeywordRule(rows, rule('UBER', food))).toThrow('Já existe um padrão');
+  expect(rows).toEqual([original]);
+  expect(upsertKeywordRule(rows, {...original, categoryId: food})).toEqual([{...original, categoryId: food}]);
+ });
  it('confirma pagamento parcial de fatura manual e não permite duplicação',()=>{
   const payment=expense('Pagamento de fatura'),state=makeState([payment]);
   const card:Card={id:id(),kind:'card',name:'Nubank',limitCents:'300000',closingDay:25,dueDay:10};
@@ -36,3 +44,11 @@ describe('Inteligência NEXO',()=>{
 });
 
 it('sugere no lançamento novo, sem classificar estorno ou fatura',()=>{const state=makeState([]),rules=[rule('uber'),rule('uber eats',food)];expect(keywordCategoryIds(rules,'Uber Eats','expense',account,state.categories)).toEqual([category,food]);expect(keywordCategoryIds(rules,'Pagamento de fatura Uber','expense',account,state.categories)).toEqual([]);expect(keywordCategoryIds(rules,'Estorno Uber','expense',account,state.categories)).toEqual([]);});
+
+it('preserva a regra desativada sem sugerir categorias em lançamentos novos ou existentes', () => {
+ const state = makeState([expense('Uber Trip')]);
+ const disabled = {...rule('uber'), disabled: true as const};
+ expect(upsertKeywordRule([], disabled)).toEqual([disabled]);
+ expect(keywordCandidates(state, owner, [disabled]).matches).toEqual([]);
+ expect(keywordCategoryIds([disabled], 'Uber Trip', 'expense', account, state.categories)).toEqual([]);
+});

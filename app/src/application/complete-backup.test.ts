@@ -26,3 +26,22 @@ it('package v2 includes validated owner-scoped planning while v1 remains compati
  await expect(inspectBackupPackage(await createBackupPackage(owner,'test',{...sections,planning:planning.replace(owner,crypto.randomUUID())}),owner,'test')).rejects.toThrow();
  expect(JSON.parse(await createBackupPackage(owner,'test',sections)).version).toBe(1);
 });
+
+it('package v3 preserves organization data and rejects an invalid section', async () => {
+ const {collectOrganizationBackup, organizationStorageEntries} = await import('./organization-backup');
+ const owner = crypto.randomUUID();
+ const scope = 'local:' + owner;
+ const refund = {refundId: crypto.randomUUID(), expenseId: crypto.randomUUID()};
+ const data = collectOrganizationBackup({
+  getItem: key => key === 'nexo:bank-refunds:v1:' + scope ? JSON.stringify([refund]) : null,
+ }, scope);
+ const planning = JSON.stringify({schemaVersion:1,ownerId:owner,revision:0,goals:[],recurrences:[],obligations:[],shared:[],rules:[],accountPreferences:[]});
+ const sections = {finance:'{}',liabilities:'{}',budget:null,localBudget:'{}',bankReconciliations:'{}',assets:'[]',billPayments:'[]',planning,organization:JSON.stringify(data)};
+ const backup = await createBackupPackage(owner,'local',sections);
+ expect(JSON.parse(backup).version).toBe(3);
+ const decoded = await inspectBackupPackage(backup,owner,'local');
+ expect(organizationStorageEntries(JSON.parse(decoded.organization!),scope))
+  .toContainEqual(['nexo:bank-refunds:v1:' + scope, JSON.stringify([refund])]);
+ const invalid = await createBackupPackage(owner,'local',{...sections,organization:'{}'});
+ await expect(inspectBackupPackage(invalid,owner,'local')).rejects.toThrow('Seção de organização financeira inválida.');
+});
