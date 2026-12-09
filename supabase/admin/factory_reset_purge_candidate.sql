@@ -4,9 +4,14 @@ create table atlas_security.factory_reset_requests(
  user_id uuid primary key references auth.users(id) on delete restrict,
  fence_id uuid not null unique,
  backup_digest text not null check(backup_digest ~ '^[0-9a-f]{64}$'),
+ bank_revocation_started_at timestamptz,
  bank_verified_at timestamptz,
  bank_item_count integer check(bank_item_count between 0 and 50),
  completed_at timestamptz,
+ next_generation uuid unique,
+ check ((completed_at is null)=(next_generation is null)),
+ check (next_generation is null or next_generation<>fence_id),
+ check (bank_verified_at is null or bank_revocation_started_at is not null),
  check ((bank_verified_at is null)=(bank_item_count is null)),
  check (completed_at is null or bank_verified_at is not null)
 );
@@ -53,13 +58,25 @@ begin
  if coalesce((select revision from atlas_private.sync_heads where user_id=p_owner),0) is distinct from p_expected_revision then raise exception 'RESET_BACKUP_REVISION_CHANGED';end if;
  insert into atlas_security.factory_reset_requests(user_id,fence_id,backup_digest) values(p_owner,p_fence,p_digest);
 end $$;
+-- Once revocation may have started, an abort must never reopen the old workspace.
+-- Serialize with abort and purge on the owner's fence before the first external DELETE.
+create function atlas_private.factory_reset_begin_bank_revocation(p_owner uuid,p_fence uuid) returns void
+language plpgsql security invoker set search_path=pg_catalog as $
+begin
+ if current_user<>'postgres' or session_user<>'postgres' then raise exception 'ADMIN_REQUIRED' using errcode='42501';end if;
+ perform 1 from atlas_security.recovery_fences where user_id=p_owner and fence_id=p_fence for update;
+ if not found then raise exception 'RESET_REQUEST_MISMATCH';end if;
+ update atlas_security.factory_reset_requests r set bank_revocation_started_at=coalesce(r.bank_revocation_started_at,clock_timestamp())
+ where r.user_id=p_owner and r.fence_id=p_fence and r.completed_at is null;
+ if not found then raise exception 'RESET_REQUEST_MISMATCH';end if;
+end $;
 -- Administrative evidence boundary: only a trusted operator may record this,
 -- after independently confirming all configured provider items are absent.
 create function atlas_private.factory_reset_confirm_bank_revocation(p_owner uuid,p_fence uuid,p_verified integer,p_total integer) returns void
 language plpgsql security invoker set search_path=pg_catalog as $$
 begin
  if current_user<>'postgres' or session_user<>'postgres' or p_verified is null or p_total is null or p_verified<>p_total or p_total not between 0 and 50 then raise exception 'BANK_REVOCATION_UNCONFIRMED';end if;
- update atlas_security.factory_reset_requests r set bank_verified_at=clock_timestamp(),bank_item_count=p_total where r.user_id=p_owner and r.fence_id=p_fence and r.completed_at is null and exists(select 1 from atlas_security.recovery_fences f where f.user_id=p_owner and f.fence_id=p_fence and f.candidate_digest=r.backup_digest);
+ update atlas_security.factory_reset_requests r set bank_verified_at=clock_timestamp(),bank_item_count=p_total where r.user_id=p_owner and r.fence_id=p_fence and r.completed_at is null and r.bank_revocation_started_at is not null and exists(select 1 from atlas_security.recovery_fences f where f.user_id=p_owner and f.fence_id=p_fence and f.candidate_digest=r.backup_digest);
  if not found then raise exception 'RESET_REQUEST_MISMATCH';end if;
 end $$;
 create function atlas_private.factory_reset_purge(p_owner uuid,p_fence uuid) returns jsonb
@@ -86,7 +103,7 @@ begin
   if n<>0 then raise exception 'RESET_NONEMPTY_TABLE: %',t;end if;
  end loop;
  perform set_config('atlas.factory_reset_owner','',true);
- update atlas_security.factory_reset_requests set completed_at=clock_timestamp() where user_id=p_owner and fence_id=p_fence;
+ update atlas_security.factory_reset_requests set completed_at=clock_timestamp(),next_generation=gen_random_uuid() where user_id=p_owner and fence_id=p_fence;
  -- Deliberately retain freeze. A separate generation-aware protocol must activate
  -- a new workspace; legacy clients must never be unfrozen after a purge.
  return result;
@@ -94,24 +111,29 @@ end $$;
 create or replace function atlas_private.abort_recovery_preparation(p_owner uuid,p_fence uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog as $$
 begin
- if exists(select 1 from atlas_security.factory_reset_requests where user_id=p_owner and fence_id=p_fence and bank_verified_at is not null) then raise exception 'RESET_CANNOT_ABORT_AFTER_BANK_REVOCATION';end if;
+ if current_user<>'postgres' or session_user<>'postgres' then raise exception 'ADMIN_REQUIRED' using errcode='42501';end if;
+ perform 1 from atlas_security.recovery_fences where user_id=p_owner and fence_id=p_fence for update;
+ if not found then raise exception 'RECOVERY_FENCE_MISMATCH' using errcode='22023';end if;
+ if exists(select 1 from atlas_security.factory_reset_requests where user_id=p_owner and fence_id=p_fence and bank_revocation_started_at is not null) then raise exception 'RESET_CANNOT_ABORT_AFTER_BANK_REVOCATION';end if;
  delete from atlas_security.factory_reset_requests where user_id=p_owner and fence_id=p_fence;
  update atlas_security.recovery_fences set fence_id=null,candidate_digest=null,started_at=null where user_id=p_owner and fence_id=p_fence;
  if not found then raise exception 'RECOVERY_FENCE_MISMATCH' using errcode='22023';end if;
 end $$;
-revoke all on function atlas_private.factory_reset_prepare(uuid,uuid,text,bigint),atlas_private.factory_reset_confirm_bank_revocation(uuid,uuid,integer,integer),atlas_private.factory_reset_purge(uuid,uuid) from public,anon,authenticated;
+revoke all on function atlas_private.factory_reset_prepare(uuid,uuid,text,bigint),atlas_private.factory_reset_begin_bank_revocation(uuid,uuid),atlas_private.factory_reset_confirm_bank_revocation(uuid,uuid,integer,integer),atlas_private.factory_reset_purge(uuid,uuid) from public,anon,authenticated;
 
 -- Only own status, never backup digests or provider details, is visible to clients.
-grant select(user_id,fence_id,bank_verified_at,completed_at) on atlas_security.factory_reset_requests to authenticated;
+grant select(user_id,fence_id,bank_revocation_started_at,bank_verified_at,completed_at,next_generation) on atlas_security.factory_reset_requests to authenticated;
 create policy factory_reset_own_status on atlas_security.factory_reset_requests for select to authenticated
  using(user_id=(select auth.uid()) and exists(select 1 from atlas_security.app_access a where a.user_id=(select auth.uid()) and a.active));
 create or replace function api.i3_readiness() returns jsonb
 language plpgsql security invoker set search_path=pg_catalog as $$
-declare frozen boolean; pending boolean; bank_disabled boolean;
+declare frozen boolean; pending boolean; bank_disabled boolean; bank_started boolean; staged_generation uuid;
 begin
  if auth.uid() is null or not exists(select 1 from atlas_security.app_access a where a.user_id=auth.uid() and a.active) then raise exception 'Access denied' using errcode='42501';end if;
  select exists(select 1 from atlas_security.recovery_fences where user_id=auth.uid() and fence_id is not null) into frozen;
  select exists(select 1 from atlas_security.factory_reset_requests r join atlas_security.recovery_fences f using(user_id) where r.user_id=auth.uid() and r.fence_id=f.fence_id and r.completed_at is null) into pending;
  select exists(select 1 from atlas_security.factory_reset_requests where user_id=auth.uid() and bank_verified_at is not null) into bank_disabled;
- return jsonb_build_object('protocolVersion',1,'financialSchemaVersion',4,'financialWritesEnabled',not frozen and coalesce((select writes_enabled from atlas_security.integration_control where id),false),'localProtocolAvailable',true,'recoveryFrozen',frozen,'factoryResetPending',pending,'bankConnectionsDisabled',bank_disabled);
+ select exists(select 1 from atlas_security.factory_reset_requests r join atlas_security.recovery_fences f using(user_id) where r.user_id=auth.uid() and r.fence_id=f.fence_id and r.bank_revocation_started_at is not null and r.completed_at is null) into bank_started;
+ select next_generation into staged_generation from atlas_security.factory_reset_requests where user_id=auth.uid() and completed_at is not null;
+ return jsonb_build_object('protocolVersion',1,'financialSchemaVersion',4,'financialWritesEnabled',not frozen and coalesce((select writes_enabled from atlas_security.integration_control where id),false),'localProtocolAvailable',true,'recoveryFrozen',frozen,'factoryResetPending',pending,'bankConnectionsDisabled',bank_disabled,'bankRevocationStarted',bank_started,'stagedFactoryGeneration',staged_generation);
 end $$;

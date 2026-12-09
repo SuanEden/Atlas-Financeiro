@@ -4,13 +4,13 @@ import {createPluggyHandler} from '../../supabase/functions/atlas-pluggy/handler
 const owner='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',account='33333333-3333-4333-8333-333333333333',foreign='44444444-4444-4444-8444-444444444444';
 const envBase:Record<string,string>={ATLAS_PLUGGY_OWNER_ID:owner,ATLAS_PLUGGY_ITEM_IDS:item,SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_synthetic',PLUGGY_CLIENT_ID:'test-only',PLUGGY_CLIENT_SECRET:'synthetic-secret'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string;frozen?:boolean;factoryResetPending?:boolean;bankDisabled?:boolean;deleteStatus?:number;stayAfterDelete?:boolean;itemMissing?:boolean}={}){
+function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string;frozen?:boolean;factoryResetPending?:boolean;bankRevocationStarted?:boolean;bankDisabled?:boolean;deleteStatus?:number;stayAfterDelete?:boolean;itemMissing?:boolean}={}){
  const calls:{url:URL;method:string;headers:Headers;body:BodyInit|null|undefined}[]=[];let deleted=options.itemMissing===true;
  const request=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=new URL(input instanceof Request?input.url:input.toString()),method=init?.method??'GET';
   calls.push({url,method,headers:new Headers(init?.headers),body:init?.body});
   if(url.pathname==='/auth/v1/user')return json({id:options.user??owner,email_confirmed_at:'2026-01-01',identities:[{provider:'google'}]});
-  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false,recoveryFrozen:options.frozen??false,bankConnectionsDisabled:options.bankDisabled??false,factoryResetPending:options.factoryResetPending??options.frozen??false});
+  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false,recoveryFrozen:options.frozen??false,bankConnectionsDisabled:options.bankDisabled??false,factoryResetPending:options.factoryResetPending??options.frozen??false,bankRevocationStarted:options.bankRevocationStarted??options.frozen??false});
   if(url.pathname==='/rest/v1/rpc/pluggy_claim_refresh')return json(options.claim??true,options.claimStatus??200);
   if(url.hostname==='api.pluggy.ai'){
    if(url.pathname==='/auth')return json({apiKey:'synthetic-upstream-key'});
@@ -116,7 +116,7 @@ it('rejeita chaves administrativas mesmo quando estiverem na variável pública'
 const disconnectHeaders={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io','Content-Type':'application/json'};
 const disconnectBody=JSON.stringify({confirmation:'DESCONECTAR TODOS OS BANCOS'});
 it('não desconecta sem freeze administrativo, confirmação explícita e proprietário autorizado',async()=>{
- for(const [s,body] of [[setup(),disconnectBody],[setup({frozen:true,factoryResetPending:false}),disconnectBody],[setup({frozen:true,user:foreign}),disconnectBody],[setup({frozen:true}),'{}']] as const){
+ for(const [s,body] of [[setup(),disconnectBody],[setup({frozen:true,factoryResetPending:false}),disconnectBody],[setup({frozen:true,bankRevocationStarted:false}),disconnectBody],[setup({frozen:true,user:foreign}),disconnectBody],[setup({frozen:true}),'{}']] as const){
   expect((await s.call('resource=disconnect-all','POST',disconnectHeaders,body)).status).toBeGreaterThanOrEqual(400);
   expect(s.upstream()).toHaveLength(0);
  }

@@ -72,9 +72,9 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
   if(user.id?.toLowerCase()!==c.owner||!user.email_confirmed_at||!user.identities?.some(i=>i.provider==='google'))return null;
   const access=await rpc(c,token,'i3_readiness',{});
   if(!access.ok)return null;
-  const readiness=await access.json() as {protocolVersion?:unknown;financialSchemaVersion?:unknown;financialWritesEnabled?:unknown;recoveryFrozen?:unknown;bankConnectionsDisabled?:unknown;factoryResetPending?:unknown};
-  if(readiness.protocolVersion!==1||![2,3,4].includes(readiness.financialSchemaVersion as number)||typeof readiness.financialWritesEnabled!=='boolean'||(readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||(readiness.bankConnectionsDisabled!==undefined&&typeof readiness.bankConnectionsDisabled!=='boolean')||(readiness.factoryResetPending!==undefined&&typeof readiness.factoryResetPending!=='boolean')||(readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))return null;
-  return {frozen:readiness.recoveryFrozen===true,bankDisabled:readiness.bankConnectionsDisabled===true,factoryResetPending:readiness.factoryResetPending===true};
+  const readiness=await access.json() as {protocolVersion?:unknown;financialSchemaVersion?:unknown;financialWritesEnabled?:unknown;recoveryFrozen?:unknown;bankConnectionsDisabled?:unknown;factoryResetPending?:unknown;bankRevocationStarted?:unknown};
+  if(readiness.protocolVersion!==1||![2,3,4].includes(readiness.financialSchemaVersion as number)||typeof readiness.financialWritesEnabled!=='boolean'||(readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||(readiness.bankConnectionsDisabled!==undefined&&typeof readiness.bankConnectionsDisabled!=='boolean')||(readiness.factoryResetPending!==undefined&&typeof readiness.factoryResetPending!=='boolean')||(readiness.bankRevocationStarted!==undefined&&typeof readiness.bankRevocationStarted!=='boolean')||(readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))return null;
+  return {frozen:readiness.recoveryFrozen===true,bankDisabled:readiness.bankConnectionsDisabled===true,factoryResetPending:readiness.factoryResetPending===true,bankRevocationStarted:readiness.bankRevocationStarted===true};
  }
  async function ownsAccount(c:Config,id:string){
   const r=await request('https://api.pluggy.ai/accounts/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(12000)});
@@ -105,7 +105,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    // or refresh may continue while factory reset is prepared or bank access disabled.
    if(resource==='disconnect-all'){
     if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
-    if(!access.frozen||!access.factoryResetPending)return reply(403,{error:'Desconexão exige uma restauração de fábrica preparada pelo administrador.'});
+    if(!access.frozen||!access.factoryResetPending||!access.bankRevocationStarted)return reply(403,{error:'Desconexão exige uma restauração de fábrica preparada pelo administrador.'});
     if(req.headers.get('Content-Type')?.split(';')[0]?.trim()!=='application/json')return reply(400,{error:'Confirmação inválida.'});
     const raw=await req.text();
     if(raw.length>256)return reply(400,{error:'Confirmação inválida.'});
