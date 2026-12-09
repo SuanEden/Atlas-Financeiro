@@ -100,3 +100,18 @@ begin
  if not found then raise exception 'RECOVERY_FENCE_MISMATCH' using errcode='22023';end if;
 end $$;
 revoke all on function atlas_private.factory_reset_prepare(uuid,uuid,text,bigint),atlas_private.factory_reset_confirm_bank_revocation(uuid,uuid,integer,integer),atlas_private.factory_reset_purge(uuid,uuid) from public,anon,authenticated;
+
+-- Only own status, never backup digests or provider details, is visible to clients.
+grant select(user_id,fence_id,bank_verified_at,completed_at) on atlas_security.factory_reset_requests to authenticated;
+create policy factory_reset_own_status on atlas_security.factory_reset_requests for select to authenticated
+ using(user_id=(select auth.uid()) and exists(select 1 from atlas_security.app_access a where a.user_id=(select auth.uid()) and a.active));
+create or replace function api.i3_readiness() returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare frozen boolean; pending boolean; bank_disabled boolean;
+begin
+ if auth.uid() is null or not exists(select 1 from atlas_security.app_access a where a.user_id=auth.uid() and a.active) then raise exception 'Access denied' using errcode='42501';end if;
+ select exists(select 1 from atlas_security.recovery_fences where user_id=auth.uid() and fence_id is not null) into frozen;
+ select exists(select 1 from atlas_security.factory_reset_requests r join atlas_security.recovery_fences f using(user_id) where r.user_id=auth.uid() and r.fence_id=f.fence_id and r.completed_at is null) into pending;
+ select exists(select 1 from atlas_security.factory_reset_requests where user_id=auth.uid() and bank_verified_at is not null) into bank_disabled;
+ return jsonb_build_object('protocolVersion',1,'financialSchemaVersion',4,'financialWritesEnabled',not frozen and coalesce((select writes_enabled from atlas_security.integration_control where id),false),'localProtocolAvailable',true,'recoveryFrozen',frozen,'factoryResetPending',pending,'bankConnectionsDisabled',bank_disabled);
+end $$;
