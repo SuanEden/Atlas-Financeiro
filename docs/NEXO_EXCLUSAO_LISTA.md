@@ -1,0 +1,2 @@
+# Exclusão de contas da lista — v0.11.75
+Exclusão de apresentação local, por conta ou em lote, vinculada à versão de arquivamento. Não altera saldo, conta original, eventos, conciliações ou vínculos. Não é exclusão física/terminal sincronizada; não libera o nome de contas para reimportação. Possível restaurar a lista sem reativar contas. PR #82 permanece como proposta para exclusão terminal no servidor.
