@@ -83,7 +83,6 @@ export function AccountForm({ today, busy, onCancel, onSave, initialKind = 'chec
       if (name.trim().length === 0) throw new TypeError('Informe o nome da conta.');
       const cents = openingBalance.trim() === '' ? undefined : parseBRL(openingBalance);
       // The origin may be unknown; the command records this uncertainty explicitly.
-      if(keywordEnabled&&(!categoryId||!patternContext||recurring||!validKeyword(keyword)||!containsPhrase(description,keyword)))throw new Error('Escolha uma palavra específica da descrição e uma categoria.');
       await onSave({
         name,
         kind,
@@ -301,6 +300,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
         firstOccurrence, ...(firstOccurrenceMonth === '' ? {} : { firstOccurrenceMonth }),
       }) : undefined;
       if (recurrenceRuleId !== '' && recurring) throw new TypeError('Desative o modelo antes de vincular uma ocorrência.');
+      if(keywordEnabled&&(!categoryId||!patternContext||recurring||!validKeyword(keyword)||!containsPhrase(description,keyword)))throw new Error('Escolha uma palavra específica da descrição e uma categoria.');
       await onSave({
         kind,
         amountCents,
