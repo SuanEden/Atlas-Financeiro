@@ -1,16 +1,18 @@
+import {rehearseCleanSeed} from '../application/clean-seed';
 import {useRef,useState} from 'react';
 import {inspectCleanInitialization,MAX_INITIALIZATION_BYTES,type InitializationPreview} from '../application/clean-initialization';
 import {formatBRL} from '../domain';
-export function CleanInitializationPanel({disabled=false}:{disabled?:boolean}){
+export function CleanInitializationPanel({disabled=false,owner}:{disabled?:boolean;owner:string}){
  const [preview,setPreview]=useState<InitializationPreview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const sequence=useRef(0);
+ const sequence=useRef(0);const [source,setSource]=useState(''),[result,setResult]=useState('');
  async function choose(file:File|undefined){
-  const id=++sequence.current;setPreview(null);setError('');setBusy(false);if(!file)return;
+  const id=++sequence.current;setPreview(null);setSource('');setResult('');setError('');setBusy(false);if(!file)return;
   setBusy(true);
-  try{if(file.size>MAX_INITIALIZATION_BYTES)throw new Error('Manifesto excede 1 MiB.');const result=await inspectCleanInitialization(await file.text());if(id===sequence.current)setPreview(result);}
+  try{if(file.size>MAX_INITIALIZATION_BYTES)throw new Error('Manifesto excede 1 MiB.');const raw=await file.text();const result=await inspectCleanInitialization(raw);if(id===sequence.current){setPreview(result);setSource(raw);}}
   catch(e){if(id===sequence.current)setError(e instanceof Error?e.message:'Manifesto inválido.');}
   finally{if(id===sequence.current)setBusy(false);}
  }
+ async function rehearse(){if(!source||busy||disabled)return;setBusy(true);setResult('');setError('');try{const r=await rehearseCleanSeed(source,owner);setResult('Geração temporária vazia conferida e reaberta: '+r.accounts+' contas, '+r.categories+' categorias, '+r.goals+' metas, '+r.recurrences+' recorrências, '+r.events+' lançamentos e '+r.pending+' pendências. '+r.provisionalBudgets+' limites continuam provisórios, sem mês definido. Nenhuma base ativa foi alterada.');}catch(e){setError(e instanceof Error?e.message:'Falha no ensaio.');}finally{setBusy(false);}}
  return <section className="scope-panel" aria-labelledby="clean-initialization-title">
   <h3 id="clean-initialization-title">Conferência da configuração inicial</h3>
   <p className="form-note">Selecione o manifesto de configuração inicial, não o backup histórico. Esta conferência é local e não envia, apaga ou cadastra registros.</p>
@@ -20,6 +22,8 @@ export function CleanInitializationPanel({disabled=false}:{disabled?:boolean}){
   {preview?<div><p role="status">Integridade e estrutura dos cadastros conferidas. Nenhum dado foi alterado.</p><div className="forecast-grid">
   <div><span>Contas</span><strong>{preview.accounts}</strong></div><div><span>Categorias</span><strong>{preview.categories}</strong></div><div><span>Metas</span><strong>{preview.goals}</strong></div><div><span>Recorrências ativas</span><strong>{preview.activeRecurrences}</strong></div><div><span>Recorrências em rascunho</span><strong>{preview.draftRecurrences}</strong></div><div><span>Despesas recorrentes</span><strong>{formatBRL(BigInt(preview.recurringCents))}</strong></div><div><span>Limites provisórios</span><strong>{formatBRL(BigInt(preview.budgetCents))}</strong></div></div>
   <details><summary>Conferir nomes dos cadastros</summary><p>Contas: {preview.accountNames.join(', ')}</p><p>Metas: {preview.goalNames.join(', ')}</p><p>Recorrências: {preview.recurrenceNames.join(', ')}</p><p>Categorias: {preview.categoryNames.join(', ')}</p></details></div>:null}
+  {preview?<button className="button button--secondary" type="button" disabled={busy||disabled||!source} onClick={()=>void rehearse()}>Ensaiar novos cadastros em base vazia</button>:null}
+  {result?<p role="status">{result}</p>:null}
   <p className="form-note"><strong>Reinicialização e aplicação indisponíveis nesta etapa.</strong> A troca de geração, o bloqueio de clientes antigos e a validação da base vazia ainda precisam ser implementados. Não limpe o armazenamento do navegador para tentar reiniciar a nuvem.</p>
  </section>;
 }
