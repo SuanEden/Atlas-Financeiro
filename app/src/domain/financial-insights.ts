@@ -1,3 +1,4 @@
+import {confirmedBankRefunds} from './bank-refunds';
 import {calculateAccountBalance,calculateCashTotals,calculateFinancialForecast,getAccountReconciliation} from './calculations';
 import {monthPeriod,expenseCommitments} from './decision';
 import {addMonths} from './recurrence';
@@ -69,12 +70,13 @@ export function monthlyFinancialReport(data:FinancialDataset,month:string,today:
  const cash=end<period.start?{incomeCents:0n,expenseCents:0n,resultCents:0n}:calculateCashTotals(data,{start:period.start,end});
  const events=new Map(data.events.map(e=>[e.id,e]));
  const groups=new Map<string,{name:string;incomeCents:bigint;expenseCents:bigint}>();
- let reimbursementCents=0n;
+ const refunds=confirmedBankRefunds(data);
+ let reimbursementCents=0n,bankRefundCents=0n;
  for(const s of data.settlements){
   if(s.settlementDate<period.start||s.settlementDate>end)continue;
   const e=events.get(s.eventId);if(!e||(e.kind!=='income'&&e.kind!=='expense'))continue;
   const key=e.categoryId??'uncategorized',row=groups.get(key)??{name:data.categories.find(c=>c.id===key)?.name??'Sem categoria',incomeCents:0n,expenseCents:0n};
-  const n=s.amountCents*(e.reversesEventId?-1n:1n);if(e.kind==='income'){row.incomeCents+=n;if(isReimbursementCategory(data.categories,e.categoryId,e.userId))reimbursementCents+=n;}else row.expenseCents+=n;groups.set(key,row);
+  const n=s.amountCents*(e.reversesEventId?-1n:1n);if(e.kind==='income'){row.incomeCents+=n;if(refunds.has(e.id)){bankRefundCents+=n;reimbursementCents+=n;}else if(isReimbursementCategory(data.categories,e.categoryId,e.userId))reimbursementCents+=n;}else row.expenseCents+=n;groups.set(key,row);
  }
  const elapsed=end>=period.start;
  // Historical values are reconstructed from current ledger, not a frozen snapshot.
@@ -82,7 +84,7 @@ export function monthlyFinancialReport(data:FinancialDataset,month:string,today:
  const reconciled=elapsed?data.accounts.filter(a=>{const r=getAccountReconciliation(data,a.id);return r?.certainty==='confirmed'&&r.referenceDate<=end;}):[];
  const complete=elapsed&&data.accounts.length>0&&reconciled.length===data.accounts.length;
  const investments=elapsed?investmentOverview(data,end,month):null;
- return {period,cash,reimbursementCents,incomeExcludingReimbursementsCents:cash.incomeCents-reimbursementCents,expensesNetOfReimbursementsCents:cash.expenseCents-reimbursementCents,groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),cutoff:elapsed?end:null,closedPeriod:period.end<today,reconciledAccounts:reconciled.length,accountCount:data.accounts.length,recordedBalanceCents:complete?data.accounts.reduce((sum,a)=>sum+calculateAccountBalance(data,a.id,end),0n):null,investmentBalanceCents:investments?.totalCents??null,investmentDepositsCents:investments?.depositsCents??0n,investmentWithdrawalsCents:investments?.withdrawalsCents??0n};
+ return {period,cash,reimbursementCents,bankRefundCents,incomeExcludingReimbursementsCents:cash.incomeCents-reimbursementCents,expensesNetOfReimbursementsCents:cash.expenseCents-reimbursementCents,groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),cutoff:elapsed?end:null,closedPeriod:period.end<today,reconciledAccounts:reconciled.length,accountCount:data.accounts.length,recordedBalanceCents:complete?data.accounts.reduce((sum,a)=>sum+calculateAccountBalance(data,a.id,end),0n):null,investmentBalanceCents:investments?.totalCents??null,investmentDepositsCents:investments?.depositsCents??0n,investmentWithdrawalsCents:investments?.withdrawalsCents??0n};
 }
 export function financialReportCsv(report:ReturnType<typeof monthlyFinancialReport>){
  const escape=(s:string)=>'"'+(/^[\s]*[=+\-@\t\r]/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';
