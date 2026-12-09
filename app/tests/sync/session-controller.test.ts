@@ -218,3 +218,20 @@ it('compartilha apenas consultas bancárias simultâneas idênticas; nova tentat
  await f.controller.readBank('connections');expect(read).toHaveBeenCalledTimes(2);
  await Promise.all([f.controller.readBank('accounts','a'),f.controller.readBank('accounts','b')]);expect(read).toHaveBeenCalledTimes(4);
 });
+
+it('durante a restauração suspende também recuperação, importação, associação, leitura e sincronização locais',async()=>{
+ const f=await setup();await associate(f);
+ const store=f.controller.getSnapshot().store!,before=await store.read(),pull=vi.spyOn(f.transport,'pull'),read=vi.fn(async()=>({results:[]}));f.auth.readBank=read;
+ f.identity({userId:f.owner,expiresAt:2000,writesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true,stagedFactoryGeneration:crypto.randomUUID()});
+ await f.controller.verify(false);
+ expect(f.controller.getSnapshot().session.recoveryFrozen).toBe(true);
+ await expect(f.controller.recoverBackup('{}')).rejects.toThrow();
+ await expect(f.controller.importBackupOperations('{}')).rejects.toThrow();
+ await expect(f.controller.joinExisting()).rejects.toThrow();
+ await expect(f.controller.associateEmpty()).rejects.toThrow();
+ await expect(f.controller.previewLocalSource()).rejects.toThrow();
+ await expect(f.controller.acceptRemoteConflict(crypto.randomUUID())).rejects.toThrow();
+ await expect(f.controller.readBank('connections')).rejects.toThrow();
+ expect(await f.controller.sync()).toBe('retry_later');expect(pull).not.toHaveBeenCalled();expect(read).not.toHaveBeenCalled();
+ expect(await store.read()).toEqual(before);
+});

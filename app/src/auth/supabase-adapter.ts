@@ -1,3 +1,4 @@
+import {isFactoryGeneration} from './session-policy';
 import {validateAuxiliarySnapshotResponse,type AuxiliarySnapshotModule,type AuxiliarySnapshot} from '../application/auxiliary-snapshot';
 import {validateBankReconciliations,type BankReconciliation} from '../remote/bank-reconciliation';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -10,7 +11,7 @@ import { assertEnvelope } from '../sync/protocol';
 import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
 import {validatePlan,type FinancialPlan} from '../planning/model';
 
-export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean }
+export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
   readBankReconciliations?():Promise<BankReconciliation[]>;
@@ -125,15 +126,16 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const user=data.user;
       assertEntityId(user.id);
       if(user.is_anonymous||!user.identities?.some((identity)=>identity.provider==='google')) throw new SyncFailure('access_denied','GOOGLE_IDENTITY_REQUIRED');
-      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean}>('i3_readiness');
+      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean;stagedFactoryGeneration?:string|null}>('i3_readiness');
       if(readiness.protocolVersion!==1||typeof readiness.financialWritesEnabled!=='boolean'||
          (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion)))||
          (readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||
-         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))
+         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled)||
+         (readiness.stagedFactoryGeneration!=null&&(!isFactoryGeneration(readiness.stagedFactoryGeneration)||readiness.recoveryFrozen!==true||readiness.financialWritesEnabled)))
         throw new SyncFailure('access_denied','UNSUPPORTED_SERVER');
       const session=await client.auth.getSession();
       if(session.error||!session.data.session||session.data.session.user.id!==user.id||!session.data.session.expires_at) throw new SyncFailure('login_required','SESSION_CHANGED');
-      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{})};
+      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{}),...(readiness.stagedFactoryGeneration!==undefined?{stagedFactoryGeneration:readiness.stagedFactoryGeneration}:{})};
     },
     async login() {
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});

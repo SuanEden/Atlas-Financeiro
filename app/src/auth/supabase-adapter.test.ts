@@ -207,3 +207,13 @@ it('distingue configuração do gateway de indisponibilidade temporária sem mos
  const {auth}=adapterFromClient(client,'https://synthetic.example.invalid');const fetchMock=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({code:'BANK_CONFIG_INVALID',error:'private-detail'}),{status:503})).mockResolvedValueOnce(new Response('{}',{status:503}));vi.stubGlobal('fetch',fetchMock);
  try{await expect(auth.readBank!('connections')).rejects.toThrow(/Configuração bancária incompleta/);await expect(auth.readBank!('connections')).rejects.toThrow(/temporariamente indisponível/);expect(fetchMock).toHaveBeenCalledTimes(2);}finally{vi.unstubAllGlobals();}
 });
+
+it('valida geração reservada somente em uma resposta congelada',async()=>{
+ const f=sdk(),generation=crypto.randomUUID();
+ const frozen={protocolVersion:1,financialWritesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true,stagedFactoryGeneration:generation};
+ f.rpc.mockResolvedValueOnce({data:frozen,error:null} as never);
+ expect(await f.auth.verify()).toMatchObject({stagedFactoryGeneration:generation,recoveryFrozen:true,writesEnabled:false});
+ for(const data of [{...frozen,recoveryFrozen:false},{...frozen,financialWritesEnabled:true},{...frozen,stagedFactoryGeneration:'invalid'}]){
+  f.rpc.mockResolvedValueOnce({data,error:null} as never);await expect(f.auth.verify()).rejects.toMatchObject({reason:'access_denied'});
+ }
+});
