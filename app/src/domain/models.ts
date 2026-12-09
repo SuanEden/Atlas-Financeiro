@@ -1,3 +1,4 @@
+import type {BankRefundLink} from './bank-refunds';
 import type { MoneyCents } from './money';
 
 /** Financial dates are calendar dates in America/Fortaleza, never UTC instants. */
@@ -93,6 +94,8 @@ export type EntityLifecycleRecord = {
 };
 
 export interface FinancialDataset {
+  /** Optional, local reporting projection only; never serialized into the ledger. */
+  bankRefundLinks?: BankRefundLink[];
   accounts: Account[];
   categories: Category[];
   events: FinancialEvent[];

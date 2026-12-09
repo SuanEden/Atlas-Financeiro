@@ -1,0 +1,2 @@
+# Estornos bancários — candidata v0.11.76
+Identifica créditos descritos como estorno/devolução/refund; não faz associação automática. Confirma apenas compra integral, liquidada, da mesma conta e proprietário, até 90 dias antes. Vínculo local, não altera livro-caixa e bloqueia ações de estorno técnico enquanto vinculado. Relatório líquido desconta devolução uma vez, preservando caixa bruto; orçamento por categoria e gráficos brutos não são reclassificados. Estornos parciais, sincronização e integração com backups ainda pendentes. Nenhum dado real alterado.
