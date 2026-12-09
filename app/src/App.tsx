@@ -1,4 +1,4 @@
-import {readOverrides,writeOverrides,updateOverrides,projectCategories,overridesChanged,type CategoryOverride} from './application/category-overrides';
+import {readOverrides,writeOverrides,updateOverrides,projectCategories,overridesChanged,exportCategoryOverrides,restoreCategoryOverrides,type CategoryOverride} from './application/category-overrides';
 import {ReclassifyForm} from './ui/ReclassifyForm';
 import {savePattern} from './application/category-patterns';
 import {AccountImportPanel} from './ui/AccountImportPanel';
@@ -227,6 +227,18 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     } catch { /* Keep the confirmation open; execute reports persistence errors. */ }
   }
 
+  function downloadClassificationBackup(){
+    try{const json=exportCategoryOverrides(readOverrides(localStorage,classificationScope),classificationScope);
+      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='nexo-classificacoes.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(reason){setNotice(reason instanceof Error?reason.message:'Não foi possível exportar.');}
+  }
+  async function importClassificationBackup(file:File){
+    try{if(file.size>4*1024*1024)throw new Error('Arquivo acima de 4 MiB.');const json=await file.text();
+      const work=async()=>{const raw=await readState();const rows=restoreCategoryOverrides(json,classificationScope,readOverrides(localStorage,classificationScope),raw,userId);writeOverrides(localStorage,classificationScope,rows);setClassification({scope:classificationScope,rows,error:''});window.dispatchEvent(new Event(overridesChanged));};
+      if(navigator.locks)await navigator.locks.request('nexo-category-overrides:'+classificationScope,work);else await work();
+      setNotice('Classificações importadas sem substituir registros conflitantes.');
+    }catch(reason){setNotice(reason instanceof Error?reason.message:'Não foi possível importar.');}
+  }
   async function saveReclassification(categoryId:string|null){
     if(modal?.type!=='reclassify')return;
     const ids=modal.ids;
@@ -271,7 +283,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             </div></section> : null}
             {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={displayState} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={displayState} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}
-            {page === 'movements' ? <MovementsView today={today} initialReview={reviewExpenses} integration={integration} state={displayState} classificationError={classification.error} onReclassify={ids=>setModal({type:'reclassify',ids})} onAdd={openTransaction} onEdit={(event) => {const original=state.events.find(e=>e.id===event.id);if(original)setModal({type:'transaction',initial:original});}} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
+            {page === 'movements' ? <MovementsView today={today} initialReview={reviewExpenses} integration={integration} state={displayState} classificationError={classification.error} classificationCount={classification.scope===classificationScope?classification.rows.length:0} onExportClassification={downloadClassificationBackup} onImportClassification={importClassificationBackup} onReclassify={ids=>setModal({type:'reclassify',ids})} onAdd={openTransaction} onEdit={(event) => {const original=state.events.find(e=>e.id===event.id);if(original)setModal({type:'transaction',initial:original});}} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
             {page === 'accounts' ? <AccountsView importPanel={<AccountImportPanel key={userId} accounts={state.accounts} history={state.entityLifecycles??[]} userId={userId} canRestore={integration&&entityManagementEnabled} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'investments' ? <AccountsView state={state} today={today} ownerId={userId} serverId={serverId??'local'} {...(assetSync?{assetSync}:{})} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'categories' || page === 'backup' ? <div className="mobile-settings-tabs"><button className={page === 'categories' ? 'is-active' : ''} onClick={() => setPage('categories')}>Categorias</button><button className={page === 'backup' ? 'is-active' : ''} onClick={() => setPage('backup')}>Central de dados</button></div> : null}

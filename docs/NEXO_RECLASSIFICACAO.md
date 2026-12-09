@@ -1,2 +1,2 @@
-# Reclassificação sem estorno — candidata
-Mantém os eventos e lançamentos originais imutáveis. Projeção local por usuário e servidor, com troca individual e em grupo. Não enviar para produção antes de validar compatibilidade com relatórios, sincronização, backup e recuperação, inclusive alterações posteriores de categoria e estornos. Não modifica vínculos bancários.
+# Reclassificação sem estorno — v0.11.74
+Escopo local explicitamente informado no formulário e extrato. Eventos originais, valores, lançamentos, vínculos e histórico preservados. Cópia própria exportável e importável no mesmo perfil/servidor, com validação e recusa de conflitos. Não integra o backup financeiro principal nem sincroniza entre aparelhos. A futura integração remota é uma entrega independente. Reclassificações associadas a eventos substituídos ou estornados não são projetadas.

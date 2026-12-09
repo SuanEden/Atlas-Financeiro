@@ -153,3 +153,33 @@ test('conta e categoria sem dependências podem ser editadas e excluídas com co
   await navigate(page,testInfo,'Categorias');
   await expect(page.getByText('Nenhuma categoria criada')).toBeVisible();
 });
+
+test('reclassificação local preserva valor e não cria estorno',async({page},testInfo)=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+ await page.getByLabel('Nome da conta').fill('Conta reclassificação');
+ await page.getByPlaceholder('R$ 0,00').fill('100,00');
+ await page.getByRole('button',{name:'Criar conta'}).click();
+ await navigate(page,testInfo,'Categorias');
+ await page.getByRole('button',{name:'Nova categoria'}).click();
+ await page.getByLabel('Nome').fill('Categoria de revisão');
+ await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
+ await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+ const dialog=page.getByRole('dialog');
+ await dialog.getByLabel('Valor em reais').fill('20,00');
+ await dialog.getByLabel(/Descrição/).fill('Despesa reclassificável');
+ await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+ await navigate(page,testInfo,'Movimentações');
+ const row=page.locator('.history-row').filter({has:page.getByText('Despesa reclassificável',{exact:true})});
+ await row.getByRole('button',{name:'Alterar categoria'}).click();
+ await dialog.getByRole('combobox').selectOption({label:'Categoria de revisão'});
+ await dialog.getByRole('button',{name:'Salvar classificação'}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(row).toContainText('Categoria de revisão');
+ await expect(row.locator('.movement-amount')).toContainText('R$ 20,00');
+ await expect(row.getByRole('button',{name:/Histórico de alterações/})).toHaveCount(0);
+ await page.reload();await navigate(page,testInfo,'Movimentações');
+ await expect(row).toContainText('Categoria de revisão');
+ await navigate(page,testInfo,'Início');
+ await expect(page.getByText('R$ 80,00').first()).toBeVisible();
+});
