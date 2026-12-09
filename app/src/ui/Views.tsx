@@ -398,7 +398,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
     {removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} conta(s) excluída(s) da lista neste dispositivo</summary><p className="form-note">Histórico preservado. As contas continuam arquivadas na nuvem; esta preferência não sincroniza.</p><button type="button" className="button button--secondary" disabled={!!removalError} onClick={()=>{if(window.confirm('Voltar a mostrar todas as contas excluídas da lista neste dispositivo, sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
-    {archivedCount>0?<div className="section-heading"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div>:null}
+    {archivedCount>0?<div className="nexo-archive-toolbar"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><div className="nexo-archive-actions"><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div></div>:null}
     {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
@@ -419,7 +419,8 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   </div>;
 }
 
-export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=true,integration=false,onImportLibrary,onReview,busy=false}:{
+export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=true,integration=false,onImportLibrary,onReview,busy=false,removedRows=[],removalError,onRemoveArchived,onUndoRemoval}:{
+  removedRows?:RemovedAccount[];removalError?:string;onRemoveArchived?:(ids:string[])=>void;onUndoRemoval?:()=>void;
   state:LocalFinancialState;onAdd:()=>void;onEdit?:(category:LocalFinancialState['categories'][number])=>void;
   onDelete?:(category:LocalFinancialState['categories'][number])=>void;onRestore?:(category:LocalFinancialState['categories'][number])=>void;
   canManage?:boolean;integration?:boolean;onImportLibrary?:(keys:string[])=>Promise<number>;onReview?:()=>void;busy?:boolean;
@@ -427,15 +428,18 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   const parents=new Map(state.categories.map(category=>[category.id,category.name]));
   const pending=classificationQueue(state).reduce((total,group)=>total+group.items.length,0);
   const [search,setSearch]=useState(''),[showArchived,setShowArchived]=useState(false);
-  const archivedCount=state.categories.filter(c=>!isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length;
-  const visibleCategories=state.categories.filter(c=>showArchived||isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
+  const listedCategories=state.categories.filter(c=>!isRemovedAccount(state,c.userId,c.id,removedRows,'category'));
+  const archivedCategories=listedCategories.filter(c=>!isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
+  const archivedCount=archivedCategories.length;
+  const removedCount=state.categories.length-listedCategories.length;
+  const visibleCategories=listedCategories.filter(c=>showArchived||isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
   return <div className="page-content categories-center">
     <PageHeading title="Categorias" subtitle="Organize receitas e despesas sem alterar o histórico financeiro." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova categoria</button>}/>
     <div className="forecast-grid category-summary"><MoneyStat label="Categorias ativas" value={String(state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length)}/><MoneyStat label="Subcategorias" value={String(state.categories.filter(c=>c.parentId).length)}/><MoneyStat label="Despesas sem classificação" value={String(pending)}/></div>
     {onImportLibrary?<CategoryLibrary onImport={onImportLibrary} busy={busy} state={state}/>:null}
     {onReview?<section className="category-review-link"><div><h2>Revisão de movimentações</h2><p>Confira despesas sem categoria e sugestões baseadas no histórico.</p></div><button className="button button--secondary" type="button" onClick={onReview}>Abrir revisão</button></section>:null}
     {!canManage&&integration?<p className="form-note">Editar, arquivar e reativar exigem sessão online verificada, envio autorizado e servidor V4. Confira a Central de dados.</p>:null}
-    {archivedCount>0?<button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>:null}
+    {removalError?<p role="alert">{removalError}</p>:null}{removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} categoria(s) excluída(s) da lista local</summary><button type="button" className="button button--secondary" onClick={()=>{if(window.confirm('Restaurar lista de categorias arquivadas sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}{archivedCount>0?<div className="nexo-archive-toolbar"><p className="form-note">O histórico das categorias será preservado.</p><div className="nexo-archive-actions"><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedCategories.map(c=>c.id))}>Excluir arquivadas da lista</button>:null}</div></div>:null}
     {visibleCategories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}
     {visibleCategories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{visibleCategories.filter(c=>!search.trim()||[c.name,parents.get(c.parentId??'')??''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))).map(category=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],category.userId,'category',category.id);
@@ -444,7 +448,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
         <div><h2>{category.name}</h2><p>{category.kind==='income'?'Receita':category.kind==='expense'?'Despesa':'Receita e despesa'}{category.parentId===undefined?'':` · dentro de ${parents.get(category.parentId)??'categoria'}`}{archived?' · Arquivada':''}</p></div>
         <div className="entity-card-actions">
           <button type="button" className="entity-action" disabled={!canManage||archived} onClick={()=>onEdit?.(category)}><Pencil size={15}/>Editar</button>
-          {archived?<button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(category)}><RefreshCcw size={15}/>Reativar</button>
+          {archived?<><button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(category)}><RefreshCcw size={15}/>Reativar</button>{onRemoveArchived?<button type="button" className="entity-action entity-action--danger" disabled={!!removalError} onClick={()=>onRemoveArchived([category.id])}><Trash2 size={15}/>Excluir da lista</button>:null}</>
             :<button type="button" className="entity-action entity-action--danger" disabled={!canManage} onClick={()=>onDelete?.(category)}><Trash2 size={15}/>{integration?'Arquivar':'Excluir'}</button>}
         </div>
       </article>;
@@ -452,7 +456,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   </div>;
 }
 
-export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync }: { state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
+export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
   async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem('atlas:pluggy-mappings:v1:'+userId);return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
@@ -481,7 +485,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
     </div>
     <p className="data-center-storage">Armazenamento: <strong>{testMode?'Teste isolado':integration?'Nuvem e dispositivo':'Neste dispositivo'}</strong></p>
     <section className="data-center-management" aria-labelledby="data-center-management-title">
-      <div className="section-heading"><h2 id="data-center-management-title">Gerenciamento</h2></div>
+      <div className="section-heading"><h2 id="data-center-management-title">Gerenciamento</h2></div>{accountImportPanel}
       {notice?<p role="status" className="backup-notice">{notice}</p>:null}
       {failure===undefined?null:<p className="form-error" role="alert">{failure}</p>}
       <DataAction id="export" defaultOpen={new URLSearchParams(location.search).get('view')==='backup'} icon={<Download size={22}/>} title="Exportar backup" description="Guardar uma cópia dos dados">

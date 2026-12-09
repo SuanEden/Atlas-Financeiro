@@ -1,3 +1,4 @@
+import {eligibleBankAccounts} from '../application/bank-destination';
 import { bankImportEventId, prepareUniqueBankImportCommand, previewPluggyImport, type PluggyTransaction, type BankImportCandidate, type CommandContext, type LocalCommand } from '../application';
 import type { LocalFinancialState } from '../domain';
 
@@ -185,6 +186,7 @@ export async function commitBankImportPreview(link:BankLink,candidates:BankImpor
   const previewIds=new Set(await Promise.all(candidates.map(c=>bankImportEventId(source.context.userId,c.externalKey))));
   for(const candidate of candidates){
     const current=await source.readState();
+    if(!eligibleBankAccounts(current,source.context.userId).some(a=>a.id===link.atlasAccountId))throw new Error('Conta de destino arquivada ou indisponível.');
     const id=await bankImportEventId(source.context.userId,candidate.externalKey);
     const existing=current.events.find(e=>e.id===id);
     if(existing&&existing.accountId!==link.atlasAccountId)continue;

@@ -1,0 +1,2 @@
+# v0.11.77
+Importação JSON movida para Central de dados. Arquivadas excluídas dos destinos bancários (manual e automático); histórico preservado. Categorias recebem exclusão local individual/em lote. Nome de conexão genérica usa nome único informado pela conta autorizada, sem atribuir logotipo do agregador à instituição. Logos oficiais apenas quando metadados verificáveis forem fornecidos; fallback de iniciais. Não altera conexões ou dados reais.
