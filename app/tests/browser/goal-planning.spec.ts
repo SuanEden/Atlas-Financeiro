@@ -18,10 +18,10 @@ test('metas vinculadas são o resumo principal e preservam prioridade e marcos',
  const region=page.getByRole('region',{name:'Metas financeiras',exact:true});
  await region.getByLabel('Nome da meta',{exact:true}).fill('Reserva de emergência');
  await region.getByLabel('Valor-alvo (opcional)',{exact:true}).fill('3000');
- await region.getByLabel('Prioridade',{exact:true}).selectOption('high');
+ await region.getByLabel('Prioridade da nova meta',{exact:true}).selectOption('high');
  await region.getByRole('button',{name:'Adicionar meta',exact:true}).click();
  const record=region.locator('.planning-record').filter({hasText:'Reserva de emergência'});
- await expect(record).toContainText('prioridade Alta');await expect(record).toContainText('Sem registros');await expect(record.getByLabel('Marcos da reserva de emergência')).toBeVisible();
+ await expect(record).toContainText('prioridade Alta');await expect(record).toContainText('Sem registros');await expect(record.locator('[aria-label="Marcos da reserva de emergência"]')).toBeVisible();
  await expect(region.locator('.forecast-grid').getByText('1',{exact:true})).toHaveCount(2);
  await expect(page.getByRole('heading',{name:'Histórico de metas e aportes declarados'})).not.toBeVisible();
  await record.getByText('Editar meta e prazo',{exact:true}).click();await expect(record.getByLabel('Valor-alvo (vazio se desconhecido)')).toHaveValue('3000');
