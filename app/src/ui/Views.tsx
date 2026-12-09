@@ -1,3 +1,4 @@
+import {isRemovedAccount,type RemovedAccount} from '../application/removed-accounts';
 import {canReclassify} from '../application/category-overrides';
 import { NexoSelect } from './NexoSelect';
 import {FinancialSearch} from './FinancialSearch';
@@ -364,21 +365,27 @@ function MovementHistoryArticle({
   </article>;
 }
 
-export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel}:{
+export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel,removedRows=[],removalError,onRemoveArchived,onUndoRemoval}:{
+  removedRows?:RemovedAccount[];removalError?:string;onRemoveArchived?:(ids:string[])=>void;onUndoRemoval?:()=>void;
   importPanel?:ReactNode;investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
   onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
 }) {
   const [showArchived,setShowArchived]=useState(false);
-  const allAccounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
-  const archivedCount=allAccounts.filter(a=>!isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)).length;
+  const baseAccounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
+  const allAccounts=baseAccounts.filter(a=>!isRemovedAccount(state,a.userId,a.id,removedRows));
+  const archivedAccounts=allAccounts.filter(a=>!isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
+  const archivedCount=archivedAccounts.length;
+  const removedCount=baseAccounts.length-allAccounts.length;
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   return <div className="page-content">
     <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
     {importPanel}
+    {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
+    {removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} conta(s) excluída(s) da lista neste dispositivo</summary><p className="form-note">Histórico preservado. As contas continuam arquivadas na nuvem; esta preferência não sincroniza.</p><button type="button" className="button button--secondary" disabled={!!removalError} onClick={()=>{if(window.confirm('Voltar a mostrar todas as contas excluídas da lista neste dispositivo, sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
-    {archivedCount>0?<div className="section-heading"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button></div>:null}
+    {archivedCount>0?<div className="section-heading"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div>:null}
     {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
@@ -390,7 +397,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
         {!archived&&!confirmed?<button className="text-button" onClick={()=>onReconcile(account)}>{estimated?'Confirmar saldo':'Conciliar saldo'}</button>:null}
         <div className="entity-card-actions">
           <button type="button" className="entity-action" disabled={!canManage||archived} title={archived?'Reative a conta para editar':'Editar conta'} onClick={()=>onEdit?.(account)}><Pencil size={15}/>Editar</button>
-          {archived?<button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(account)}><RefreshCcw size={15}/>Reativar</button>
+          {archived?<><button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(account)}><RefreshCcw size={15}/>Reativar</button>{onRemoveArchived?<button type="button" className="entity-action entity-action--danger" disabled={!!removalError} onClick={()=>onRemoveArchived([account.id])}><Trash2 size={15}/>Excluir da lista</button>:null}</>
             :<button type="button" className="entity-action entity-action--danger" disabled={!canManage} title={integration?'Arquivar conta e preservar histórico':'Excluir conta sem lançamentos'} onClick={()=>onDelete?.(account)}><Trash2 size={15}/>{integration?'Arquivar':'Excluir'}</button>}
         </div>
       </article>;
