@@ -11,18 +11,15 @@ import {activeEventIds,formatFinancialDate} from './financial-view';
 import {NexoSelect} from './NexoSelect';
 import {DialogFrame} from './Forms';
 import {parseBRL} from '../domain';
-export function IntelligencePanel({state,owner,server,today,onApply,onReview,onRefund,onCards,onInvoice}:{state:LocalFinancialState;owner:string;server:string;today:string;onApply:(ids:string[],categoryId:string)=>Promise<void>;onReview:()=>void;onRefund:(id:string)=>void;onCards:()=>void;onInvoice:(id:string)=>void}){
+export function IntelligencePanel({state,owner,server,today,records,onApply,onReview,onRefund,onCards,onInvoice}:{state:LocalFinancialState;owner:string;server:string;today:string;records:LiabilityRecord[];onApply:(ids:string[],categoryId:string)=>Promise<void>;onReview:()=>void;onRefund:(id:string)=>void;onCards:()=>void;onInvoice:(id:string)=>void}){
  const scope=server+':'+owner;
  const [rules,setRules]=useState<KeywordRule[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false);
- const [records,setRecords]=useState<LiabilityRecord[]>([]);
- const store=useMemo(()=>new LiabilityStore(owner,server),[owner,server]);
  useEffect(()=>{const load=()=>{try{setRules(readKeywordRules(localStorage,scope));setReady(true);}catch{setRules([]);setReady(false);setError('Não foi possível ler regras locais.');}};load();window.addEventListener('storage',load);window.addEventListener(keywordChanged,load);return()=>{window.removeEventListener('storage',load);window.removeEventListener(keywordChanged,load);};},[scope]);
- useEffect(()=>{const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError('Não foi possível ler compromissos.')} );return()=>{sub.unsubscribe();store.close();};},[store]);
  const {matches,review}=keywordCandidates(state,owner,rules);
  const active=activeEventIds(state),refunds=confirmedBankRefunds(state);
  const position=liabilityPosition(records,state,today);
  const invoices=state.events.filter(e=>e.userId===owner&&active.has(e.id)&&e.kind==='expense'&&e.status==='confirmed'&&invoiceDescription(e.description));
- const pendingInvoices=invoices.filter(e=>(position.used.get(e.id)??0n)<e.amountCents);
+ const pendingInvoices=invoices.filter(e=>(position.used.get(e.id)??0n)<e.amountCents&&!([...refunds.values()].some(x=>x.id===e.id)));
  const pendingRefunds=state.events.filter(e=>e.userId===owner&&active.has(e.id)&&looksLikeBankRefund(e)&&!refunds.has(e.id));
  const [phrase,setPhrase]=useState(''),[account,setAccount]=useState(''),[kind,setKind]=useState<'income'|'expense'>('expense'),[category,setCategory]=useState(''),[editing,setEditing]=useState('');
  const categories=state.categories.filter(c=>c.userId===owner&&(c.kind===kind||c.kind==='both')&&isEntitySelectable(state.entityLifecycles??[],owner,'category',c.id));
@@ -43,6 +40,12 @@ export function IntelligencePanel({state,owner,server,today,onApply,onReview,onR
  <details><summary>Pagamentos de fatura ({pendingInvoices.length})</summary>{pendingInvoices.slice(0,50).map(e=><div className="obligation-row" key={e.id}><span><strong>{e.description}</strong><small>{formatFinancialDate(e.competenceDate)} · {state.accounts.find(a=>a.id===e.accountId)?.name}</small></span><b>{formatBRL(e.amountCents)}</b><button type="button" className="button button--secondary" onClick={()=>onInvoice(e.id)}>Vincular fatura</button></div>)}<button type="button" className="button button--secondary" onClick={onCards}>Consultar cartões conectados e manuais</button></details>
  <details><summary>Estornos para conferir ({pendingRefunds.length})</summary>{pendingRefunds.slice(0,50).map(e=><div className="obligation-row" key={e.id}><span>{e.description}</span><b>{formatBRL(e.amountCents)}</b><button type="button" className="button button--secondary" onClick={()=>onRefund(e.id)}>Vincular estorno</button></div>)}</details>
  <button type="button" className="button button--secondary" onClick={onReview}>Abrir revisão financeira</button><p className="form-note">Regras e classificações permanecem locais. A revisão existente permite exportar para o gestor; nenhum envio automático.</p></section>;
+}
+export function useInvoiceRecords(owner:string,server:string){
+ const scope=server+':'+owner,store=useMemo(()=>new LiabilityStore(owner,server),[owner,server]);
+ const [data,setData]=useState<{scope:string;records:LiabilityRecord[];error:string}>({scope:'',records:[],error:''});
+ useEffect(()=>{const sub=liveQuery(()=>store.read()).subscribe({next:records=>setData({scope,records,error:''}),error:()=>setData({scope,records:[],error:'Não foi possível consultar faturas manuais.'})});return()=>{sub.unsubscribe();store.close();};},[store,scope]);
+ return data.scope===scope?data:{scope,records:[],error:''};
 }
 export function InvoiceLinkDialog({state,owner,server,today,eventId,readState,onClose,onCards,onSaved}:{state:LocalFinancialState;owner:string;server:string;today:string;eventId:string;readState:()=>Promise<LocalFinancialState>;onClose:()=>void;onCards:()=>void;onSaved:()=>void}){
  const store=useMemo(()=>new LiabilityStore(owner,server),[owner,server]);const [records,setRecords]=useState<LiabilityRecord[]>([]),[ready,setReady]=useState(false),[target,setTarget]=useState(''),[amount,setAmount]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');

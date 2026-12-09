@@ -222,6 +222,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 }
 
 interface MovementsProps {
+  invoiceStatuses?:Record<string,{paid:bigint;names:string[]}>;
   intelligence?:ReactNode;
   onInvoice?:(id:string)=>void;
   refundError?:string;
@@ -241,7 +242,7 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice }: MovementsProps) {
+export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const refunds=useMemo(()=>confirmedBankRefunds(state),[state]);
   const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
@@ -336,7 +337,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
             onEdit={onEdit}
             onReverse={onReverse}
             refundExpense={refunds.get(event.id)} refundCreditId={[...refunds].find(([,expense])=>expense.id===event.id)?.[0]} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})}
-            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})}
+            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]}
           />
         ))}</div>{totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null}</>
       )}
@@ -345,7 +346,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
 }
 
 function MovementHistoryArticle({
-  event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundExpense,refundCreditId,onBankRefund,onUnlinkRefund,onInvoice,
+  event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundExpense,refundCreditId,onBankRefund,onUnlinkRefund,onInvoice,invoiceStatus,
 }: {
   event: FinancialEvent;
   history: FinancialEvent[];
@@ -360,6 +361,7 @@ function MovementHistoryArticle({
   onBankRefund?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
   onInvoice?:(id:string)=>void;
+  invoiceStatus?:{paid:bigint;names:string[]}|undefined;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = `movement-history-${event.id}`;
@@ -376,9 +378,10 @@ function MovementHistoryArticle({
       ><History size={17} aria-hidden="true" /></button>
     ) : undefined} />
     <div className="nexo-movement-side">
+    {invoiceStatus&&!(refundExpense||refundCreditId)?<span className="nexo-movement-state"><InvoiceActionIcon size={16}/><span>{invoiceStatus.paid>=event.amountCents?'Pagamento de fatura vinculado':'Pagamento parcialmente vinculado'}<small>{formatBRL(invoiceStatus.paid)} · {invoiceStatus.names.join(', ')}</small></span></span>:null}
     {(refundExpense||refundCreditId)?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>Estorno confirmado<small>{refundExpense?refundExpense.description:'Compra vinculada'} · local</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
     <div className="history-actions">
-      {editable&&(refundExpense||refundCreditId)?<button className="text-button" onClick={()=>onUnlinkRefund?.(refundExpense?event.id:refundCreditId!)}><UnlinkActionIcon size={16}/>Desvincular estorno</button>:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>Vincular fatura</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
+      {editable&&(refundExpense||refundCreditId)?<button className="text-button" onClick={()=>onUnlinkRefund?.(refundExpense?event.id:refundCreditId!)}><UnlinkActionIcon size={16}/>Desvincular estorno</button>:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
     </div></div>
     {history.length > 0 ? <div id={historyId} className="movement-history" hidden={!historyOpen}>
       <ol>{history.map(previous => <li key={previous.id}>
