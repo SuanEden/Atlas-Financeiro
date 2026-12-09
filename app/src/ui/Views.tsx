@@ -1,3 +1,4 @@
+import {Tag as CategoryActionIcon,Pencil as EditActionIcon,RotateCcw as RefundActionIcon,Link2 as LinkActionIcon,Unlink2 as UnlinkActionIcon,CheckCircle2 as ConfirmedActionIcon} from 'lucide-react';
 import {looksLikeBankRefund,confirmedBankRefunds,bankRefundsInPeriod} from '../domain/bank-refunds';
 import {isRemovedAccount,type RemovedAccount} from '../application/removed-accounts';
 import {canReclassify} from '../application/category-overrides';
@@ -207,7 +208,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       </section>
 
       <div className="dashboard-columns">
-        <section aria-labelledby="accounts-title"><div className="section-heading"><h2 id="accounts-title">Contas</h2><button className="text-button" onClick={() => onNavigate('accounts')}>Ver todas</button></div>{state.accounts.length === 0 ? <CompactEmpty text="Nenhuma conta criada." /> : <div className="plain-list">{state.accounts.slice(0, 4).map((account) => <div className="account-row" key={account.id}><span className="account-icon"><WalletCards size={19} /></span><span><strong>{account.name}</strong><small>{availabilityLabels[account.availability]} · {reconciled(account.id) ? 'Saldo conciliado' : 'Saldo a conciliar'}</small></span><b>{accountBalanceLabel(state, account.id)}</b></div>)}</div>}</section>
+        <section aria-labelledby="accounts-title"><div className="section-heading"><h2 id="accounts-title">Contas</h2><button className="text-button" onClick={() => onNavigate('accounts')}>Ver todas</button></div>{!state.accounts.some(a=>isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)) ? <CompactEmpty text="Nenhuma conta ativa." /> : <div className="plain-list">{state.accounts.filter(a=>isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)).slice(0, 4).map((account) => <div className="account-row" key={account.id}><span className="account-icon"><WalletCards size={19} /></span><span><strong>{account.name}</strong><small>{availabilityLabels[account.availability]} · {reconciled(account.id) ? 'Saldo conciliado' : 'Saldo a conciliar'}</small></span><b>{accountBalanceLabel(state, account.id)}</b></div>)}</div>}</section>
         <section aria-labelledby="recent-title"><div className="section-heading"><h2 id="recent-title">Movimentações recentes</h2><button className="text-button" onClick={() => onNavigate('movements')}>Ver todas</button></div>{recent.length === 0 ? <CompactEmpty text="Nenhum lançamento realizado ou previsto." /> : <div className="plain-list">{recent.map((event) => <MovementRow event={event} state={state} key={event.id} />)}</div>}</section>
       </div>
       {state.accounts.length === 0 ? <EmptyPanel icon={<WalletCards />} title="Comece criando sua primeira conta" description="Depois, concilie o saldo atual para habilitar o saldo disponível e o saldo projetado." action="Criar minha primeira conta" onAction={onAddAccount} /> : null}
@@ -365,10 +366,11 @@ function MovementHistoryArticle({
         onClick={() => setHistoryOpen(open => !open)}
       ><History size={17} aria-hidden="true" /></button>
     ) : undefined} />
-    {(refundExpense||refundCreditId)?<p className="form-note">{refundExpense?'Estorno bancário confirmado · '+refundExpense.description:'Compra com estorno bancário confirmado'} · vínculo local</p>:editable&&looksLikeBankRefund(event)?<p className="form-note">Possível estorno bancário · confirme a compra original antes de classificar.</p>:null}
+    <div className="nexo-movement-side">
+    {(refundExpense||refundCreditId)?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>Estorno confirmado<small>{refundExpense?refundExpense.description:'Compra vinculada'} · local</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
     <div className="history-actions">
-      {editable&&(refundExpense||refundCreditId)?<button className="text-button" onClick={()=>onUnlinkRefund?.(refundExpense?event.id:refundCreditId!)}>Desvincular estorno</button>:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}>Vincular estorno</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className="text-button" onClick={()=>onReclassify([event.id])}>Alterar categoria</button>:null}<button className="text-button" onClick={() => onEdit(event)}>Editar</button><button className="text-button text-button--danger" onClick={() => onReverse(event)}>Estornar</button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
-    </div>
+      {editable&&(refundExpense||refundCreditId)?<button className="text-button" onClick={()=>onUnlinkRefund?.(refundExpense?event.id:refundCreditId!)}><UnlinkActionIcon size={16}/>Desvincular estorno</button>:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
+    </div></div>
     {history.length > 0 ? <div id={historyId} className="movement-history" hidden={!historyOpen}>
       <ol>{history.map(previous => <li key={previous.id}>
         <span><strong>{previous.reversesEventId !== undefined ? 'Estorno técnico' : previous.status === 'cancelled' ? 'Cancelamento' : 'Versão anterior'}</strong> · {previous.description}</span>
@@ -391,7 +393,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const archivedCount=archivedAccounts.length;
   const removedCount=baseAccounts.length-allAccounts.length;
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
-  return <div className="page-content">
+  return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
     <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
     {importPanel}
     {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
@@ -399,7 +401,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
     {archivedCount>0?<div className="nexo-archive-toolbar"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><div className="nexo-archive-actions"><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div></div>:null}
-    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title="Crie sua primeira conta" description="Informe apenas os dados que você deseja manter neste dispositivo." action="Criar conta" onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
+    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
       return <article className={'account-card'+(archived?' account-card--archived':'')} key={account.id}>

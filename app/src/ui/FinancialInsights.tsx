@@ -1,3 +1,4 @@
+import {NexoMonthField} from './NexoMonthField';
 import {calendarReminders} from '../application/calendar-reminders';
 import {percentLabel} from '../domain/management-kpis';
 import {useEffect,useMemo,useState} from 'react';
@@ -54,8 +55,8 @@ export function ReportPanel({state,today}:{state:LocalFinancialState;today:strin
 export function InvestmentInsights({state,today}:{state:LocalFinancialState;today:string}){
  const [month,setMonth]=useState(today.slice(0,7));
  const view=investmentOverview(state,today,month);
- return <section className="flow-section investment-insights" aria-label="Patrimônio e aportes"><div className="section-heading insight-heading"><div><p className="section-kicker">Patrimônio registrado</p><h2>Visão consolidada dos investimentos</h2></div><label>Movimentações do mês<input type="month" value={month} onChange={e=>setMonth(e.target.value||today.slice(0,7))}/></label></div>
- <div className="forecast-grid">{stat('Patrimônio atual conciliado',view.totalCents)}{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
+ return <section className="flow-section investment-insights" aria-label="Patrimônio e aportes"><div className="section-heading insight-heading"><div><p className="section-kicker">Patrimônio registrado</p><h2>Visão consolidada dos investimentos</h2></div><NexoMonthField label="Movimentações do mês" value={month} onChange={setMonth}/></div>
+ <div className="nexo-investment-hero"><span>Patrimônio atual conciliado</span><strong>{view.totalCents===null?"A conciliar":formatBRL(view.totalCents)}</strong><small>Saldo registrado · não inclui cotações declaradas</small></div><div className="forecast-grid nexo-investment-metrics">{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
  <p className="form-note">Aportes e resgates são transferências líquidas entre investimentos e demais contas. Ajustes não representam rentabilidade comprovada. As posições por ativo são controladas separadamente abaixo.</p>
  {view.totalCents!==null&&view.totalCents>0n&&view.rows.every(r=>r.balance>=0n)?<div className="investment-allocation">{view.rows.map(r=><div key={r.id}><div className="liability-toolbar"><span>{r.name}</span><b>{formatBRL(r.balance)}</b></div><progress max={10000} value={Number(r.balance*10000n/view.totalCents!)} aria-label={'Participação de '+r.name}/></div>)}</div>:null}
  </section>;

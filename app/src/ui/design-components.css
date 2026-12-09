@@ -380,3 +380,23 @@
 /* Compact account archive controls, aligned as a single action group. */
 .nexo-archive-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}.nexo-archive-toolbar p{margin:0;flex:1;min-width:150px}.nexo-archive-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nexo-archive-actions .button{min-height:40px}.nexo-bank-initials{font-size:14px;letter-spacing:.04em}.bank-import-account .nexo-bank-logo{flex-shrink:0}.bank-import-account>span:not(.nexo-bank-logo){flex:1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){.nexo-archive-toolbar{align-items:stretch;flex-direction:column}.nexo-archive-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.nexo-archive-actions .button{min-height:44px;white-space:normal}.nexo-archive-actions .button:only-child{grid-column:1/-1}}
+
+/* NEXO polish: compact actions, calm hover, contained chart content. */
+.app-shell[data-theme] .plain-list .movement-row{border-radius:10px;transition:background .15s ease,box-shadow .15s ease}
+.app-shell[data-theme] .plain-list .movement-row:hover{background:color-mix(in srgb,var(--accent) 5%,var(--surface));box-shadow:inset 2px 0 var(--accent)}
+.app-shell[data-theme] .history-row{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:8px 0;align-items:center}
+.nexo-movement-side{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:8px;min-width:0;max-width:320px}
+.nexo-movement-state{display:flex;align-items:center;gap:8px;color:var(--accent-dark);font-size:.77rem;line-height:1.3}.nexo-movement-state svg{flex:none}.nexo-movement-state span{min-width:0;overflow-wrap:anywhere}.nexo-movement-state small{display:block;font-size:.68rem;color:var(--muted);margin-top:3px}
+.app-shell[data-theme] .history-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;padding:0}
+.app-shell[data-theme] .history-actions .text-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;line-height:1.25}
+.app-shell[data-theme] .history-actions .nexo-action-quiet{color:var(--muted);width:36px;padding:0}.app-shell[data-theme] .history-actions .nexo-action-quiet:hover{color:var(--accent-dark);background:var(--accent-soft)}
+.app-shell[data-theme] .chart-visual-frame:has(.chart-pie-layout){min-height:0;overflow:auto;justify-content:flex-start;overscroll-behavior:contain;scrollbar-width:thin}
+.app-shell[data-theme] .chart-visual-frame .chart-pie-layout{flex:0 0 auto;min-height:fit-content;padding:8px 0;align-items:center}
+.app-shell[data-theme] .chart-data-details{flex:0 0 auto;position:relative;background:var(--surface);margin-top:10px;padding-top:10px}
+.app-shell[data-theme] .chart-studio-card .chart-data-scroll{max-height:140px;overflow:auto}
+.app-shell[data-theme] .nexo-investments-page .investment-insights,.app-shell[data-theme] .nexo-investments-page .asset-positions{padding:clamp(14px,2vw,24px);border:1px solid var(--line);border-radius:20px;background:var(--surface);margin-top:8px}
+.nexo-investment-hero{display:grid;gap:7px;padding:22px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:16px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 8%,var(--surface)),var(--surface));margin:16px 0}
+.nexo-investment-hero span,.nexo-investment-hero small{color:var(--muted)}.nexo-investment-hero strong{font-size:clamp(1.65rem,4vw,2.4rem);font-variant-numeric:tabular-nums}
+.nexo-investment-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nexo-investment-sync{border:1px solid var(--line);border-radius:12px;padding:12px}.nexo-investment-sync>summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+.nexo-month-field{display:grid;gap:5px;min-width:0}.nexo-month-fields{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,auto);gap:7px}
+@media(max-width:760px){.app-shell[data-theme] .history-row{grid-template-columns:minmax(0,1fr);gap:4px}.nexo-movement-side{max-width:none;align-items:flex-start;width:100%;padding:0 0 8px 0}.app-shell[data-theme] .history-actions{justify-content:flex-start;width:100%}.app-shell[data-theme] .history-actions .text-button{min-height:44px}.app-shell[data-theme] .history-actions .nexo-action-quiet{width:44px}.nexo-month-field{width:100%}.nexo-investment-hero{padding:16px}.nexo-investment-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

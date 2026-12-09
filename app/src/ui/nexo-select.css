@@ -32,3 +32,6 @@
 .app-shell[data-theme="light"] .nexo-select-trigger .nexo-select-mark:not([data-kind="transport"],[data-kind="investment"],[data-kind="card"]){--nexo-picker-mark:#E7F3E7;--nexo-picker-accent:#176B46}
 @media(max-width:760px){.nexo-select-popup .nexo-select-search input{font-size:16px}.nexo-select-trigger,.nexo-select-option{min-height:48px}}
 @media(prefers-reduced-motion:reduce){.nexo-select-chevron{transition:none}}
+
+/* Keep the search wrapper as the only focus border, including when rendered in a dialog. */
+.app-shell[data-theme] .nexo-select-popup .nexo-select-search input:focus-visible,.nexo-select-popup .nexo-select-search input:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}.nexo-select:focus-within .nexo-select-trigger,.nexo-select[data-open] .nexo-select-trigger{outline:none;border-color:var(--atlas-focus,#A6FF00);box-shadow:0 0 0 1px var(--atlas-focus,#A6FF00)}

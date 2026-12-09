@@ -243,7 +243,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
       await execute(createTransactionCommand(input, context));
     }
     let message='Lançamento salvo neste dispositivo.';
-    if(rememberPattern&&input.kind==='expense'&&input.categoryId){try{savePattern(localStorage,(serverId??'local')+':'+userId,input.description,input.categoryId);message+=' Padrão memorizado neste dispositivo.';}catch{message+=' O padrão não pôde ser salvo; o lançamento foi preservado.';}}
+    if(rememberPattern&&(input.kind==='expense'||input.kind==='income')&&input.categoryId){try{savePattern(localStorage,(serverId??'local')+':'+userId,input.description,input.categoryId,{kind:input.kind,accountId:input.accountId});message+=' Padrão memorizado neste dispositivo.';}catch{message+=' O padrão não pôde ser salvo; o lançamento foi preservado.';}}
     if(input.kind==='expense'&&!input.categoryId)message+=' Encaminhado à fila de revisão de categorias.';
     setNotice(message);
     setModal(undefined);
@@ -276,12 +276,15 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     if(navigator.locks)await navigator.locks.request('nexo-refund:'+classificationScope,work);else await work();
     setNotice(expenseId?'Estorno bancário vinculado. Nenhuma movimentação adicional foi criada.':'Vínculo de estorno removido. Movimentações preservadas.');setModal(undefined);
   }
-  async function saveReclassification(categoryId:string|null){
+  async function saveReclassification(categoryId:string|null,rememberPattern=false){
     if(modal?.type!=='reclassify')return;
     const ids=modal.ids;
     const work=async()=>{const current=await readState();const next=updateOverrides(readOverrides(localStorage,classificationScope),current,userId,ids,categoryId);writeOverrides(localStorage,classificationScope,next);setClassification({scope:classificationScope,rows:next,error:''});window.dispatchEvent(new Event(overridesChanged));};
     if(navigator.locks)await navigator.locks.request('nexo-category-overrides:'+classificationScope,work);else await work();
-    setNotice('Classificação local atualizada. Valores e histórico preservados.');setModal(undefined);
+    let message='Classificação local atualizada. Valores e histórico preservados.';
+    const event=ids.length===1?state.events.find(e=>e.id===ids[0]):undefined;
+    if(rememberPattern&&categoryId&&event&&(event.kind==='expense'||event.kind==='income')){try{savePattern(localStorage,classificationScope,event.description,categoryId,{kind:event.kind,accountId:event.accountId});message+=' Padrão memorizado para esta conta.';}catch{message+=' Classificação salva, mas o padrão não pôde ser memorizado.';}}
+    setNotice(message);setModal(undefined);
   }
   const openTransaction = () => setModal({ type: 'transaction' });
 
