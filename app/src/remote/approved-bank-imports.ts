@@ -1,3 +1,4 @@
+import {eligibleBankAccounts} from '../application/bank-destination';
 import {assertEntityId,assertIsoDate} from '../domain';
 
 import {previewLinkedBankAccount,commitBankImportPreview,type BankLink,type ImportSource} from './bank-auto-import';
@@ -38,7 +39,7 @@ export async function runApprovedBankImports(storage:Storage,owner:string,scope:
   const active=()=>canRun()&&readApprovedBankLinks(storage,owner,scope).some(r=>r.itemId===link.itemId&&r.pluggyAccountId===link.pluggyAccountId&&r.atlasAccountId===link.atlasAccountId&&r.activatedOn===link.activatedOn);
   if(!active())break;
   const state=await source.readState();
-  if(!state.accounts.some(a=>a.id===link.atlasAccountId&&a.userId===owner&&a.kind!=='investment'))throw new Error('Conta de destino indisponível. Desative ou revise a autorização.');
+  if(!eligibleBankAccounts(state,owner).some(a=>a.id===link.atlasAccountId))throw new Error('Conta de destino indisponível. Desative ou revise a autorização.');
   const guarded:ImportSource={...source,execute:async command=>{if(!active())throw new Error('Autorização de importação revogada.');await source.execute(command);}};
   const preview=await previewLinkedBankAccount(link,guarded);
   const current=await source.readState();

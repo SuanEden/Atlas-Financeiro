@@ -1,4 +1,4 @@
-export type BankConnection={id:string;name:string;imageUrl?:string};
+export type BankConnection={id:string;name:string;imageUrl?:string;accountLabel?:boolean};
 export function validateBankConnections(raw:unknown):BankConnection[]{
  if(!raw||typeof raw!=='object'||!Array.isArray((raw as {results?:unknown}).results))throw new Error('Lista de conexões inválida.');
  const rows=(raw as {results:unknown[]}).results;
@@ -49,5 +49,25 @@ export function withBankInstitution(connection:BankConnection,raw:unknown):BankC
 export async function enrichBankConnections(connections:BankConnection[],read:(id:string)=>Promise<unknown>):Promise<BankConnection[]>{
  const result:BankConnection[]=[];
  for(let i=0;i<connections.length;i+=4){result.push(...await Promise.all(connections.slice(i,i+4).map(async bank=>{try{return withBankInstitution(bank,await read(bank.id));}catch{return bank;}})));}
+ return result;
+}
+
+/** A generic MeuPluggy connector is a provider, not necessarily the institution. Use only a unique name returned by this authorized item's own accounts endpoint. */
+export async function enrichGenericBankNames(connections:BankConnection[],read:(id:string)=>Promise<unknown>):Promise<BankConnection[]>{
+ const result:BankConnection[]=[];
+ for(let i=0;i<connections.length;i+=4)result.push(...await Promise.all(connections.slice(i,i+4).map(async(bank)=>{
+  if(!/^meu\s*pluggy$/i.test(bank.name))return bank;
+  try{const raw=await read(bank.id);if(!raw||typeof raw!=='object'||!Array.isArray((raw as {results?:unknown}).results))return bank;
+   const names=new Set<string>();
+   for(const value of (raw as {results:unknown[]}).results){if(!value||typeof value!=='object')continue;const a=value as Record<string,unknown>;
+    if(a.itemId!==undefined&&(typeof a.itemId!=='string'||a.itemId.toLowerCase()!==bank.id))continue;
+    if(a.type!=='BANK'||a.currencyCode!=='BRL'||typeof a.name!=='string'||!a.name.trim()||a.name.length>80||/[\x00-\x1f\x7f]/.test(a.name))continue;
+    names.add(a.name.trim());
+   }
+   if(names.size!==1)return bank;
+   const name=[...names][0]!;if(/^meu\s*pluggy$/i.test(name))return bank;
+   return {id:bank.id,name,accountLabel:true}; // Do not show the aggregator logo as the bank's logo.
+  }catch{return bank;}
+ })));
  return result;
 }

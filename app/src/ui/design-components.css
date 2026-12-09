@@ -376,3 +376,7 @@
  .app-shell[data-theme] .nexo-pattern-prompt label{min-height:44px}
 }
 @media(max-width:360px){.app-shell[data-theme] .nexo-monthly-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact account archive controls, aligned as a single action group. */
+.nexo-archive-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}.nexo-archive-toolbar p{margin:0;flex:1;min-width:150px}.nexo-archive-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nexo-archive-actions .button{min-height:40px}.nexo-bank-initials{font-size:14px;letter-spacing:.04em}.bank-import-account .nexo-bank-logo{flex-shrink:0}.bank-import-account>span:not(.nexo-bank-logo){flex:1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.nexo-archive-toolbar{align-items:stretch;flex-direction:column}.nexo-archive-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.nexo-archive-actions .button{min-height:44px;white-space:normal}.nexo-archive-actions .button:only-child{grid-column:1/-1}}
