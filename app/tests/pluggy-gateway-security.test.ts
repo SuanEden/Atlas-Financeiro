@@ -4,24 +4,25 @@ import {createPluggyHandler} from '../../supabase/functions/atlas-pluggy/handler
 const owner='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',account='33333333-3333-4333-8333-333333333333',foreign='44444444-4444-4444-8444-444444444444';
 const envBase:Record<string,string>={ATLAS_PLUGGY_OWNER_ID:owner,ATLAS_PLUGGY_ITEM_IDS:item,SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_synthetic',PLUGGY_CLIENT_ID:'test-only',PLUGGY_CLIENT_SECRET:'synthetic-secret'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string}={}){
- const calls:{url:URL;method:string;headers:Headers;body:BodyInit|null|undefined}[]=[];
+function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string;frozen?:boolean;bankDisabled?:boolean;deleteStatus?:number;stayAfterDelete?:boolean;itemMissing?:boolean}={}){
+ const calls:{url:URL;method:string;headers:Headers;body:BodyInit|null|undefined}[]=[];let deleted=options.itemMissing===true;
  const request=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=new URL(input instanceof Request?input.url:input.toString()),method=init?.method??'GET';
   calls.push({url,method,headers:new Headers(init?.headers),body:init?.body});
   if(url.pathname==='/auth/v1/user')return json({id:options.user??owner,email_confirmed_at:'2026-01-01',identities:[{provider:'google'}]});
-  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false});
+  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false,recoveryFrozen:options.frozen??false,bankConnectionsDisabled:options.bankDisabled??false});
   if(url.pathname==='/rest/v1/rpc/pluggy_claim_refresh')return json(options.claim??true,options.claimStatus??200);
   if(url.hostname==='api.pluggy.ai'){
    if(url.pathname==='/auth')return json({apiKey:'synthetic-upstream-key'});
    if(url.pathname==='/accounts/'+account)return json({itemId:options.accountItem??item});
+   if(url.pathname==='/items/'+item){if(method==='DELETE'){const status=options.deleteStatus??200;if(status===200&&!options.stayAfterDelete)deleted=true;return json({count:status===200?1:0},status);}return deleted?json({},404):json({id:item,status:'UPDATED'});}
    return json({status:'UPDATED',results:[]});
   }
   throw new Error('Unexpected request '+url.pathname);
  });
  const env={...envBase,...options.env};
  const handler=createPluggyHandler({env:n=>env[n],fetch:request as typeof fetch});
- const call=(query:string,method='GET',headers:Record<string,string>={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io'})=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?'+query,{method,headers}));
+ const call=(query:string,method='GET',headers:Record<string,string>={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io'},body?:string)=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?'+query,{method,headers,body}));
  return {call,calls,request,upstream:()=>calls.filter(c=>c.url.hostname==='api.pluggy.ai')};
 }
 describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
@@ -110,4 +111,39 @@ it('registra somente um código de falha sem valores privados ou consulta ao pro
 it('rejeita chaves administrativas mesmo quando estiverem na variável pública',async()=>{
  const secret=setup({env:{SUPABASE_ANON_KEY:'sb_secret_synthetic'}});expect((await secret.call('resource=connections')).status).toBe(503);expect(secret.calls).toHaveLength(0);
  const jwt='eyJhbGciOiJIUzI1NiJ9.'+btoa(JSON.stringify({role:'service_role'})).replace(/=+$/,'')+'.synthetic';const legacy=setup({env:{SUPABASE_ANON_KEY:jwt}});expect((await legacy.call('resource=connections')).status).toBe(503);expect(legacy.calls).toHaveLength(0);
+});
+
+const disconnectHeaders={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io','Content-Type':'application/json'};
+const disconnectBody=JSON.stringify({confirmation:'DESCONECTAR TODOS OS BANCOS'});
+it('não desconecta sem freeze administrativo, confirmação explícita e proprietário autorizado',async()=>{
+ for(const [s,body] of [[setup(),disconnectBody],[setup({frozen:true,user:foreign}),disconnectBody],[setup({frozen:true}),'{}']] as const){
+  expect((await s.call('resource=disconnect-all','POST',disconnectHeaders,body)).status).toBeGreaterThanOrEqual(400);
+  expect(s.upstream()).toHaveLength(0);
+ }
+ const frozen=setup({frozen:true});
+ expect((await frozen.call('resource=disconnect-all&itemId='+foreign,'POST',disconnectHeaders,disconnectBody)).status).toBe(400);
+ expect(frozen.upstream()).toHaveLength(0);
+});
+it('bloqueia consultas e atualização de conexões antigas durante freeze ou após desativação',async()=>{
+ for(const s of [setup({frozen:true}),setup({bankDisabled:true})]){
+  expect(await (await s.call('resource=connections')).json()).toEqual({results:[]});
+  expect((await s.call('resource=item&itemId='+item)).status).toBe(403);
+  expect((await s.call('resource=transactions&accountId='+account)).status).toBe(403);
+  expect((await s.call('resource=refresh&itemId='+item,'POST')).status).toBe(403);
+  expect(s.upstream()).toHaveLength(0);
+ }
+});
+it('revoga item configurado no provedor, comprova ausência e é idempotente',async()=>{
+ const s=setup({frozen:true});
+ const r=await s.call('resource=disconnect-all','POST',disconnectHeaders,disconnectBody);
+ expect(r.status).toBe(200);expect(await r.json()).toEqual({disconnected:true,verified:1,unconfirmed:0,total:1});
+ expect(s.upstream().filter(c=>c.url.pathname==='/items/'+item).map(c=>c.method)).toEqual(['GET','DELETE','GET']);
+ const second=await s.call('resource=disconnect-all','POST',disconnectHeaders,disconnectBody);
+ expect(second.status).toBe(200);expect(s.upstream().filter(c=>c.method==='DELETE')).toHaveLength(1);
+});
+it('não confirma desconexão se o provedor falha ou continua entregando item',async()=>{
+ for(const s of [setup({frozen:true,deleteStatus:500}),setup({frozen:true,stayAfterDelete:true})]){
+  const r=await s.call('resource=disconnect-all','POST',disconnectHeaders,disconnectBody);
+  expect(r.status).toBe(502);expect(await r.json()).toEqual({disconnected:false,verified:0,unconfirmed:1,total:1});
+ }
 });
