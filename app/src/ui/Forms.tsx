@@ -1,4 +1,4 @@
-import {eligiblePattern,findPattern,patternKey,readPatterns,removePattern,type CategoryPattern} from '../application/category-patterns';
+import {canRememberPattern,findPattern,patternKey,readPatterns,removePattern,type CategoryPattern} from '../application/category-patterns';
 import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
 import {suggestExpenseCategory} from './category-suggestions';
@@ -269,10 +269,11 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
   const compatibleCategories = categories.filter((category) => category.kind === 'both' || category.kind === kind);
   const [patterns,setPatterns]=useState<CategoryPattern[]>(()=>{try{return patternScope?readPatterns(localStorage,patternScope):[];}catch{return [];}});
   const [remember,setRemember]=useState('');
-  const learned=kind==='expense'?findPattern(patterns,description,compatibleCategories):undefined;
-  const rememberKey=JSON.stringify([patternKey(description),categoryId]);
-  const canRemember=!!patternScope&&kind==='expense'&&eligiblePattern(description)&&!!categoryId&&learned?.id!==categoryId;
-  const categorySuggestion=kind==='expense'&&!categoryId&&!initial?(learned?{categoryId:learned.id,label:learned.name}:suggestExpenseCategory(description,compatibleCategories,categoryHistory)):undefined;
+  const patternContext=kind==='income'||kind==='expense'?{kind,accountId}:undefined;
+  const learned=patternContext?findPattern(patterns,description,compatibleCategories,patternContext):undefined;
+  const rememberKey=JSON.stringify([kind,accountId,patternKey(description),categoryId]);
+  const canRemember=!!patternScope&&!!patternContext&&!!accountId&&canRememberPattern(description,patternContext)&&!!categoryId&&learned?.id!==categoryId;
+  const categorySuggestion=!categoryId&&patternContext?(learned?{categoryId:learned.id,label:learned.name}:kind==='expense'&&!initial?suggestExpenseCategory(description,compatibleCategories,categoryHistory):undefined):undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -327,8 +328,8 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
       {kind==='income'&&isReimbursementCategory(categories,categoryId,categories.find(c=>c.id===categoryId)?.userId??'')?<p className="form-note">Registre apenas o valor efetivamente devolvido. O relatório mensal separa reembolsos de outras receitas, preservando o resultado de caixa. Use uma transferência para movimentações entre suas próprias contas.</p>:null}
       <label>Descrição <span className="field-hint">opcional</span><input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="Adicione uma descrição" /></label>
       {categorySuggestion?<div className="category-suggestion"><span>Sugestão: {categorySuggestion.label}</span><button type="button" className="button button--secondary" onClick={()=>setCategoryId(categorySuggestion.categoryId)}>Usar sugestão</button></div>:null}
-      {canRemember&&!recurring?<div className="nexo-pattern-prompt"><strong>Este será o padrão daqui em diante?</strong><p className="form-note">Ao encontrar esta mesma descrição, sugerir {compatibleCategories.find(c=>c.id===categoryId)?.name}. {learned?'Isso substitui a regra anterior.':''} Nenhuma categoria será aplicada sem sua confirmação.</p><label className="check-field"><input type="checkbox" checked={remember===rememberKey} onChange={e=>setRemember(e.target.checked?rememberKey:'')}/> Memorizar padrão neste dispositivo</label></div>:null}
-      {learned?<button type="button" className="text-button" onClick={()=>{try{if(patternScope){removePattern(localStorage,patternScope,description);setPatterns(readPatterns(localStorage,patternScope));setRemember('');}}catch{setError('Não foi possível remover o padrão.');}}}>Esquecer padrão desta descrição</button>:null}
+      {canRemember&&!recurring?<div className="nexo-pattern-prompt"><strong>Este será o padrão daqui em diante?</strong><p className="form-note">Ao encontrar esta mesma descrição nesta conta, sugerir {compatibleCategories.find(c=>c.id===categoryId)?.name}. {learned?'Isso substitui a regra anterior.':''} Nenhuma categoria será aplicada sem sua confirmação. {kind==='income'&&patternKey(description)==='transferencia recebida'?'A descrição é genérica: nem toda transferência recebida é salário. Confira o pagador a cada sugestão.':''}</p><label className="check-field"><input type="checkbox" checked={remember===rememberKey} onChange={e=>setRemember(e.target.checked?rememberKey:'')}/> Memorizar padrão neste dispositivo</label></div>:null}
+      {learned?<button type="button" className="text-button" onClick={()=>{try{if(patternScope){removePattern(localStorage,patternScope,description,patternContext);setPatterns(readPatterns(localStorage,patternScope));setRemember('');}}catch{setError('Não foi possível remover o padrão.');}}}>Esquecer padrão desta descrição</button>:null}
       {kind==='expense'&&!categoryId&&!categorySuggestion?<p className="form-note">Sem classificação confiável? Salve sem categoria para encaminhar à fila de revisão financeira.</p>:null}
       <NexoDateField label="Data" value={date} onChange={setDate}/>
       <details className="form-details"><summary>Mais detalhes</summary>
