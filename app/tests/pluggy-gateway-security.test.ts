@@ -22,7 +22,7 @@ function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;
  });
  const env={...envBase,...options.env};
  const handler=createPluggyHandler({env:n=>env[n],fetch:request as typeof fetch});
- const call=(query:string,method='GET',headers:Record<string,string>={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io'},body?:string)=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?'+query,{method,headers,body}));
+ const call=(query:string,method='GET',headers:Record<string,string>={Authorization:'Bearer synthetic-user-token',Origin:'https://suaneden.github.io'},body?:string)=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?'+query,{method,headers,body:body??null}));
  return {call,calls,request,upstream:()=>calls.filter(c=>c.url.hostname==='api.pluggy.ai')};
 }
 describe('gateway Pluggy para GitHub Pages, sem conexões reais',()=>{
