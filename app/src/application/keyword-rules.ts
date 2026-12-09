@@ -1,4 +1,4 @@
-import {isEntitySelectable,type LocalFinancialState,type FinancialEvent} from '../domain';
+import {isEntitySelectable,type LocalFinancialState,type FinancialEvent,type Category} from '../domain';
 import {canReclassify} from './category-overrides';
 import {activeEventIds} from '../ui/financial-view';
 import {confirmedBankRefunds,looksLikeBankRefund} from '../domain/bank-refunds';
@@ -34,3 +34,5 @@ export function keywordCandidates(state:LocalFinancialState,owner:string,rules:r
  }
  return {matches,review};
 }
+
+export function keywordCategoryIds(rules:readonly KeywordRule[],description:string,kind:'income'|'expense',accountId:string,categories:readonly Category[]){if(invoiceDescription(description)||/^(estorno|reembolso|devolucao|refund)\b/.test(words(description)))return [];return [...new Set(rules.filter(r=>r.kind===kind&&r.accountId===accountId&&containsPhrase(description,r.phrase)&&categories.some(c=>c.id===r.categoryId&&(c.kind===kind||c.kind==='both'))).map(r=>r.categoryId))];}

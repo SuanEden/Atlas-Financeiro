@@ -33,8 +33,9 @@ export async function loadConnectedBills(read:(page:number)=>Promise<unknown>){
 export function suggestConnectedBillPayment(payment:Payment,bank:string,data:FinancialDataset){
  const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const name=normalized(bank);
+ const bankInEvent=(e:FinancialDataset['events'][number])=>(' '+normalized(e.description)+' ').includes(' '+name+' ')||(['pagamento de fatura','pagamento fatura','pagamento de cartao','pagamento cartao'].includes(normalized(e.description))&&data.accounts.some(a=>a.id===e.accountId&&a.userId===e.userId&&normalized(a.name)===name));
  const reversed=new Set(data.events.flatMap(e=>[e.reversesEventId,e.replacesEventId].filter(Boolean)));
- const matches=data.events.filter(e=>e.kind==='expense'&&e.status==='confirmed'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.amountCents===payment.amountCents&&/\b(fatura|cartao)\b/.test(normalized(e.description))&&name.length>=3&&(' '+normalized(e.description)+' ').includes(' '+name+' ')&&data.settlements.some(s=>s.eventId===e.id&&s.userId===e.userId&&s.amountCents===payment.amountCents&&(s.paymentDate===payment.date||s.settlementDate===payment.date)));
+ const matches=data.events.filter(e=>e.kind==='expense'&&e.status==='confirmed'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.amountCents===payment.amountCents&&/\b(fatura|cartao)\b/.test(normalized(e.description))&&name.length>=3&&name!=='meupluggy'&&name!=='meu pluggy'&&bankInEvent(e)&&data.settlements.some(s=>s.eventId===e.id&&s.userId===e.userId&&s.amountCents===payment.amountCents&&(s.paymentDate===payment.date||s.settlementDate===payment.date)));
  return matches.length===1?matches[0]:undefined;
 }
 

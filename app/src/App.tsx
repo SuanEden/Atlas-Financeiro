@@ -236,7 +236,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     }
   }
 
-  async function saveTransaction(input: TransactionInput, rememberPattern=false) {
+  async function saveTransaction(input: TransactionInput, rememberPattern=false,keyword?:string) {
     const editingEvent=modal?.type==='transaction'?modal.initial:undefined;
     if(!isEntitySelectable(state.entityLifecycles??[],userId,'account',input.accountId)&&(!editingEvent||editingEvent.accountId!==input.accountId))throw new Error('Escolha uma conta ativa para o novo lançamento.');
     if(input.transferAccountId&&!isEntitySelectable(state.entityLifecycles??[],userId,'account',input.transferAccountId)&&(!editingEvent||editingEvent.transferAccountId!==input.transferAccountId))throw new Error('A conta de destino está arquivada.');
@@ -248,6 +248,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     }
     let message='Lançamento salvo neste dispositivo.';
     if(rememberPattern&&(input.kind==='expense'||input.kind==='income')&&input.categoryId){try{savePattern(localStorage,(serverId??'local')+':'+userId,input.description,input.categoryId,{kind:input.kind,accountId:input.accountId});message+=' Padrão memorizado neste dispositivo.';}catch{message+=' O padrão não pôde ser salvo; o lançamento foi preservado.';}}
+    if(keyword&&input.categoryId&&(input.kind==='expense'||input.kind==='income')){try{if(!containsPhrase(input.description,keyword))throw new Error('Palavra não encontrada na descrição.');const categoryId=input.categoryId,kind=input.kind;const work=()=>{writeKeywordRules(localStorage,classificationScope,upsertKeywordRule(readKeywordRules(localStorage,classificationScope),{id:crypto.randomUUID(),phrase:keyword,kind,accountId:input.accountId,categoryId}));window.dispatchEvent(new Event(keywordChanged));};if(navigator.locks)await navigator.locks.request('nexo-keywords:'+classificationScope,work);else work();message+=' Palavra-chave autorizada.';}catch{message+=' Lançamento salvo, mas a palavra-chave não pôde ser memorizada.';}}
     if(input.kind==='expense'&&!input.categoryId)message+=' Encaminhado à fila de revisão de categorias.';
     setNotice(message);
     setModal(undefined);

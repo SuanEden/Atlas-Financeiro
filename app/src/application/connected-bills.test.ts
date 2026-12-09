@@ -28,3 +28,9 @@ it('persists explicit payment matches and prevents reuse of an event',async()=>{
  expect(removeBillPaymentLink(storage,'test','card','payment')).toEqual([]);
  expect(data.events).toHaveLength(1);
 });
+
+it('reconhece descrição genérica somente quando a conta pertence ao mesmo banco e valor/data conferem',()=>{
+ const data:FinancialDataset={accounts:[{id:'a',userId:'u',name:'Nubank',kind:'checking',availability:'free'}],categories:[],events:[{id:'e',userId:'u',accountId:'a',description:'Pagamento de fatura',amountCents:10025n,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',competenceDate:'2026-12-01'}],settlements:[{id:'s',userId:'u',eventId:'e',amountCents:10025n,paymentDate:'2026-12-01',settlementDate:'2026-12-01'}],postings:[]};
+ const payment=parseConnectedBills({totalPages:1,results:[bill]}).bills[0]!.payments[0]!;
+ expect(suggestConnectedBillPayment(payment,'Nubank',data)?.id).toBe('e');expect(suggestConnectedBillPayment(payment,'Outro',data)).toBeUndefined();expect(suggestConnectedBillPayment({...payment,date:'2026-12-02'},'Nubank',data)).toBeUndefined();
+});

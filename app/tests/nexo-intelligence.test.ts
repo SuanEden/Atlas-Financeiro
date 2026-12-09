@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {containsPhrase,keywordCandidates,upsertKeywordRule,validKeyword,type KeywordRule} from '../src/application/keyword-rules';
+import {containsPhrase,keywordCategoryIds,keywordCandidates,upsertKeywordRule,validKeyword,type KeywordRule} from '../src/application/keyword-rules';
 import {invoiceOptions,confirmInvoiceAllocation} from '../src/domain/invoice-allocation';
 import {liabilityPosition,type Card,type Purchase} from '../src/domain/liabilities';
 import type {LocalFinancialState,FinancialEvent} from '../src/domain';
@@ -34,3 +34,5 @@ describe('Inteligência NEXO',()=>{
   expect(invoiceOptions(records,state,other,payment.id,'2026-12-09').options).toEqual([]);
  });
 });
+
+it('sugere no lançamento novo, sem classificar estorno ou fatura',()=>{const state=makeState([]),rules=[rule('uber'),rule('uber eats',food)];expect(keywordCategoryIds(rules,'Uber Eats','expense',account,state.categories)).toEqual([category,food]);expect(keywordCategoryIds(rules,'Pagamento de fatura Uber','expense',account,state.categories)).toEqual([]);expect(keywordCategoryIds(rules,'Estorno Uber','expense',account,state.categories)).toEqual([]);});
