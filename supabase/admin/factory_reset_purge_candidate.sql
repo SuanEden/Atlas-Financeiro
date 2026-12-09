@@ -61,7 +61,7 @@ end $$;
 -- Once revocation may have started, an abort must never reopen the old workspace.
 -- Serialize with abort and purge on the owner's fence before the first external DELETE.
 create function atlas_private.factory_reset_begin_bank_revocation(p_owner uuid,p_fence uuid) returns void
-language plpgsql security invoker set search_path=pg_catalog as $
+language plpgsql security invoker set search_path=pg_catalog as $$
 begin
  if current_user<>'postgres' or session_user<>'postgres' then raise exception 'ADMIN_REQUIRED' using errcode='42501';end if;
  perform 1 from atlas_security.recovery_fences where user_id=p_owner and fence_id=p_fence for update;
@@ -69,7 +69,7 @@ begin
  update atlas_security.factory_reset_requests r set bank_revocation_started_at=coalesce(r.bank_revocation_started_at,clock_timestamp())
  where r.user_id=p_owner and r.fence_id=p_fence and r.completed_at is null;
  if not found then raise exception 'RESET_REQUEST_MISMATCH';end if;
-end $;
+end $$;
 -- Administrative evidence boundary: only a trusted operator may record this,
 -- after independently confirming all configured provider items are absent.
 create function atlas_private.factory_reset_confirm_bank_revocation(p_owner uuid,p_fence uuid,p_verified integer,p_total integer) returns void
