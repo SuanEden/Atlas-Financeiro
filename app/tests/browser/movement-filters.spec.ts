@@ -41,7 +41,7 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  await expect(purchase).toHaveCount(1);
  for(const theme of ['dark','light'] as const){
   await expect(page.locator('.app-shell')).toHaveAttribute('data-theme',theme);
-  for(const width of mobile?[320,360,390,430]:[1024,1280,1440]){
+  for(const width of mobile?[320,360,390,430]:[768,1024,1280,1440,1920]){
    await page.setViewportSize({width,height:844});
    const metrics=await panel.evaluate(el=>{
     const box=el.getBoundingClientRect();

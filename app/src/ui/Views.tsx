@@ -1,3 +1,6 @@
+import {invoiceDescription} from '../application/keyword-rules';
+import {NexoMonthField} from './NexoMonthField';
+import {CreditCard as InvoiceActionIcon} from 'lucide-react';
 import {Tag as CategoryActionIcon,Pencil as EditActionIcon,RotateCcw as RefundActionIcon,Link2 as LinkActionIcon,Unlink2 as UnlinkActionIcon,CheckCircle2 as ConfirmedActionIcon} from 'lucide-react';
 import {looksLikeBankRefund,confirmedBankRefunds,bankRefundsInPeriod} from '../domain/bank-refunds';
 import {isRemovedAccount,type RemovedAccount} from '../application/removed-accounts';
@@ -73,6 +76,7 @@ import { groupMovementHistory, activeEventIds, accountKindLabels, availabilityLa
 type Page = 'dashboard' | 'movements' | 'accounts' | 'categories' | 'backup';
 
 interface DashboardProps {
+  intelligence?:ReactNode;
   userId: string;
   integration?:boolean;
   serverId?:string;
@@ -86,7 +90,7 @@ interface DashboardProps {
   onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync,intelligence }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
   // Charts and forecast retain their monthly anchor; realized cash uses the entire range.
   const selectedMonth=period.end.slice(0,7);
@@ -136,6 +140,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   return (
     <div className="page-content dashboard-workspace">
       <PageHeading title="Visão geral" subtitle="Seu dinheiro, suas decisões. Tudo em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
+      {intelligence}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
           <span className="balance-hero-kicker"><span className="balance-hero-dot" />Seu dinheiro disponível</span>
@@ -217,6 +222,9 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 }
 
 interface MovementsProps {
+  invoiceStatuses?:Record<string,{paid:bigint;names:string[]}>;
+  intelligence?:ReactNode;
+  onInvoice?:(id:string)=>void;
   refundError?:string;
   onBankRefund?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
@@ -234,7 +242,7 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund }: MovementsProps) {
+export function MovementsView({ state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const refunds=useMemo(()=>confirmedBankRefunds(state),[state]);
   const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
@@ -284,12 +292,29 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
     }
     return true;
   }),[groups,accountFilter,categoryFilter,groupFilter,movementPeriod,statusFilter,deferredQuery,categoryById,accountById]);
-  const totalPages=Math.max(1,Math.ceil(filteredGroups.length/pageSize));
+  // Apply filters to the original bank records, then group matching rows before pagination.
+  const groupsById = new Map(groups.map(group => [group.current.id, group]));
+  const visibleGroups = new Map<string, {group: typeof groups[number]; credits: FinancialEvent[]}>();
+  for (const group of filteredGroups) {
+    const purchase = refunds.get(group.current.id);
+    const parent = (purchase && groupsById.get(purchase.id)) || group;
+    const entry = visibleGroups.get(parent.current.id) ?? {group: parent, credits: []};
+    if (parent !== group) entry.credits.push(group.current);
+    visibleGroups.set(parent.current.id, entry);
+  }
+  const visibleRows = [...visibleGroups.values()];
+  const refundedCentsByPurchase = new Map<string, bigint>();
+  for (const [refundId, purchase] of refunds) {
+    const credit = groupsById.get(refundId)?.current;
+    if (credit) refundedCentsByPurchase.set(purchase.id, (refundedCentsByPurchase.get(purchase.id) ?? 0n) + credit.amountCents);
+  }
+  const totalPages=Math.max(1,Math.ceil(visibleRows.length/pageSize));
   const currentPage=Math.min(requestedPage,totalPages),pageStart=(currentPage-1)*pageSize;
   function goToPage(page:number){setPagination({key:filterKey,page});document.getElementById('movement-results')?.scrollIntoView({block:'start'});}
   return (
     <div className="page-content">
       <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
+      {intelligence}
       <div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>
       {refundError?<p role="alert">{refundError}</p>:null}{classificationError?<p role="alert">{classificationError}</p>:null}{onReclassify?<details className="flow-section"><summary>Classificações locais · {classificationCount}</summary><p className="form-note">Alterações de categoria ficam neste navegador e não integram a cópia financeira principal. Exporte uma cópia própria antes de limpar dados ou trocar de dispositivo. A importação exige o mesmo perfil e os lançamentos originais, e recusa conflitos.</p><button type="button" className="button button--secondary" disabled={!classificationCount||!!classificationError} onClick={onExportClassification}>Exportar classificações</button><label>Importar cópia de classificações<input type="file" accept=".json,application/json" disabled={!!classificationError} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&onImportClassification)void onImportClassification(file);}}/></label></details>:null}<section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
@@ -317,7 +342,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
       {statusFilter==='all'&&cancelledCount>0?<div className="section-heading"><p className="form-note">{cancelledCount} lançamento(s) estornado(s) ou cancelado(s) oculto(s). O histórico permanece preservado.</p><button type="button" className="button button--secondary" onClick={()=>{clearFilters();setStatusFilter('cancelled');}}>Ver estornados e cancelados</button></div>:null}
       {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
       {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
-        <><p id="movement-results" className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,filteredGroups.length)+' de '+filteredGroups.length+' movimentações'}</p><div className="history-list">{filteredGroups.slice(pageStart,pageStart+pageSize).map(({ current: event, history, cancelled }) => (
+        <><p id="movement-results" className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,visibleRows.length)+' de '+visibleRows.length+' movimentações'}</p><div className="history-list">{visibleRows.slice(pageStart,pageStart+pageSize).map(({group: { current: event, history, cancelled }, credits}) => (
           <MovementHistoryArticle
             key={event.id}
             event={event}
@@ -327,8 +352,8 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
             state={state}
             onEdit={onEdit}
             onReverse={onReverse}
-            refundExpense={refunds.get(event.id)} refundCreditId={[...refunds].find(([,expense])=>expense.id===event.id)?.[0]} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})}
-            {...(onReclassify?{onReclassify}:{})}
+            refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})}
+            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]}
           />
         ))}</div>{totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null}</>
       )}
@@ -337,7 +362,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
 }
 
 function MovementHistoryArticle({
-  event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundExpense,refundCreditId,onBankRefund,onUnlinkRefund,
+  event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundCredits,returnedCents,onBankRefund,onUnlinkRefund,onInvoice,invoiceStatus,
 }: {
   event: FinancialEvent;
   history: FinancialEvent[];
@@ -347,15 +372,17 @@ function MovementHistoryArticle({
   onEdit: (event: FinancialEvent) => void;
   onReverse: (event: FinancialEvent) => void;
   onReclassify?:(ids:string[])=>void;
-  refundExpense?:FinancialEvent|undefined;
-  refundCreditId?:string|undefined;
+  refundCredits: FinancialEvent[];
+  returnedCents: bigint;
   onBankRefund?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
+  onInvoice?:(id:string)=>void;
+  invoiceStatus?:{paid:bigint;names:string[]}|undefined;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = `movement-history-${event.id}`;
   return <article className={`history-row${cancelled ? ' history-row--superseded' : ''}`}>
-    <MovementRow event={event} state={state} detailed historyControl={history.length > 0 ? (
+    <MovementRow event={event} state={state} detailed hideStatus={returnedCents > 0n} historyControl={history.length > 0 ? (
       <button
         type="button"
         className="movement-history-toggle"
@@ -367,10 +394,18 @@ function MovementHistoryArticle({
       ><History size={17} aria-hidden="true" /></button>
     ) : undefined} />
     <div className="nexo-movement-side">
-    {(refundExpense||refundCreditId)?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>Estorno confirmado<small>{refundExpense?refundExpense.description:'Compra vinculada'} · local</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
+    {invoiceStatus&&returnedCents===0n?<span className="nexo-movement-state"><InvoiceActionIcon size={16}/><span>{invoiceStatus.paid>=event.amountCents?'Pagamento de fatura vinculado':'Pagamento parcialmente vinculado'}<small>{formatBRL(invoiceStatus.paid)} · {invoiceStatus.names.join(', ')}</small></span></span>:null}
+    {returnedCents>0n?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>{returnedCents === event.amountCents ? 'Estornada integralmente' : 'Estornada parcialmente'}<small>Impacto líquido da compra · {formatBRL(event.amountCents-returnedCents)}</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
     <div className="history-actions">
-      {editable&&(refundExpense||refundCreditId)?<button className="text-button" onClick={()=>onUnlinkRefund?.(refundExpense?event.id:refundCreditId!)}><UnlinkActionIcon size={16}/>Desvincular estorno</button>:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
+      {returnedCents>0n?null:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
     </div></div>
+    {refundCredits.length > 0 ? <ul className="nexo-refund-credits" aria-label="Estornos bancários confirmados">
+      {refundCredits.map(credit => <li key={credit.id}>
+        <span><strong>{credit.description}</strong><small>{formatFinancialDate(credit.competenceDate)}</small></span>
+        <strong className="positive">+{formatBRL(credit.amountCents)}</strong>
+        {onUnlinkRefund ? <button type="button" className="text-button nexo-movement-action" aria-label={'Desvincular estorno: '+credit.description} onClick={() => onUnlinkRefund(credit.id)}><UnlinkActionIcon size={16}/></button> : null}
+      </li>)}
+    </ul> : null}
     {history.length > 0 ? <div id={historyId} className="movement-history" hidden={!historyOpen}>
       <ol>{history.map(previous => <li key={previous.id}>
         <span><strong>{previous.reversesEventId !== undefined ? 'Estorno técnico' : previous.status === 'cancelled' ? 'Cancelamento' : 'Versão anterior'}</strong> · {previous.description}</span>
@@ -540,12 +575,18 @@ function CompactEmpty({ text }: { text: string }) {
   return <div className="compact-empty">{text}</div>;
 }
 
-function MovementRow({ event, state, detailed = false, historyControl }: { event: FinancialEvent; state: LocalFinancialState; detailed?: boolean; historyControl?: React.ReactNode }) {
+function MovementRow({ event, state, detailed = false, hideStatus = false, historyControl }: { event: FinancialEvent; state: LocalFinancialState; detailed?: boolean; hideStatus?: boolean; historyControl?: React.ReactNode }) {
   const account = state.accounts.find((item) => item.id === event.accountId);
   const category = state.categories.find((item) => item.id === event.categoryId);
-  const refunds=confirmedBankRefunds(state),refund=refunds.has(event.id),refunded=[...refunds.values()].some(e=>e.id===event.id);
+  const refunds = hideStatus ? undefined : confirmedBankRefunds(state);
+  const refund = refunds?.has(event.id);
+  const creditIds = new Set([...(refunds ?? [])].filter(([, purchase]) => purchase.id === event.id).map(([id]) => id));
+  const refunded = creditIds.size ? state.events.reduce((sum, credit) => creditIds.has(credit.id) ? sum + credit.amountCents : sum, 0n) : 0n;
+  const status = refund ? 'Estorno confirmado' : refunded > 0n
+    ? (refunded === event.amountCents ? 'Estornada integralmente' : 'Estornada parcialmente')
+    : eventStatusLabel(event, category);
   const Icon = event.kind === 'income' ? ArrowDownLeft : event.kind === 'expense' ? ArrowUpRight : ArrowLeftRight;
-  return <div className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{refund?'Estorno bancário':eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? (event.kind==='expense'?' · Sem categoria':'') : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span><span className={`status-text status-text--${event.status}`}>{refund?'Estorno confirmado':refunded?'Estornado pelo banco':eventStatusLabel(event, state.categories.find((category) => category.id === event.categoryId))}</span></div>;
+  return <div className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{refund?'Estorno bancário':eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? (event.kind==='expense'?' · Sem categoria':'') : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span>{hideStatus ? null : <span className={`status-text status-text--${event.status}`}>{status}</span>}</div>;
 }
 
 function accountBalanceLabel(state: LocalFinancialState, accountId: string): string {
@@ -594,7 +635,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
     {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
-        <label className="period-filter">Mês inicial <input aria-label="Mês inicial do planejamento" type="month" value={month} onChange={event=>setMonth(event.target.value||today.slice(0,7))}/></label>
+        <NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/>
       </div>
       <div className="forecast-grid">
         <MoneyStat label="Receitas previstas (caixa)" value={forecast.plannedIncomeCents}/>

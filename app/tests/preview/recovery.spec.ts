@@ -13,8 +13,12 @@ test('produção recupera arquivo I2 offline e preserva histórico e novas pend�
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Central de dados', exact: true }).click();
-  if(await page.locator('.data-action--import:not([open]) > summary').count())await page.locator('.data-action--import > summary').click();
-  await page.getByLabel('Arquivo JSON de I2').setInputFiles({ name: 'synthetic-i2.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  const panel = page.locator('.data-action--import');
+  await expect(panel).toBeVisible();
+  if (await panel.getAttribute('open') === null) await panel.locator('summary').click();
+  const input = panel.getByLabel('Arquivo JSON de I2');
+  await expect(input).toBeVisible();
+  await input.setInputFiles({ name: 'synthetic-i2.json', mimeType: 'application/json', buffer: Buffer.from(json) });
   await expect(page.locator('.recovery-panel').getByRole('status')).toContainText('Arquivo validado');
   await page.getByRole('checkbox', { name: /Conferi o arquivo/ }).check();
   await page.getByRole('button', { name: 'Confirmar recuperação', exact: true }).click();

@@ -1,3 +1,4 @@
+import { allocateUnlinkedPayment } from '../application/payment-allocation';
 import {monthlyObligations} from '../domain/monthly-obligations';
 import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
@@ -52,13 +53,13 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
   else {const card=cards.find(c=>c.id===cardId);const originalCard=records.find((r):r is Card=>r.kind==='card'&&r.id===cardId);if(!card||!originalCard)throw Error('Cartão arquivado ou inexistente.');row={id,kind,cardId,name:label,amountCents:parseBRL(amount).toString(),date:purchaseDate,firstDue,installments:Number(installments),...(card.dueDay!==originalCard.dueDay?{dueDay:card.dueDay}:{})};}
   await store.update(old=>[...old,row]);setName('');setAmount('');setOriginal('');
  });}
- async function link(){await run(async()=>{const cents=parseBRL(allocation).toString();await store.update(old=>appendAllocation(old,state,today,{id:crypto.randomUUID(),kind:'allocation',target,eventId,amountCents:cents}));setTarget('');setEventId('');setAllocation('');});}
+ async function link(){await run(async()=>{const cents=parseBRL(allocation).toString();await allocateUnlinkedPayment(localStorage,store,eventId,old=>appendAllocation(old,state,today,{id:crypto.randomUUID(),kind:'allocation',target,eventId,amountCents:cents}));setTarget('');setEventId('');setAllocation('');});}
  async function renegotiate(){if(!window.confirm('Confirma que este novo acordo foi aceito pelo credor? O histórico anterior será preservado.'))return;await run(async()=>{
   
   const previous=[...records].reverse().find((r):r is Renegotiation=>r.kind==='renegotiation'&&r.debtId===groupId);
   await store.update(old=>appendRenegotiation(old,state,today,{id:crypto.randomUUID(),kind:'renegotiation',debtId:groupId,previousId:previous?.id??null,previousCents:selectedOutstanding.toString(),totalCents:parseBRL(amount).toString(),firstDue,installments:Number(installments),date:today,reason:reason.trim()}));
  });}
- async function advance(){await run(async()=>{await store.update(old=>appendAdvance(old,state,today,{groupId,eventId,amountCents:parseBRL(allocation).toString()}));});}
+ async function advance(){await run(async()=>{await allocateUnlinkedPayment(localStorage,store,eventId,old=>appendAdvance(old,state,today,{groupId,eventId,amountCents:parseBRL(allocation).toString()}));});}
  async function saveCardSettings(value:{name:string;limitCents:string;closingDay:number;dueDay:number;archived:boolean}){if(!selectedCard)return;await run(async()=>{await store.update(old=>[...old,{id:crypto.randomUUID(),kind:'card_settings',cardId:selectedCard.id,...value}]);});}
  return <section className="flow-section liabilities-panel" aria-labelledby="liability-title">
  <div className="section-heading"><div><p className="section-kicker">Controle de compromissos</p><h2 id="liability-title">{mode==='debt'?'Gerenciamento de dívidas':'Cartões e faturas'}</h2></div><div className="liability-toolbar"><button className="button button--primary" type="button" disabled={!ready||busy} onClick={()=>{setKind(mode==='debt'?'debt':'card');setError('');setName('');setAmount('');setOriginal('');setDialog('create');}}>{mode==='debt'?'Nova dívida':'Novo cartão'}</button>{mode==='cards'&&cards.length>0?<button className="button button--secondary" type="button" disabled={!ready||busy} onClick={()=>{setKind('purchase');setName('');setAmount('');setError('');selectCard(cards[0]!.id);setDialog('create');}}>Nova compra</button>:null}</div></div>

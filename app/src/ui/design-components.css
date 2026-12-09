@@ -400,3 +400,41 @@
 .nexo-investment-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nexo-investment-sync{border:1px solid var(--line);border-radius:12px;padding:12px}.nexo-investment-sync>summary{cursor:pointer;color:var(--muted);font-size:.85rem}
 .nexo-month-field{display:grid;gap:5px;min-width:0}.nexo-month-fields{display:grid;grid-template-columns:minmax(120px,1fr) minmax(90px,auto);gap:7px}
 @media(max-width:760px){.app-shell[data-theme] .history-row{grid-template-columns:minmax(0,1fr);gap:4px}.nexo-movement-side{max-width:none;align-items:flex-start;width:100%;padding:0 0 8px 0}.app-shell[data-theme] .history-actions{justify-content:flex-start;width:100%}.app-shell[data-theme] .history-actions .text-button{min-height:44px}.app-shell[data-theme] .history-actions .nexo-action-quiet{width:44px}.nexo-month-field{width:100%}.nexo-investment-hero{padding:16px}.nexo-investment-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Intelligence center uses existing NEXO surface and typography tokens. */
+.nexo-intelligence{min-width:0;grid-column:1/-1;display:grid;gap:12px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}.nexo-intelligence h2{display:flex;align-items:center;gap:8px}.nexo-intelligence h2 svg,.nexo-intelligence-summary svg{color:var(--accent-dark)}.nexo-intelligence-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.nexo-intelligence-summary>div{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}.nexo-intelligence-summary strong{font-size:1.3rem}.nexo-intelligence-summary span{grid-column:1/-1;color:var(--muted);font-size:.78rem;overflow-wrap:anywhere}.nexo-intelligence details{padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}.nexo-intelligence summary{cursor:pointer;font-weight:650}.nexo-intelligence details[open]>*:not(summary){margin-top:10px}.nexo-intelligence-group{display:grid;gap:8px;border-top:1px solid var(--line);padding:10px 0}.nexo-intelligence .obligation-row{min-width:0;overflow-wrap:anywhere}.nexo-intelligence .obligation-row>span{min-width:0}.nexo-intelligence .button{white-space:normal}.app-shell[data-theme] .category-list article{border-radius:10px;padding:12px}.app-shell[data-theme] .category-list article:hover{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}@media(max-width:760px){.nexo-intelligence{padding:12px}.nexo-intelligence-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.nexo-intelligence .obligation-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.nexo-intelligence .obligation-row>.button,.nexo-intelligence .obligation-row>.liability-toolbar{grid-column:1/-1}.nexo-intelligence .button{min-height:44px}}
+
+.nexo-refund-credits {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0 0 0 1rem;
+  padding: 0 0 0 .75rem;
+  border-inline-start: 1px solid var(--line);
+}
+.nexo-refund-credits li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .4rem 0;
+}
+.nexo-refund-credits li > span {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.nexo-refund-credits small { display: block; }
+.nexo-refund-credits .text-button { min-block-size: 44px; min-inline-size: 44px; justify-content: center; }
+.nexo-intelligence:has(> .nexo-intelligence-disclosure) { padding: 0; }
+.nexo-intelligence > .nexo-intelligence-disclosure { border: 0; padding: 12px; }
+.nexo-intelligence-disclosure > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-block-size: 36px;
+}
+.nexo-intelligence-disclosure > summary > small { margin-inline-start: auto; color: var(--muted); }
+@media (max-width:760px) {
+  .nexo-intelligence-disclosure > summary { min-block-size: 44px; }
+}

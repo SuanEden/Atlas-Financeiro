@@ -1,5 +1,7 @@
 # Continuidade do Atlas Financeiro
 
+- Para retomar a estabilização da v0.11.79, consulte `docs/NEXO_INTELIGENCIA_01179.md`. Confirme a versão oficial com o título público e `release.txt` do GitHub Pages. Confira o CI e a compatibilidade dos PRs #82, #85 e #91 antes de integrar mudanças em persistência e conciliação.
+
 - Retomada mais recente: `docs/RETOMADA_2026_10_28.md` e `docs/COMPATIBILIDADE_I3.md`. Buscar sempre o HEAD remoto atual de I3. Compatibilidade local reforçada; gate false, arquivamento/recuperação total I3/provas físicas continuam abertos.
 
 - Para I3, o resumo vigente após recuperação da VM está em `docs/STATUS_I3_LOCAL.md`. Conferir o HEAD remoto mais recente; `6a7c308`, `34b6566` e números antigos nas seções históricas não são pontos para retroceder. Estado/execução/validação preservam histórico; ler primeiro suas seções atuais.

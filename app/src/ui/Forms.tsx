@@ -1,3 +1,5 @@
+import {keywordCategoryIds,readKeywordRules,validKeyword,containsPhrase} from '../application/keyword-rules';
+import {NexoMonthField} from './NexoMonthField';
 import {canRememberPattern,findPattern,patternKey,readPatterns,removePattern,type CategoryPattern} from '../application/category-patterns';
 import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
@@ -237,7 +239,7 @@ interface TransactionFormProps {
   today: string;
   busy: boolean;
   onCancel: () => void;
-  onSave: (input: TransactionInput, rememberPattern?: boolean) => Promise<void>;
+  onSave: (input: TransactionInput, rememberPattern?: boolean, keyword?: string) => Promise<void>;
 }
 
 export function TransactionForm({ accounts, categories, recurrenceRules = [], categoryHistory = [], patternScope, initial, defaultKind = 'expense', today, busy, onCancel, onSave }: TransactionFormProps) {
@@ -269,11 +271,14 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
   const compatibleCategories = categories.filter((category) => category.kind === 'both' || category.kind === kind);
   const [patterns,setPatterns]=useState<CategoryPattern[]>(()=>{try{return patternScope?readPatterns(localStorage,patternScope):[];}catch{return [];}});
   const [remember,setRemember]=useState('');
+  const [keyword,setKeyword]=useState(''),[keywordEnabled,setKeywordEnabled]=useState(false);
+  const [keywordRules]=useState(()=>{try{return patternScope?readKeywordRules(localStorage,patternScope):[];}catch{return [];}});
   const patternContext=kind==='income'||kind==='expense'?{kind,accountId}:undefined;
   const learned=patternContext?findPattern(patterns,description,compatibleCategories,patternContext):undefined;
   const rememberKey=JSON.stringify([kind,accountId,patternKey(description),categoryId]);
   const canRemember=!!patternScope&&!!patternContext&&!!accountId&&canRememberPattern(description,patternContext)&&!!categoryId&&learned?.id!==categoryId;
-  const categorySuggestion=!categoryId&&patternContext?(learned?{categoryId:learned.id,label:learned.name}:kind==='expense'&&!initial?suggestExpenseCategory(description,compatibleCategories,categoryHistory):undefined):undefined;
+  const keywordIds=patternContext?keywordCategoryIds(keywordRules,description,patternContext.kind,patternContext.accountId,compatibleCategories):[];
+  const categorySuggestion=keywordIds.length===0&&!categoryId&&patternContext?(learned?{categoryId:learned.id,label:learned.name}:kind==='expense'&&!initial?suggestExpenseCategory(description,compatibleCategories,categoryHistory):undefined):undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -295,6 +300,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
         firstOccurrence, ...(firstOccurrenceMonth === '' ? {} : { firstOccurrenceMonth }),
       }) : undefined;
       if (recurrenceRuleId !== '' && recurring) throw new TypeError('Desative o modelo antes de vincular uma ocorrência.');
+      if(keywordEnabled&&(!categoryId||!patternContext||recurring||!validKeyword(keyword)||!containsPhrase(description,keyword)))throw new Error('Escolha uma palavra específica da descrição e uma categoria.');
       await onSave({
         kind,
         amountCents,
@@ -308,7 +314,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
         ...(realized ? {} : { estimated }),
         ...(kind === 'transfer' ? { transferAccountId } : {}),
         ...(kind !== 'transfer' && categoryId !== '' ? { categoryId } : {}),
-      },canRemember&&remember===rememberKey&&!recurring);
+      },canRemember&&remember===rememberKey&&!recurring&&!keywordEnabled,keywordEnabled?keyword:undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o lançamento.');
     }
@@ -316,21 +322,23 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
 
   return (
     <form className="transaction-form" onSubmit={submit}>
-      <div className="segment-control" aria-label="Tipo de lançamento">{(['expense', 'income', 'transfer'] as const).map((value) => <button className={kind === value ? 'is-active' : ''} key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setCategoryId(''); }}>{value === 'expense' ? 'Despesa' : value === 'income' ? 'Receita' : 'Transferência'}</button>)}</div>
+      <div className="segment-control" aria-label="Tipo de lançamento">{(['expense', 'income', 'transfer'] as const).map((value) => <button className={kind === value ? 'is-active' : ''} key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setCategoryId('');setKeywordEnabled(false); }}>{value === 'expense' ? 'Despesa' : value === 'income' ? 'Receita' : 'Transferência'}</button>)}</div>
       <label className="amount-field">Valor<span><span className="currency-prefix">R$</span><input autoFocus inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" aria-label="Valor em reais" /></span></label>
       <div className="form-grid">
         <label>Conta<NexoSelect variant="account" value={accountId} onChange={(event) => setAccountId(event.target.value)}><option value="">Selecione uma conta</option>{accounts.map((account) => <option data-nexo-kind={account.kind} key={account.id} value={account.id}>{account.name}</option>)}</NexoSelect></label>
         {kind === 'transfer'
           ? <label>Conta de destino<NexoSelect variant="account" value={transferAccountId} onChange={(event) => setTransferAccountId(event.target.value)}><option value="">Selecione o destino</option>{accounts.filter((account) => account.id !== accountId).map((account) => <option data-nexo-kind={account.kind} key={account.id} value={account.id}>{account.name}</option>)}</NexoSelect></label>
-          : <label>Categoria <span className="field-hint">opcional</span><NexoSelect variant="category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}><option value="">Sem categoria</option>{compatibleCategories.map((category) => <option data-nexo-kind={category.kind} key={category.id} value={category.id}>{category.name}</option>)}</NexoSelect></label>}
+          : <label>Categoria <span className="field-hint">opcional</span><NexoSelect variant="category" value={categoryId} onChange={(event) => {setCategoryId(event.target.value);setKeywordEnabled(false);}}><option value="">Sem categoria</option>{compatibleCategories.map((category) => <option data-nexo-kind={category.kind} key={category.id} value={category.id}>{category.name}</option>)}</NexoSelect></label>}
       </div>
       {kind === 'transfer' ? <p className="form-note">Pagamento de fatura de cartão deve ser registrado como transferência para a conta do cartão, não como uma segunda despesa. Assim, o pagamento não duplica as compras já lançadas.</p> : null}
       {kind==='income'&&isReimbursementCategory(categories,categoryId,categories.find(c=>c.id===categoryId)?.userId??'')?<p className="form-note">Registre apenas o valor efetivamente devolvido. O relatório mensal separa reembolsos de outras receitas, preservando o resultado de caixa. Use uma transferência para movimentações entre suas próprias contas.</p>:null}
       <label>Descrição <span className="field-hint">opcional</span><input value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="Adicione uma descrição" /></label>
+      {!categoryId&&keywordIds.length>0?<div className="nexo-pattern-prompt"><strong>{keywordIds.length>1?'Escolha a categoria sugerida':'Padrão por palavra-chave encontrado'}</strong>{keywordIds.map(id=><button key={id} type="button" className="button button--secondary" onClick={()=>setCategoryId(id)}>Usar {compatibleCategories.find(c=>c.id===id)?.name}</button>)}</div>:null}
+      {patternScope&&patternContext&&categoryId&&!recurring?<div className="nexo-pattern-prompt"><label className="check-field"><input type="checkbox" checked={keywordEnabled} onChange={e=>{setKeywordEnabled(e.target.checked);if(e.target.checked)setRemember('');}}/> Reconhecer por palavra-chave</label>{keywordEnabled?<label>Palavra ou expressão da descrição<input value={keyword} onChange={e=>setKeyword(e.target.value)} placeholder="Ex.: Uber Trip" maxLength={100}/><small>Você autoriza apenas sugestões nesta conta, sem classificação automática.</small></label>:null}</div>:null}
       {categorySuggestion?<div className="category-suggestion"><span>Sugestão: {categorySuggestion.label}</span><button type="button" className="button button--secondary" onClick={()=>setCategoryId(categorySuggestion.categoryId)}>Usar sugestão</button></div>:null}
-      {canRemember&&!recurring?<div className="nexo-pattern-prompt"><strong>Este será o padrão daqui em diante?</strong><p className="form-note">Ao encontrar esta mesma descrição nesta conta, sugerir {compatibleCategories.find(c=>c.id===categoryId)?.name}. {learned?'Isso substitui a regra anterior.':''} Nenhuma categoria será aplicada sem sua confirmação. {kind==='income'&&patternKey(description)==='transferencia recebida'?'A descrição é genérica: nem toda transferência recebida é salário. Confira o pagador a cada sugestão.':''}</p><label className="check-field"><input type="checkbox" checked={remember===rememberKey} onChange={e=>setRemember(e.target.checked?rememberKey:'')}/> Memorizar padrão neste dispositivo</label></div>:null}
+      {canRemember&&!recurring&&!keywordEnabled?<div className="nexo-pattern-prompt"><strong>Este será o padrão daqui em diante?</strong><p className="form-note">Ao encontrar esta mesma descrição nesta conta, sugerir {compatibleCategories.find(c=>c.id===categoryId)?.name}. {learned?'Isso substitui a regra anterior.':''} Nenhuma categoria será aplicada sem sua confirmação. {kind==='income'&&patternKey(description)==='transferencia recebida'?'A descrição é genérica: nem toda transferência recebida é salário. Confira o pagador a cada sugestão.':''}</p><label className="check-field"><input type="checkbox" checked={remember===rememberKey} onChange={e=>setRemember(e.target.checked?rememberKey:'')}/> Memorizar padrão neste dispositivo</label></div>:null}
       {learned?<button type="button" className="text-button" onClick={()=>{try{if(patternScope){removePattern(localStorage,patternScope,description,patternContext);setPatterns(readPatterns(localStorage,patternScope));setRemember('');}}catch{setError('Não foi possível remover o padrão.');}}}>Esquecer padrão desta descrição</button>:null}
-      {kind==='expense'&&!categoryId&&!categorySuggestion?<p className="form-note">Sem classificação confiável? Salve sem categoria para encaminhar à fila de revisão financeira.</p>:null}
+      {kind==='expense'&&!categoryId&&!categorySuggestion&&!keywordIds.length?<p className="form-note">Sem classificação confiável? Salve sem categoria para encaminhar à fila de revisão financeira.</p>:null}
       <NexoDateField label="Data" value={date} onChange={setDate}/>
       <details className="form-details"><summary>Mais detalhes</summary>
         <div className="form-grid">
@@ -341,14 +349,14 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
         {recurrenceRuleId === '' ? <label className="check-field"><input type="checkbox" checked={recurring} onChange={(event) => setRecurring(event.target.checked)} /> Repetir mensalmente</label> : null}
         {recurring ? <div className="recurrence-fields">
           <div className="form-grid">
-            <label>Início da regra<input type="month" value={recurrenceStartMonth} onChange={(event) => setRecurrenceStartMonth(event.target.value)} /></label>
+            <NexoMonthField label="Início da regra" value={recurrenceStartMonth||today.slice(0,7)} onChange={setRecurrenceStartMonth}/>
             <NexoDateField label={<>Data exata de início <span className="field-hint">se conhecida</span></>} value={recurrenceStartDate} onChange={setRecurrenceStartDate}/>
-            <label>Próxima competência<input type="month" value={recurrenceNextMonth} onChange={(event) => setRecurrenceNextMonth(event.target.value)} /></label>
+            <NexoMonthField label="Próxima competência" value={recurrenceNextMonth||today.slice(0,7)} onChange={setRecurrenceNextMonth}/>
             <label>Dia do vencimento <span className="field-hint">em branco se desconhecido</span><input type="number" min="1" max="31" value={recurrenceDueDay} onChange={(event) => setRecurrenceDueDay(event.target.value)} placeholder="Não informado" /></label>
             <label>Necessidade<NexoSelect value={recurrenceNecessity} onChange={(event) => setRecurrenceNecessity(event.target.value as MonthlyRecurrenceRule['necessity'])}><option value="unknown">Não classificada</option><option value="essential">Essencial</option><option value="important">Importante</option><option value="optional">Opcional</option></NexoSelect></label>
             {kind === 'income' ? <label>Base do valor<NexoSelect value={recurrenceAmountBasis} onChange={(event) => setRecurrenceAmountBasis(event.target.value as MonthlyRecurrenceRule['amountBasis'])}><option value="fixed">Valor de caixa / líquido</option><option value="gross">Salário bruto (não soma ao caixa projetado)</option></NexoSelect></label> : null}
             <label>Primeira ocorrência<NexoSelect value={firstOccurrence} onChange={(event) => setFirstOccurrence(event.target.value as MonthlyRecurrenceRule['firstOccurrence'])}><option value="normal">Valor integral</option><option value="prorated_unknown">Proporcional ainda desconhecido</option></NexoSelect></label>
-            {firstOccurrence === 'prorated_unknown' ? <label>Mês da primeira ocorrência<input type="month" value={firstOccurrenceMonth} onChange={(event) => setFirstOccurrenceMonth(event.target.value)} /></label> : null}
+            {firstOccurrence === 'prorated_unknown' ? <NexoMonthField label="Mês da primeira ocorrência" value={firstOccurrenceMonth} onChange={setFirstOccurrenceMonth}/> : null}
             <label>Situação da regra<NexoSelect value={recurrenceStatus} onChange={(event) => setRecurrenceStatus(event.target.value as MonthlyRecurrenceRule['status'])}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="ended">Encerrada</option></NexoSelect></label>
           </div>
           <p className="form-note">A regra cria previsões mensais. Nenhuma ocorrência é marcada como paga automaticamente. Se o dia não for informado, a previsão fica apenas no mês.</p>

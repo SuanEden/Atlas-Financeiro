@@ -8,7 +8,9 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   const view=page.getByRole('region',{name:'Planejamento financeiro'});
   await expect(view.getByRole('heading',{name:'Planejamento financeiro'})).toBeVisible();
   await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div')).toHaveCount(6);
-  await expect(view.getByLabel('Mês inicial do planejamento')).toBeVisible();
+  const period = view.getByRole('group', { name: 'Mês inicial do planejamento', exact: true });
+  await expect(period.getByRole('combobox', { name: 'Mês inicial do planejamento — mês', exact: true })).toBeVisible();
+  await expect(period.getByRole('combobox', { name: 'Mês inicial do planejamento — ano', exact: true })).toBeVisible();
   const projection=view.getByRole('region',{name:'Projeção mensal de caixa'});
   await expect(projection).toBeVisible();
   await projection.getByLabel('Horizonte').selectOption('3');
