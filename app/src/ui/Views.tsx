@@ -1,3 +1,4 @@
+import {CleanInitializationPanel} from './CleanInitializationPanel';
 import {invoiceDescription} from '../application/keyword-rules';
 import {NexoMonthField} from './NexoMonthField';
 import {CreditCard as InvoiceActionIcon} from 'lucide-react';
@@ -545,6 +546,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p>{testMode?'Você está no ambiente de teste.':'Utilize uma base local independente. Seus dados reais não serão alterados.'}</p>
         <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao NEXO Bank real':'Abrir modo de teste'}</a>
       </DataAction>
+      <DataAction id="initialization" icon={<RefreshCcw size={22}/>} title="Reinicialização e configuração inicial" description="Conferir manifesto antes de iniciar uma nova base"><CleanInitializationPanel disabled={busy}/></DataAction>
       <DataAction id="session" icon={<ShieldCheck size={22}/>} title="Gerenciar sessão" description="Acesso e segurança">
         {sessionManagement??<p>Este ambiente usa armazenamento local. A autenticação remota não está ativa.</p>}
       </DataAction>
