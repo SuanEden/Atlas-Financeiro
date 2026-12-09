@@ -28,6 +28,8 @@ const frequencyLabel:Record<PlanFrequency,string>={
   once:'Única',weekly:'Semanal',biweekly:'Quinzenal',monthly:'Mensal',
   quarterly:'Trimestral',semiannual:'Semestral',annual:'Anual',custom:'Personalizada'
 };
+const priorityLabel:Record<Goal['priority'],string>={high:'Alta',medium:'Média',low:'Baixa',unset:'A definir'};
+const goalEditVersion=(goal:Goal)=>JSON.stringify([goal.id,goal.targetCents,goal.deadline,goal.priority]);
 const necessityLabel:Record<Importance,string>={essential:'Essencial',important:'Importante',optional:'Opcional'};
 
 export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false}:{ownerId:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean}) {
@@ -248,21 +250,23 @@ function Goals({plan,accounts,ledger,change,busy,onFailure}:{plan:FinancialPlan;
     setAllocation('');
   }
   return <section className="planning-section" aria-labelledby="planning-goals">
-    <h2 id="planning-goals">Metas e valores reservados</h2>
+    <div className="section-heading"><div><p className="section-kicker">Objetivos financeiros</p><h2 id="planning-goals">Metas financeiras</h2></div></div>
+    <div className="forecast-grid"><div><span>Metas cadastradas</span><strong>{plan.goals.length}</strong></div><div><span>Metas ativas</span><strong>{plan.goals.filter(g=>g.status==='active').length}</strong></div><div><span>Reservas vinculadas</span><strong>{money(plan.goals.reduce((sum,g)=>sum+sumGoalAllocations(g),0))}</strong></div></div>
+    <p className="form-note">O total de reservas vinculadas inclui apenas registros deste planejamento. Valores mantidos fora do sistema podem não estar informados.</p>
     <p className="form-note">Uma reserva é uma anotação vinculada a uma conta existente, não uma movimentação. O sistema limita a soma das reservas ao saldo conciliado das contas livres.</p>
-    <div className="planning-presets" aria-label="Nomes sugeridos">{proposedGoals.map(n=><button key={n} type="button" onClick={()=>setName(n)}>{n}</button>)}</div>
+    <details className="planning-edit"><summary>Adicionar nova meta</summary><div className="planning-presets" aria-label="Nomes sugeridos">{proposedGoals.map(n=><button key={n} type="button" onClick={()=>setName(n)}>{n}</button>)}</div>
     <div className="planning-grid">
       <label>Nome da meta<input value={name} onChange={e=>setName(e.target.value)} maxLength={200}/></label>
       <label>Valor-alvo (opcional)<input inputMode="decimal" placeholder="Desconhecido" value={target} onChange={e=>setTarget(e.target.value)}/></label>
       <NexoDateField label="Prazo (opcional)" value={deadline} onChange={setDeadline}/>
       <label>Prioridade<NexoSelect value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></NexoSelect></label>
     </div>
-    <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void addGoal().catch(onFailure)}>Adicionar meta</button>
+    <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void addGoal().catch(onFailure)}>Adicionar meta</button></details>
     <div className="planning-records">{plan.goals.map(goal=>{
       const allocated=sumGoalAllocations(goal);
-      return <article className="planning-record" key={goal.id}><div><strong>{goal.name}</strong><p>Reservado: {money(allocated)} · Alvo: {money(goal.targetCents)} · {goal.deadline??'Sem prazo'}</p><small>{goal.allocations.length} registro(s) de reserva · prioridade {goal.priority==='unset'?'não definida':goal.priority}</small><div className="planning-history">{goal.allocations.map(a=><div key={a.id}><small>{a.on}: {money(a.cents)} · {accounts.find(account=>account.id===a.accountId)?.name??'Conta não encontrada'} {a.canceledAt?'· Cancelada em '+a.canceledAt:''}</small>{!a.canceledAt?<button type="button" className="text-button" disabled={busy} onClick={()=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,allocations:updateItem(g.allocations,a.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Cancelar reserva</button>:null}</div>)}</div></div>
+      return <article className="planning-record" key={goal.id}><div><strong>{goal.name}</strong><p>Reserva vinculada: {goal.allocations.length===0?'Sem registros':money(allocated)} · Alvo: {money(goal.targetCents)} · {goal.deadline??'Sem prazo'}</p><small>{goal.allocations.length} registro(s) de reserva · prioridade {priorityLabel[goal.priority]}</small>{goal.targetCents!==null&&<div className="planning-history"><progress aria-label={'Progresso das reservas '+goal.name} max={100} value={Math.min(100,allocated/goal.targetCents*100)}/><small>{Math.min(100,allocated/goal.targetCents*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}% do objetivo em reservas vinculadas</small>{same(goal.name,'Reserva de emergência')&&goal.targetCents===300000?<div aria-label="Marcos da reserva de emergência">{[50000,150000,300000].map(m=><small key={m}>{allocated>=m?'✓ ':''}{money(m)} · {allocated>=m?'Atingido':'A atingir'}</small>)}</div>:null}</div>}<div className="planning-history">{goal.allocations.map(a=><div key={a.id}><small>{a.on}: {money(a.cents)} · {accounts.find(account=>account.id===a.accountId)?.name??'Conta não encontrada'} {a.canceledAt?'· Cancelada em '+a.canceledAt:''}</small>{!a.canceledAt?<button type="button" className="text-button" disabled={busy} onClick={()=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,allocations:updateItem(g.allocations,a.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Cancelar reserva</button>:null}</div>)}</div></div>
         <label>Estado<NexoSelect aria-label={'Estado '+goal.name} value={goal.status} disabled={busy} onChange={e=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,status:e.target.value as Goal['status']}))})).catch(onFailure)}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="completed">Concluída</option></NexoSelect></label>
-        <GoalEditor key={goal.id} goal={goal} change={change} busy={busy} onFailure={onFailure}/>
+        <GoalEditor key={goalEditVersion(goal)} goal={goal} change={change} busy={busy} onFailure={onFailure}/>
     </article>;
     })}</div>
     {plan.goals.some(g=>g.status==='active')?<div className="planning-contribution"><h3>Reservar valor para uma meta</h3><div className="planning-grid">
@@ -279,9 +283,11 @@ function GoalEditor({goal,change,busy,onFailure}:{goal:Goal;change:Editor;busy:b
   const [priority,setPriority]=useState<Goal['priority']>(goal.priority);
   async function save(){
     const value=cents(target,true);
-    await change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,row=>({
-      ...row,targetCents:value,deadline:deadline||null,priority
-    }))}));
+    await change(prev=>{
+      const current=prev.goals.find(row=>row.id===goal.id);
+      if(!current||goalEditVersion(current)!==goalEditVersion(goal))throw new Error('Esta meta foi atualizada em outro dispositivo. Sincronize ou reabra o planejamento antes de editar.');
+      return {...prev,goals:updateItem(prev.goals,goal.id,row=>({...row,targetCents:value,deadline:deadline||null,priority}))};
+    });
   }
   return <details className="planning-edit"><summary>Editar meta e prazo</summary>
     <div className="planning-grid">
