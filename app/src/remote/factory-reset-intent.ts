@@ -26,3 +26,10 @@ export function resetBackupPasswordError(password:string,repeat:string):string|n
  if(password!==repeat)return 'As duas senhas precisam ser iguais.';
  return null;
 }
+
+/** A stalled read must not trap the form. Late results are ignored by the caller. */
+export async function withResetReadDeadline<T>(work:()=>Promise<T>,ms:number,label:string):Promise<T>{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{return await Promise.race([Promise.resolve().then(work),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+': tempo limite excedido. Tente novamente; nenhum dado foi apagado.')),ms);})]);}
+ finally{if(timer!==undefined)clearTimeout(timer);}
+}

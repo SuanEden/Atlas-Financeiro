@@ -93,14 +93,19 @@ export async function restoreBankReconciliationBackup(storage:Storage,owner:stri
  const rows=await validateBankReconciliationBackup(json,owner,scope);
  const run=async()=>{
   const state=await readState();
+  validateBankBackupReferences(rows,owner,state);
+  const local=readBankReconciliations(storage,owner,scope),merged=mergeBankReconciliations(local,rows);
+  storage.setItem(key(owner,scope),JSON.stringify(merged));return merged.length-local.length;
+ };
+ return typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('atlas-bank-reconciliation:'+scope+':'+owner,run):run();
+}
+
+/** Pure backup rehearsal: validates references without taking any live workspace lock. */
+export function validateBankBackupReferences(rows:BankReconciliation[],owner:string,state:LocalFinancialState):void{
   for(const row of rows){
    const event=state.events.find(e=>e.id===row.eventId&&e.userId===owner);
    if(!event||event.accountId!==row.accountId||event.kind!==row.kind||event.source!=='manual'||event.status!=='confirmed'||event.reversesEventId||event.recurrenceJson||event.amountCents.toString()!==row.amountCents||state.events.some(e=>e.id===row.bankId||e.reversesEventId===event.id||e.replacesEventId===event.id))throw new Error('Um vínculo não corresponde à base financeira ativa. Nenhum dado foi alterado.');
    const settlements=state.settlements.filter(s=>s.eventId===event.id&&s.userId===owner);
    if(settlements.reduce((a,s)=>a+s.amountCents,0n)!==event.amountCents||!(event.competenceDate===row.date||event.dueDate===row.date||settlements.some(s=>s.paymentDate===row.date||s.settlementDate===row.date)))throw new Error('Liquidação ou data incompatível com o vínculo. Nenhum dado foi alterado.');
   }
-  const local=readBankReconciliations(storage,owner,scope),merged=mergeBankReconciliations(local,rows);
-  storage.setItem(key(owner,scope),JSON.stringify(merged));return merged.length-local.length;
- };
- return typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('atlas-bank-reconciliation:'+scope+':'+owner,run):run();
 }

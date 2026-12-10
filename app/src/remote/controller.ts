@@ -281,11 +281,14 @@ export class RemoteController {
     if(!this.auth.readResetIntent)throw new Error('Serviço de solicitação indisponível.');
     const result=await this.auth.readResetIntent();current();return result;
   }
-  async prepareResetBackup(budget?:()=>Promise<string>){
-    if(await this.sync()!=='synced')throw new Error('Conclua a sincronização financeira antes do backup.');
+  async prepareResetBackup(budget?:()=>Promise<string>,progress:(message:string)=>void=()=>{}){
+    progress('Conferindo sincronização financeira…');
+    if(!this.#snapshot.syncConfirmed&&await this.sync()!=='synced')throw new Error('Conclua a sincronização financeira antes do backup.');
     const {s,store,current}=this.resetIntentSession();
     if(this.budgetPort&&!budget)throw new Error('A cópia dos orçamentos não está disponível.');
+    progress('Reunindo os dados do backup…');
     const raw=await collectBackupPackage(this.storage,s.userId,this.serverId,()=>exportSyncBackup(store,this.serverId),budget);
+    progress('Validando o conteúdo e a integridade…');
     const evidence=await validateResetBackup(raw,s.userId,this.serverId);
     current();
     const after=await store.read();current();

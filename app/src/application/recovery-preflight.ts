@@ -7,7 +7,7 @@ import {validateI2Backup} from '../backup/validate-i2-backup';
 import {validateSyncBackup} from '../sync/local-sync-store';
 import {validateLiabilities} from '../domain/liabilities';
 import {jsonDigest} from '../sync/protocol';
-import {restoreBankReconciliationBackup} from '../remote/bank-reconciliation';
+import {validateBankReconciliationBackup,validateBankBackupReferences} from '../remote/bank-reconciliation';
 import type {LocalFinancialState} from '../domain';
 /** Read-only recovery rehearsal. All restoration writes target a disposable in-memory map.
  * It never opens the active database, activates a generation or sends anything to a server. */
@@ -33,7 +33,10 @@ export async function prepareRecovery(json:string,owner:string,server:string){
  const storage={getItem:(key:string)=>map.get(key)??null,setItem:(key:string,value:string)=>{map.set(key,value);},removeItem:(key:string)=>{map.delete(key);}} as Storage;
  const assets=restorePackageModule(storage,owner,server,'assets',s,state);
  const links=restorePackageModule(storage,owner,server,'billPayments',s,state);
- const bank=await restoreBankReconciliationBackup(storage,owner,server,s.bankReconciliations,async()=>state);
+ const bankRows=await validateBankReconciliationBackup(s.bankReconciliations,owner,server);
+ validateBankBackupReferences(bankRows,owner,state);
+ storage.setItem('atlas:bank-reconciliation:v1:'+server+':'+owner,JSON.stringify(bankRows));
+ const bank=bankRows.length;
  const local=JSON.parse(s.localBudget!);
  if(!local||local.format!=='atlas-budget-v2'||Object.keys(local).sort().join(',')!=='format,localHistory'||!Array.isArray(local.localHistory)||local.localHistory.length>50000)throw new Error('Histórico local de orçamento inválido.');
  for(const row of local.localHistory){
