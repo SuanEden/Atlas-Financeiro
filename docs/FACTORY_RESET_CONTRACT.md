@@ -27,3 +27,7 @@ O cliente candidato permite confirmar a associação vazia e conferir o recibo c
 ## Checkpoint auxiliar candidato
 
 A conferência usa escopo local `factory-<UUID>.<servidor>` distinto de URL/OAuth, leitura separada de planejamento, obrigações, orçamentos, vault e laboratório de recuperação e um adaptador de Storage sem fallback às chaves anteriores. Ainda não é a montagem do workspace ativo; os componentes e exportadores/importadores precisam usar esse contexto antes da liberação do fence.
+
+## Protocolo candidato de ativação
+
+A ativação administrativa mantém o fence legado, exige checkpoint vazio concluído e confirmação de homologação. RPCs `i4_*` exigem o UUID ativo da própria conta, recusam bootstrap e utilizam o contexto transacional para permitir gravações somente na geração autorizada. O gate global continua valendo. O cliente ainda não seleciona esse protocolo para a base ativa; não chamar a ativação administrativa em produção antes de integrar e testar todos os consumidores de armazenamento e RPCs.

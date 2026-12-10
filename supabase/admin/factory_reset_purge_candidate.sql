@@ -11,6 +11,8 @@ create table atlas_security.factory_reset_requests(
  next_generation uuid unique,
  empty_initialization_started boolean not null default false,
  empty_initialized_at timestamptz,
+ active_generation_at timestamptz,
+ check (active_generation_at is null or empty_initialized_at is not null),
  check (not empty_initialization_started or completed_at is not null),
  check (empty_initialized_at is null or (completed_at is not null and not empty_initialization_started)),
  check ((completed_at is null)=(next_generation is null)),
@@ -62,6 +64,14 @@ begin
      and (to_jsonb(new)->>'operation_id')=initializing_generation::text
      and (to_jsonb(new)->>'revision')='1' then return new;end if;
   end if;
+  -- Only a generation-aware RPC can establish this transaction-local context.
+  -- The recovery fence is retained permanently for legacy API clients.
+  if tg_op<>'DELETE' and owner=auth.uid() and exists(
+   select 1 from atlas_security.factory_reset_requests r
+   where r.user_id=owner and r.fence_id=active_fence and r.active_generation_at is not null
+    and r.next_generation::text=current_setting('atlas.factory_generation',true)
+    and coalesce((select writes_enabled from atlas_security.integration_control where id),false)
+  ) then return new;end if;
   raise exception 'RECOVERY_WRITE_FROZEN' using errcode='42501';
  end if;
  if tg_op='DELETE' then return old;end if;return new;
@@ -138,7 +148,7 @@ end $$;
 revoke all on function atlas_private.factory_reset_prepare(uuid,uuid,text,bigint),atlas_private.factory_reset_begin_bank_revocation(uuid,uuid),atlas_private.factory_reset_confirm_bank_revocation(uuid,uuid,integer,integer),atlas_private.factory_reset_purge(uuid,uuid) from public,anon,authenticated;
 
 -- Only own status, never backup digests or provider details, is visible to clients.
-grant select(user_id,fence_id,bank_revocation_started_at,bank_verified_at,completed_at,next_generation,empty_initialized_at) on atlas_security.factory_reset_requests to authenticated;
+grant select(user_id,fence_id,bank_revocation_started_at,bank_verified_at,completed_at,next_generation,empty_initialized_at,active_generation_at) on atlas_security.factory_reset_requests to authenticated;
 create policy factory_reset_own_status on atlas_security.factory_reset_requests for select to authenticated
  using(user_id=(select auth.uid()) and exists(select 1 from atlas_security.app_access a where a.user_id=(select auth.uid()) and a.active));
 create or replace function api.i3_readiness() returns jsonb
@@ -184,3 +194,215 @@ begin
 end $$;
 revoke all on function api.i4_initialize_empty(uuid,text) from public,anon,authenticated;
 grant execute on function api.i4_initialize_empty(uuid,text) to authenticated;
+
+-- Candidate activation is administrative and never removes the legacy fence.
+-- The caller must first independently homologate every client storage boundary.
+create function atlas_private.factory_activate_generation(p_owner uuid,p_generation uuid,p_confirmation text) returns void
+language plpgsql security invoker set search_path=pg_catalog as $$
+begin
+ if current_user<>'postgres' or session_user<>'postgres' then raise exception 'ADMIN_REQUIRED' using errcode='42501';end if;
+ if p_confirmation is distinct from 'CLIENTES ISOLADOS E BASE VAZIA HOMOLOGADOS' then raise exception 'RESET_ACTIVATION_CONFIRMATION_REQUIRED';end if;
+ perform 1 from atlas_security.recovery_fences f where f.user_id=p_owner and f.fence_id is not null for update;
+ if not found then raise exception 'RESET_GENERATION_NOT_READY';end if;
+ update atlas_security.factory_reset_requests r set active_generation_at=coalesce(active_generation_at,clock_timestamp())
+ where r.user_id=p_owner and r.next_generation=p_generation and r.empty_initialized_at is not null
+ and exists(select 1 from atlas_security.recovery_fences f where f.user_id=r.user_id and f.fence_id=r.fence_id)
+ and exists(select 1 from atlas_private.operation_receipts q where q.user_id=r.user_id and q.operation_id=p_generation and q.revision=1)
+ and (r.active_generation_at is not null or (select revision from atlas_private.sync_heads h where h.user_id=r.user_id)=1);
+ if not found then raise exception 'RESET_GENERATION_NOT_READY';end if;
+end $$;
+revoke all on function atlas_private.factory_activate_generation(uuid,uuid,text) from public,anon,authenticated;
+
+-- Validate the generation and serialize against recovery/activation. The private
+-- schema is not exposed in the Data API. RPCs keep their legacy invoker/RLS checks.
+create function atlas_private.require_factory_generation(p_generation uuid,p_write boolean) returns void
+language plpgsql security definer set search_path=pg_catalog as $$
+declare owner uuid:=auth.uid();
+begin
+ if owner is null or p_generation is null or not exists(select 1 from atlas_security.app_access a where a.user_id=owner and a.active) then raise exception 'Access denied' using errcode='42501';end if;
+ perform 1 from atlas_security.recovery_fences f join atlas_security.factory_reset_requests r using(user_id)
+ where f.user_id=owner and f.fence_id=r.fence_id and r.next_generation=p_generation and r.active_generation_at is not null for update of f;
+ if not found then raise exception 'RESET_GENERATION_NOT_ACTIVE' using errcode='42501';end if;
+ if p_write and not coalesce((select writes_enabled from atlas_security.integration_control where id),false) then raise exception 'REMOTE_WRITES_DISABLED' using errcode='42501';end if;
+end $$;
+revoke all on function atlas_private.require_factory_generation(uuid,boolean) from public,anon,authenticated;
+grant execute on function atlas_private.require_factory_generation(uuid,boolean) to authenticated;
+
+create function api.i4_generation_status() returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare g uuid; activated boolean;
+begin
+ if auth.uid() is null or not exists(select 1 from atlas_security.app_access a where a.user_id=auth.uid() and a.active) then raise exception 'Access denied' using errcode='42501';end if;
+ select next_generation,active_generation_at is not null into g,activated from atlas_security.factory_reset_requests where user_id=auth.uid() and empty_initialized_at is not null;
+ return jsonb_build_object('generation',g,'active',coalesce(activated,false),'writesEnabled',coalesce(activated,false) and coalesce((select writes_enabled from atlas_security.integration_control where id),false));
+end $$;
+revoke all on function api.i4_generation_status() from public,anon,authenticated;
+grant execute on function api.i4_generation_status() to authenticated;
+
+create function api.i4_apply(p_generation uuid,p_envelope jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ if p_envelope->>'kind'='bootstrap' then raise exception 'RESET_BOOTSTRAP_FORBIDDEN' using errcode='22023';end if;
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.i3_apply(p_envelope);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_apply(uuid,jsonb) from public,anon,authenticated;
+grant execute on function api.i4_apply(uuid,jsonb) to authenticated;
+
+create function api.i4_pull(p_generation uuid,p_after text,p_through text,p_limit integer) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.i3_pull(p_after,p_through,p_limit);
+ 
+ return result;
+end $$;
+revoke all on function api.i4_pull(uuid,text,text,integer) from public,anon,authenticated;
+grant execute on function api.i4_pull(uuid,text,text,integer) to authenticated;
+
+create function api.i4_planning_read(p_generation uuid) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.planning_read();
+ 
+ return result;
+end $$;
+revoke all on function api.i4_planning_read(uuid) from public,anon,authenticated;
+grant execute on function api.i4_planning_read(uuid) to authenticated;
+
+create function api.i4_planning_compare_swap(p_generation uuid,p_expected_revision bigint,p_document jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ 
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.planning_compare_swap(p_expected_revision,p_document);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_planning_compare_swap(uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function api.i4_planning_compare_swap(uuid,bigint,jsonb) to authenticated;
+
+create function api.i4_budget_list(p_generation uuid) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.budget_list();
+ 
+ return result;
+end $$;
+revoke all on function api.i4_budget_list(uuid) from public,anon,authenticated;
+grant execute on function api.i4_budget_list(uuid) to authenticated;
+
+create function api.i4_budget_append(p_generation uuid,p_id uuid,p_category_id uuid,p_month date,p_limit_cents bigint,p_previous_id uuid) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ 
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.budget_append(p_id,p_category_id,p_month,p_limit_cents,p_previous_id);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_budget_append(uuid,uuid,uuid,date,bigint,uuid) from public,anon,authenticated;
+grant execute on function api.i4_budget_append(uuid,uuid,uuid,date,bigint,uuid) to authenticated;
+
+create function api.i4_liability_list(p_generation uuid) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.liability_list_v2();
+ 
+ return result;
+end $$;
+revoke all on function api.i4_liability_list(uuid) from public,anon,authenticated;
+grant execute on function api.i4_liability_list(uuid) to authenticated;
+
+create function api.i4_liability_append(p_generation uuid,p_history jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ 
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.liability_append_v2(p_history);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_liability_append(uuid,jsonb) from public,anon,authenticated;
+grant execute on function api.i4_liability_append(uuid,jsonb) to authenticated;
+
+create function api.i4_bank_reconciliation_list(p_generation uuid) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.bank_reconciliation_list();
+ 
+ return result;
+end $$;
+revoke all on function api.i4_bank_reconciliation_list(uuid) from public,anon,authenticated;
+grant execute on function api.i4_bank_reconciliation_list(uuid) to authenticated;
+
+create function api.i4_bank_reconciliation_append(p_generation uuid,p_row jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ 
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.bank_reconciliation_append(p_row);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_bank_reconciliation_append(uuid,jsonb) from public,anon,authenticated;
+grant execute on function api.i4_bank_reconciliation_append(uuid,jsonb) to authenticated;
+
+create function api.i4_auxiliary_snapshot_list(p_generation uuid,p_module text) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,false);
+ 
+ 
+ result:=api.auxiliary_snapshot_list(p_module);
+ 
+ return result;
+end $$;
+revoke all on function api.i4_auxiliary_snapshot_list(uuid,text) from public,anon,authenticated;
+grant execute on function api.i4_auxiliary_snapshot_list(uuid,text) to authenticated;
+
+create function api.i4_auxiliary_snapshot_append(p_generation uuid,p_module text,p_expected_revision bigint,p_operation_id uuid,p_payload jsonb) returns jsonb
+language plpgsql security invoker set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform atlas_private.require_factory_generation(p_generation,true);
+ 
+ perform set_config('atlas.factory_generation',p_generation::text,true);
+ result:=api.auxiliary_snapshot_append(p_module,p_expected_revision,p_operation_id,p_payload);
+ perform set_config('atlas.factory_generation','',true);
+ return result;
+end $$;
+revoke all on function api.i4_auxiliary_snapshot_append(uuid,text,bigint,uuid,jsonb) from public,anon,authenticated;
+grant execute on function api.i4_auxiliary_snapshot_append(uuid,text,bigint,uuid,jsonb) to authenticated;
