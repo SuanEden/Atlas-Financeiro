@@ -4,17 +4,17 @@ import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
 import { SessionPolicy, type SessionView } from '../auth/session-policy';
-import type { AuthPort } from '../auth/supabase-adapter';
+import type { AuthPort,FactoryGenerationBinding } from '../auth/supabase-adapter';
 import type { AuthReturn } from '../auth/callback';
 import { SyncEngine, SyncFailure, type SyncResult, type SyncTransport } from '../sync/engine';
 import { LocalSyncStore, validateSyncBackup } from '../sync/local-sync-store';
-import { commandEnvelope, isI3SchemaCompatible, prepareBootstrap, type BootstrapEnvelope, type SyncEnvelope } from '../sync/protocol';
+import { commandEnvelope, isI3SchemaCompatible, prepareBootstrap,envelopeData, type BootstrapEnvelope, type SyncEnvelope } from '../sync/protocol';
 import { canonicalLocalState } from '../backup/validate-i2-backup';
 import { jsonDigest } from '../sync/protocol';
 import type { LocalFinancialState } from '../domain';
 import type { PlanningCloudPort } from '../planning/cloud-model';
 import {prepareFactoryEmptyCheckpoint} from './factory-empty-checkpoint';
-import {verifyFactoryAuxiliaryCheckpoint} from './factory-auxiliary-checkpoint';
+import {verifyFactoryAuxiliaryCheckpoint,factoryAuxiliaryScope} from './factory-auxiliary-checkpoint';
 
 export interface SourcePort {read():Promise<{ownerId:string;state:LocalFinancialState}>}
 export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;syncConfirmed:boolean;store:LocalSyncStore|undefined}
@@ -39,7 +39,7 @@ export class RemoteController {
   #recovering=false;
   #bankReads=new Map<string,Promise<unknown>>();
   readonly #unsubscribeAuth:()=>void;
-  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false) {
+  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,private readonly storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false,readonly factoryBinding?:FactoryGenerationBinding) {
     this.policy=new SessionPolicy(serverId,storage,now);
     // Planejamento pessoal usa RPCs próprias e nunca altera o livro-caixa ou o gate financeiro.
     if(auth.readPlanning&&auth.writePlanning){
@@ -125,11 +125,13 @@ export class RemoteController {
         if(!interactive&&this.policy.snapshot.blocked) return;
         const identity=await this.auth.verify();
         if(generation!==this.#generation) return;
+        if(this.factoryBinding&&(identity.userId!==this.factoryBinding.owner||identity.activeFactoryGeneration!==this.factoryBinding.generation||identity.recoveryFrozen!==false||identity.stagedFactoryGeneration!=null))throw new SyncFailure('access_denied','FACTORY_GENERATION_INVALID');
         this.policy.verify(identity.userId,identity.expiresAt,identity.writesEnabled,interactive,identity.financialSchemaVersion??2,identity.recoveryFrozen,identity.stagedFactoryGeneration);
         await this.openStore();
         const store=this.#store;
         const state=await store?.read();
         if(generation!==this.#generation||store!==this.#store)return;
+        if(this.factoryBinding&&state?.meta.binding==='active'&&!state.receipts.some(r=>r.operationId===this.factoryBinding!.generation&&r.revision==='1'))throw new SyncFailure('access_denied','FACTORY_ANCHOR_INVALID');
         if(state?.meta.binding==='active'&&!this.policy.snapshot.recoveryFrozen) this.policy.markAssociated(identity.userId);
         this.publish({notice:this.policy.snapshot.recoveryFrozen?'Recuperação em preparação. Edições suspensas até nova conferência online.':identity.writesEnabled?'':'Login verificado. O envio remoto aguarda liberação.'});
       } catch(reason) {
@@ -213,6 +215,7 @@ export class RemoteController {
   expireIfNeeded() {if(this.policy.snapshot.expiresAt>0&&!this.policy.snapshot.onlineVerified){this.policy.expire();this.publish({});}}
 
   async previewLocalSource() {
+    if(this.factoryBinding)throw new Error('A geração ativa não recebe origens anteriores.');
     if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.recoveryFrozen||!this.#store)throw new Error('Entre com Google antes da conferência local. A recuperação suspende esta ação.');
     const epoch=this.policy.snapshot.epoch;const source=await this.source.read();
     const digest=await jsonDigest(JSON.parse(canonicalLocalState(source.state,source.ownerId)));
@@ -220,6 +223,33 @@ export class RemoteController {
     return {ownerId:source.ownerId,accounts:source.state.accounts.length,events:source.state.events.length,pending:source.state.outbox.length,digest};
   }
   /** Only the reserved, frozen generation may be initialized; never changes the active store. */
+  /** Open a distinct controller only after explicit server activation. Never retarget this legacy instance. */
+  async openFactoryWorkspace():Promise<RemoteController|null>{
+    const s=this.policy.snapshot,generation=s.stagedFactoryGeneration;
+    if(this.factoryBinding||!s.onlineVerified||s.blocked||!s.recoveryFrozen||!generation||!this.auth.factoryGenerationStatus||!this.auth.bindFactoryGeneration||this.#recovering||this.#syncing)return null;
+    const current=()=>{const n=this.policy.snapshot;return !this.#disposed&&n.onlineVerified&&!n.blocked&&n.recoveryFrozen&&n.userId===s.userId&&n.stagedFactoryGeneration===generation&&n.epoch===s.epoch;};
+    const status=await this.auth.factoryGenerationStatus();
+    if(!current()||!status.active||status.generation!==generation)return null;
+    const binding={owner:s.userId,generation};
+    const scope=factoryAuxiliaryScope(this.serverId,generation);
+    const adapter=this.auth.bindFactoryGeneration(binding);
+    const transport:SyncTransport={apply:e=>adapter.transport.apply(e),pull:async(after,through)=>{
+      const page=await adapter.transport.pull(after,through);
+      if(after==='0'){
+        const initial=page.batches[0]?.envelope;
+        if(page.userId!==binding.owner||initial?.kind!=='bootstrap'||initial.operationId!==generation||initial.source.ownerId!==generation||initial.coveredOperations.length||Object.values(envelopeData(initial)).some(rows=>rows.length))throw new SyncFailure('access_denied','FACTORY_ANCHOR_INVALID');
+      }
+      return page;
+    }};
+    // Explicit logout locks both policy records, even if the network sign-out fails.
+    const auth:AuthPort={...adapter.auth,logout:()=>this.logout()};
+    const child=new RemoteController(scope,auth,transport,this.storage,{read:async()=>{throw new Error('Origem legada não disponível.');}},this.deviceNamespace,this.now,true,binding);
+    try{
+      await child.start();
+      if(!current()||!child.getSnapshot().session.onlineVerified||child.getSnapshot().session.blocked||!child.getSnapshot().session.canView){child.dispose();return null;}
+      return child;
+    }catch(error){child.dispose();throw error;}
+  }
   async initializeFactoryEmpty() {
     const session=this.policy.snapshot;
     const generation=session.stagedFactoryGeneration;
@@ -239,11 +269,13 @@ export class RemoteController {
     }finally{this.#recovering=false;}
   }
   async associateEmpty() {
+    if(this.factoryBinding)throw new Error('A geração ativa recebe somente a base já associada.');
     this.requireOnline();
     const ownerId=crypto.randomUUID();const state:LocalFinancialState={accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]};
     await this.prepareAndSend(state,ownerId,'empty');
   }
   async associateLocal(expectedDigest:string) {
+    if(this.factoryBinding)throw new Error('A geração ativa não recebe origens anteriores.');
     this.requireOnline();const epoch=this.policy.snapshot.epoch;const source=await this.source.read();
     if(await jsonDigest(JSON.parse(canonicalLocalState(source.state,source.ownerId)))!==expectedDigest) throw new Error('A base local mudou. Faça uma nova conferência antes de associar.');
     if(epoch!==this.policy.snapshot.epoch)throw new Error('A sessão mudou durante a conferência.');
@@ -327,6 +359,7 @@ export class RemoteController {
     if(epoch===this.policy.snapshot.epoch){this.publish({dataRevision:this.#snapshot.dataRevision+1});if(this.policy.snapshot.canTransmit)void this.sync();}
   }
   async recoverBackup(json: string) {
+    if(this.factoryBinding)throw new Error('Restauração integral da geração exige conferência de proveniência no servidor.');
     if (this.#syncing || this.#recovering) throw new Error('Aguarde a operação em andamento antes de recuperar.');
     const session = this.policy.snapshot; const store = this.#store;
     if (!session.onlineVerified || session.blocked || session.recoveryFrozen || !store || store.userId !== session.userId)
@@ -357,6 +390,7 @@ export class RemoteController {
 
   /** Import only additional operations from the same I3 history. Never overwrite receipts or replace a base. */
   async importBackupOperations(json: string): Promise<number> {
+    if(this.factoryBinding)throw new Error('Importação de operações por arquivo suspensa na geração ativa.');
     if(this.#syncing || this.#recovering) throw new Error('Aguarde a sincronização terminar antes de importar.');
     const session=this.policy.snapshot;
     const store=this.#store;
@@ -386,7 +420,7 @@ export class RemoteController {
     this.#localMutation++;this.publish({syncConfirmed:false});
     await this.#store.resolveConflict(id);this.publish({dataRevision:this.#snapshot.dataRevision+1});
   }
-  dispose() {this.#disposed=true;this.#generation++;this.#unsubscribeAuth();this.#bankReads.clear();this.#store?.close();this.#listeners.clear();}
+  dispose() {this.#disposed=true;this.policy.expire();this.#generation++;this.#unsubscribeAuth();this.#bankReads.clear();this.#store?.close();this.#listeners.clear();}
 
   private requireOnline() {if(!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canTransmit||!this.#store)throw new Error('Conclua o login e aguarde a liberação do envio antes de associar.');}
   private async prepareAndSend(state:LocalFinancialState,sourceOwner:string,mode:'empty'|'i2') {

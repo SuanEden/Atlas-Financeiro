@@ -39,3 +39,7 @@ A preparação vincula o inventário exato dos Items a revogar ao fence; a confi
 ## Cliente de transporte vinculado
 
 O adaptador Supabase pode criar um novo transporte imutável associado à identidade e ao UUID da geração. Chamadas de leitura e gravação usam RPCs i4 explícitos; bancos usam o parâmetro da geração; operações bootstrap e troca de proprietário são rejeitadas. O adaptador legado nunca é redirecionado. Este transporte ainda precisa ser selecionado por um controlador com armazenamento integralmente isolado; não libera a aplicação em produção.
+
+## Montagem do workspace ativo — candidata
+
+Após confirmação online de geração ativa, o gate cria um segundo controlador, com transporte imutável i4, política e IndexedDB de escopo exclusivo. O feed inicial exige o bootstrap vazio identificado pela geração. Clientes antigos permanecem congelados e não são redirecionados. A origem I2 e a importação/restauração integral por arquivos ficam bloqueadas no novo controlador até existir proveniência de geração homologada. O consentimento bancário real e a homologação de produção continuam fora desta etapa.

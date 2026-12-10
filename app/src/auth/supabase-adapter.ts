@@ -11,7 +11,7 @@ import { assertEnvelope } from '../sync/protocol';
 import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
 import {validatePlan,type FinancialPlan} from '../planning/model';
 
-export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null }
+export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null; activeFactoryGeneration?:string }
 export interface FactoryGenerationStatus {generation:string|null;active:boolean;writesEnabled:boolean}
 export interface FactoryGenerationBinding {owner:string;generation:string}
 export interface AuthPort {
@@ -179,8 +179,15 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
          (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled)||
          (readiness.stagedFactoryGeneration!=null&&(!isFactoryGeneration(readiness.stagedFactoryGeneration)||readiness.recoveryFrozen!==true||readiness.financialWritesEnabled)))
         throw new SyncFailure('access_denied','UNSUPPORTED_SERVER');
+      let activeStatus:FactoryGenerationStatus|undefined;
+      if(generation){
+        if(user.id!==boundOwner||readiness.stagedFactoryGeneration!==generation||readiness.recoveryFrozen!==true)throw new SyncFailure('access_denied','FACTORY_GENERATION_INVALID');
+        activeStatus=await auth.factoryGenerationStatus!();
+        if(!activeStatus.active||activeStatus.generation!==generation)throw new SyncFailure('access_denied','FACTORY_GENERATION_NOT_ACTIVE');
+      }
       const session=await client.auth.getSession();
       if(session.error||!session.data.session||session.data.session.user.id!==user.id||!session.data.session.expires_at) throw new SyncFailure('login_required','SESSION_CHANGED');
+      if(generation&&activeStatus)return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:activeStatus.writesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,recoveryFrozen:false,activeFactoryGeneration:generation};
       return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{}),...(readiness.stagedFactoryGeneration!==undefined?{stagedFactoryGeneration:readiness.stagedFactoryGeneration}:{})};
     },
     async login() {

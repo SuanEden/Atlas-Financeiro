@@ -43,7 +43,7 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
   if(snapshot.loading)return snapshot.session.onlineVerified&&!snapshot.session.blocked?<WorkspaceLoadingShell/>:<AccessShell busy/>;
-  if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <FactoryFreezeGate key={snapshot.session.stagedFactoryGeneration??'pending'} controller={controller}/>;
+  if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <FactoryFreezeGate key={snapshot.session.userId+':'+(snapshot.session.stagedFactoryGeneration??'pending')} controller={controller}/>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
 }
@@ -52,8 +52,17 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
   const {session,syncing}=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[verified,setVerified]=useState(false),[failure,setFailure]=useState(false);
   const generation=session.stagedFactoryGeneration;
+  const [activeController,setActiveController]=useState<RemoteController|null>(null);
+  useEffect(()=>()=>activeController?.dispose(),[activeController]);
   useEffect(()=>{setConfirmed(false);setVerified(false);setFailure(false);},[session.epoch,generation]);
+  useEffect(()=>{
+    if(activeController||busy||!session.onlineVerified||!generation)return;
+    let cancelled=false;
+    void controller.openFactoryWorkspace().then(child=>{if(cancelled){child?.dispose();return;}if(child)setActiveController(child);}).catch(()=>{if(!cancelled)setFailure(true);});
+    return()=>{cancelled=true;};
+  },[controller,session.epoch,session.onlineVerified,generation,busy,activeController]);
   async function initialize(){setBusy(true);setFailure(false);try{await controller.initializeFactoryEmpty();setVerified(true);}catch{setFailure(true);}finally{setBusy(false);}}
+  if(activeController)return <RemoteApp controller={activeController}/>;
   return <AccessShell><h2>{generation?'Nova geração reservada':'Recuperação em preparação'}</h2>
     <p role="status">{session.message}</p>
     {generation?<><p>Inicie somente uma base vazia, sem importar cadastros ou cópias antigas. A base de trabalho continua suspensa até a liberação do protocolo.</p>
@@ -105,7 +114,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
     {snapshot.session.onlineVerified?<button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>:null}
     {snapshot.session.onlineVerified&&!snapshot.session.canTransmit&&(newAssociation||checked?.binding==='join')?<section className="association-panel"><p>O servidor ainda não liberou gravações financeiras. Nenhum envio será executado.</p><label><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>Conferi a conta Google e autorizo receber minha base existente.</label><button className="button button--primary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.joinExisting())}>Receber minha base já associada</button><button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local sem enviar</button>{preview?<p>Base local: {preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações pendentes. A origem permanece neste dispositivo.</p>:null}</section>:null}
     {snapshot.session.onlineVerified?<section className="association-panel" aria-label="Conferência da associação"><h2>Estado da associação</h2>{associationError?<p role="alert">Não foi possível conferir a cópia local. Nenhuma nova associação está liberada.</p>:!checked?<p role="status">Conferindo associação local…</p>:<><p>{({unbound:'Ainda não iniciada',bootstrap:'Cópia inicial aguardando confirmação',verifying_source:'Recibo recebido; origem ainda em conferência',join:'Recebendo base existente',active:'Associação local ativa'} as Record<string,string>)[checked.binding]??'Estado desconhecido'}</p><p>Revisão local {checked.cursor} · {checked.receipts} recibos · {checked.pending} pendências · {checked.conflicts} conflitos.</p>{!newAssociation&&canAssociate?<button type="button" className="button button--secondary" disabled={busy||snapshot.syncing} onClick={()=>void run(()=>controller.sync())}>Retomar associação pendente</button>:null}{checked.conflicts>0?<p role="alert">Preserve o backup I3; não inicie outra base.</p>:null}</>}<p className="form-note">A conferência local não comprova sincronização remota.</p></section>:null}
-    {canAssociate&&newAssociation?<section className="association-panel" aria-label="Associação inicial">
+    {canAssociate&&newAssociation&&!controller.factoryBinding?<section className="association-panel" aria-label="Associação inicial">
       <h2>Escolha como começar neste navegador</h2><p>Confirme a conta Google antes de continuar. Dados de teste não devem ser usados como sua base pessoal.</p>
       <label><input type="checkbox" checked={confirmed} onChange={(event)=>setConfirmed(event.target.checked)} />Conferi a conta e autorizo somente a opção que escolher abaixo.</label>
       <button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.associateEmpty())}>Iniciar uma base vazia</button>
@@ -113,7 +122,7 @@ function AccessGate({controller}:{controller:RemoteController}) {
       <button className="text-button" disabled={busy} onClick={()=>void run(async()=>{setPreview(await controller.previewLocalSource());})}>Conferir base local I2 para associação</button>
       {preview?<div><p>{preview.accounts} contas, {preview.events} lançamentos e {preview.pending} operações locais. A origem será preservada. Feche abas antigas de I2 antes de copiar.</p><button className="button button--secondary" disabled={busy||!confirmed} onClick={()=>void run(()=>controller.associateLocal(preview.digest))}>Confirmar cópia da base conferida</button></div>:null}
     </section>:null}
-    <details className="atlas-access-recovery" open={snapshot.session.onlineVerified||undefined}><summary>Opções de acesso e recuperação</summary>{snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}<p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p><p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p></details>
+    {!controller.factoryBinding?<details className="atlas-access-recovery" open={snapshot.session.onlineVerified||undefined}><summary>Opções de acesso e recuperação</summary>{snapshot.session.onlineVerified ? <SyncRecoveryPanel userId={snapshot.session.userId} serverId={controller.serverId} onRecover={json => controller.recoverBackup(json)} disabled={busy || snapshot.syncing} /> : null}<p><a className="text-button" href={`${import.meta.env.BASE_URL}?local=1`}>Abrir cópia local (sem migrar)</a></p><p className="warning-copy">Sair bloqueia a visualização neste perfil sem apagar pendências. Esta proteção local não é criptografia. O envio exige sessão verificada e liberação do servidor.</p></details>:null}
   </AccessShell></div>;
 }
 
