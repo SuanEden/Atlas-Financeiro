@@ -16,8 +16,8 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -33,13 +33,14 @@ jobs:
           grep -Fq '/Atlas-Financeiro/index.html' dist/sw.js
           node -e "const m=JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest'));if(m.start_url!=='./'||m.scope!=='./')process.exit(1)"
   browser-and-pwa:
-    runs-on: ubuntu-latest
+    # Pin the LTS image to avoid unplanned system dependency changes.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm

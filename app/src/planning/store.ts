@@ -12,8 +12,20 @@ class PlanningDb extends Dexie {
     this.version(2).stores({documents:'&ownerId',syncState:'&ownerId'});
   }
 }
-const db=new PlanningDb();
-export async function readPlanning(ownerId:string):Promise<FinancialPlan>{
+const legacyDb=new PlanningDb();
+const scopedDbs=new Map<string,PlanningDb>();
+export function planningScope(server?:string):string|undefined{
+ if(!server?.startsWith('factory-'))return undefined;
+ if(!/^factory-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9.-]+$/.test(server)||server.length>100)throw new Error('Contexto de geração inválido.');
+ return server;
+}
+function planningDb(scope?:string){
+ if(scope===undefined)return legacyDb;
+ if(planningScope(scope)!==scope)throw new Error('Contexto de geração inválido.');
+ let db=scopedDbs.get(scope);if(!db){db=new PlanningDb('atlas-financeiro:planning:'+scope);scopedDbs.set(scope,db);}return db;
+}
+export async function readPlanning(ownerId:string,scope?:string):Promise<FinancialPlan>{
+  const db=planningDb(scope);
   const record=await db.documents.get(ownerId);
   if(!record)return emptyPlan(ownerId);
   validatePlan(record,ownerId);
@@ -23,7 +35,9 @@ export async function readPlanning(ownerId:string):Promise<FinancialPlan>{
 export async function mutatePlanning(
   ownerId:string,
   mutate:(previous:FinancialPlan)=>FinancialPlan,
+  scope?:string,
 ):Promise<FinancialPlan>{
+  const db=planningDb(scope);
   return db.transaction('rw',db.documents,async()=>{
     const previous=(await db.documents.get(ownerId))??emptyPlan(ownerId);
     validatePlan(previous,ownerId);
@@ -35,7 +49,8 @@ export async function mutatePlanning(
   });
 }
 /** Import merges records by stable ID, rejecting conflicts (never overwriting local history). */
-export async function importPlanning(ownerId:string,raw:string):Promise<FinancialPlan>{
+export async function importPlanning(ownerId:string,raw:string,scope?:string):Promise<FinancialPlan>{
+  if(scope!==undefined)throw new Error('Importação exige um pacote vinculado à geração ativa.');
   if(raw.length>1_000_000)throw new TypeError('Arquivo de planejamento muito grande.');
   let parsed:unknown;
   try{parsed=JSON.parse(raw);}catch{throw new TypeError('JSON inválido.');}
@@ -49,16 +64,19 @@ export function exportPlanning(plan:FinancialPlan):string{
   return JSON.stringify(plan,null,2);
 }
 
-export async function readPlanningCloudEnabled(ownerId:string):Promise<boolean>{
+export async function readPlanningCloudEnabled(ownerId:string,scope?:string):Promise<boolean>{
+  const db=planningDb(scope);
   return Boolean((await db.syncState.get(ownerId))?.enabled);
 }
-export async function setPlanningCloudEnabled(ownerId:string,enabled:boolean):Promise<void>{
+export async function setPlanningCloudEnabled(ownerId:string,enabled:boolean,scope?:string):Promise<void>{
+  const db=planningDb(scope);
   await db.transaction('rw',db.syncState,async()=>{
     const old=await db.syncState.get(ownerId);
     await db.syncState.put(old?{...old,enabled}:{ownerId,enabled,cloudRevision:0,base:null});
   });
 }
-async function readSyncSnapshot(ownerId:string):Promise<{local:FinancialPlan;baseline:PlanningCloudBaseline}> {
+async function readSyncSnapshot(ownerId:string,scope?:string):Promise<{local:FinancialPlan;baseline:PlanningCloudBaseline}> {
+  const db=planningDb(scope);
   return db.transaction('r',db.documents,db.syncState,async()=>{
     const local=(await db.documents.get(ownerId))??emptyPlan(ownerId);
     validatePlan(local,ownerId);
@@ -67,7 +85,8 @@ async function readSyncSnapshot(ownerId:string):Promise<{local:FinancialPlan;bas
     return {local,baseline};
   });
 }
-async function recordCloudResult(ownerId:string,started:FinancialPlan,merged:FinancialPlan,server:PlanningCloudSnapshot):Promise<{plan:FinancialPlan;changedLocally:boolean}>{
+async function recordCloudResult(ownerId:string,started:FinancialPlan,merged:FinancialPlan,server:PlanningCloudSnapshot,scope?:string):Promise<{plan:FinancialPlan;changedLocally:boolean}>{
+  const db=planningDb(scope);
   verifyPlanningCloudSnapshot(ownerId,server);
   if(!server.document)throw new Error('O servidor não confirmou o Planejamento.');
   const confirmed=server.document;
@@ -92,8 +111,8 @@ async function recordCloudResult(ownerId:string,started:FinancialPlan,merged:Fin
 }
 
 /** One foreground reconciliation. No financial event, balance or receipt can be written. */
-export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort):Promise<{plan:FinancialPlan;changedLocally:boolean;cloudRevision:number}> {
-  const {local,baseline}=await readSyncSnapshot(ownerId);
+export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort,scope?:string):Promise<{plan:FinancialPlan;changedLocally:boolean;cloudRevision:number}> {
+  const {local,baseline}=await readSyncSnapshot(ownerId,scope);
   if(!baseline.enabled)throw new Error('Ative a sincronização do Planejamento antes de enviar dados.');
   const initial=await cloud.read();
   verifyPlanningCloudSnapshot(ownerId,initial);
@@ -104,7 +123,7 @@ export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort):
   let merged=mergePlanningThreeWay(ownerId,baseline.base,local,remote.document);
   for(let attempt=0;attempt<3;attempt++){
     if(remote.document&&samePlanContent(remote.document,merged))break;
-    if(!(await readPlanningCloudEnabled(ownerId)))throw new Error('Sincronização pausada.');
+    if(!(await readPlanningCloudEnabled(ownerId,scope)))throw new Error('Sincronização pausada.');
     const result=await cloud.write(remote.revision,merged);
     verifyPlanningCloudSnapshot(ownerId,result);
     remote=result;
@@ -116,7 +135,7 @@ export async function syncPlanningCloud(ownerId:string,cloud:PlanningCloudPort):
     merged=mergePlanningThreeWay(ownerId,baseline.base,local,result.document);
   }
   if(!remote.document)throw new Error('Sincronização sem confirmação do servidor.');
-  const saved=await recordCloudResult(ownerId,local,merged,remote);
+  const saved=await recordCloudResult(ownerId,local,merged,remote,scope);
   return {...saved,cloudRevision:remote.revision};
 }
 

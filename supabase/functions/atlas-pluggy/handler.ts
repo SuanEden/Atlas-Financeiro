@@ -1,5 +1,6 @@
 /**
- * Read-only bank gateway. No bank payments, transfers or Atlas ledger writes.
+ * Bank gateway: read-only financial access and explicit recovery-only connection revocation.
+ * No bank payments, transfers or Atlas ledger writes.
  * Every request checks both the configured Google owner and active Atlas access.
  * The optional refresh is a Pluggy snapshot refresh, protected by an atomic DB claim.
  * No bank identifiers, credentials or privileged Supabase keys in this module.
@@ -61,18 +62,19 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
   cached={value:j.apiKey,expires:now()+100*60*1000,credentials};
   return j.apiKey;
  }
- function rpc(c:Config,token:string,name:'i3_readiness'|'pluggy_claim_refresh',body:object){
+ function rpc(c:Config,token:string,name:'i3_readiness'|'pluggy_claim_refresh'|'i4_bank_connections'|'i4_bank_claim_refresh',body:object){
   return request(new URL('/rest/v1/rpc/'+name,c.url),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:c.publishable,'Content-Type':'application/json','Content-Profile':'api','Accept-Profile':'api'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  }
  async function authorized(c:Config,token:string){
   const r=await request(new URL('/auth/v1/user',c.url),{headers:{Authorization:'Bearer '+token,apikey:c.publishable},signal:AbortSignal.timeout(10000)});
-  if(!r.ok)return false;
+  if(!r.ok)return null;
   const user=await r.json() as {id?:string;email_confirmed_at?:string;identities?:{provider?:string}[]};
-  if(user.id?.toLowerCase()!==c.owner||!user.email_confirmed_at||!user.identities?.some(i=>i.provider==='google'))return false;
+  if(user.id?.toLowerCase()!==c.owner||!user.email_confirmed_at||!user.identities?.some(i=>i.provider==='google'))return null;
   const access=await rpc(c,token,'i3_readiness',{});
-  if(!access.ok)return false;
-  const readiness=await access.json() as {protocolVersion?:unknown;financialSchemaVersion?:unknown;financialWritesEnabled?:unknown};
-  return readiness.protocolVersion===1&&[2,3,4].includes(readiness.financialSchemaVersion as number)&&typeof readiness.financialWritesEnabled==='boolean';
+  if(!access.ok)return null;
+  const readiness=await access.json() as {protocolVersion?:unknown;financialSchemaVersion?:unknown;financialWritesEnabled?:unknown;recoveryFrozen?:unknown;bankConnectionsDisabled?:unknown;factoryResetPending?:unknown;bankRevocationStarted?:unknown;bankRevocationItems?:unknown};
+  if(readiness.protocolVersion!==1||![2,3,4].includes(readiness.financialSchemaVersion as number)||typeof readiness.financialWritesEnabled!=='boolean'||(readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||(readiness.bankConnectionsDisabled!==undefined&&typeof readiness.bankConnectionsDisabled!=='boolean')||(readiness.factoryResetPending!==undefined&&typeof readiness.factoryResetPending!=='boolean')||(readiness.bankRevocationStarted!==undefined&&typeof readiness.bankRevocationStarted!=='boolean')||(readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))return null;
+  return {frozen:readiness.recoveryFrozen===true,bankDisabled:readiness.bankConnectionsDisabled===true,factoryResetPending:readiness.factoryResetPending===true,bankRevocationStarted:readiness.bankRevocationStarted===true,bankRevocationItems:readiness.bankRevocationItems};
  }
  async function ownsAccount(c:Config,id:string){
   const r=await request('https://api.pluggy.ai/accounts/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(12000)});
@@ -91,17 +93,66 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
   try{
    const token=/^Bearer (\S+)$/.exec(req.headers.get('Authorization')??'')?.[1];
    if(!token)return reply(403,{error:'Acesso não autorizado.'});
-   const c=config(env,reason=>{console.warn('atlas-pluggy: configuration invalid',JSON.stringify({reason}));return null;});
+   let c=config(env,reason=>{console.warn('atlas-pluggy: configuration invalid',JSON.stringify({reason}));return null;});
    if(!c)return reply(503,{error:'Integração bancária não configurada.',code:'BANK_CONFIG_INVALID'});
-   if(!await authorized(c,token))return reply(403,{error:'Acesso não autorizado.'});
+   const access=await authorized(c,token);
+   if(!access)return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
-   const resource=q.get('resource'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
-   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId']};
-   if(!resource||!Object.hasOwn(allowed,resource)||[...q.keys()].some(k=>q.getAll(k).length!==1||!['resource',...allowed[resource]!].includes(k)))return reply(400,{error:'Parâmetros inválidos.'});
+   const resource=q.get('resource'),generation=q.get('generation'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
+   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId'],'disconnect-all':[]};
+   if(!resource||!Object.hasOwn(allowed,resource)||[...q.keys()].some(k=>q.getAll(k).length!==1||!['resource',...(resource==='disconnect-all'?[]:['generation']),...allowed[resource]!].includes(k)))return reply(400,{error:'Parâmetros inválidos.'});
+   // Freeze is checked on every request, including old clients. No bank reads
+   // or refresh may continue while factory reset is prepared or bank access disabled.
+   if(resource==='disconnect-all'){
+    if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
+    if(!access.frozen||!access.factoryResetPending||!access.bankRevocationStarted)return reply(403,{error:'Desconexão exige uma restauração de fábrica preparada pelo administrador.'});
+    if(req.headers.get('Content-Type')?.split(';')[0]?.trim()!=='application/json')return reply(400,{error:'Confirmação inválida.'});
+    const raw=await req.text();
+    if(raw.length>256)return reply(400,{error:'Confirmação inválida.'});
+    let confirmation:unknown;
+    try{confirmation=JSON.parse(raw);}catch{return reply(400,{error:'Confirmação inválida.'});}
+    if(!confirmation||typeof confirmation!=='object'||Array.isArray(confirmation)||Object.keys(confirmation).length!==1||!('confirmation' in confirmation)||confirmation.confirmation!=='DESCONECTAR TODOS OS BANCOS')return reply(400,{error:'Confirmação inválida.'});
+    const inventory=access.bankRevocationItems;
+    if(!Array.isArray(inventory)||inventory.length!==c.items.size||inventory.some(id=>!uuid(id)||!c!.items.has(id.toLowerCase()))||new Set(inventory.map(id=>String(id).toLowerCase())).size!==inventory.length)return reply(409,{error:'Inventário bancário divergente da restauração preparada.'});
+    const apiKey=await key(c);let verified=0,unconfirmed=0;
+    // Only the administrator-configured owner item list is eligible. No arbitrary
+    // client item ID is accepted. Repeated requests first check absence.
+    for(const id of c.items){
+     try{
+      const endpoint='https://api.pluggy.ai/items/'+encodeURIComponent(id);
+      const headers={'X-API-KEY':apiKey};
+      const before=await request(endpoint,{headers,signal:AbortSignal.timeout(15000)});
+      if(before.status===404||before.status===410){verified++;continue;}
+      if(!before.ok){unconfirmed++;continue;}
+      const item=await before.json() as {id?:unknown};
+      if(!uuid(item.id)||item.id.toLowerCase()!==id){unconfirmed++;continue;}
+      const removed=await request(endpoint,{method:'DELETE',headers,signal:AbortSignal.timeout(15000)});
+      if(!removed.ok&&removed.status!==404&&removed.status!==410){unconfirmed++;continue;}
+      // DELETE response alone is not proof that the item is no longer reachable.
+      const after=await request(endpoint,{headers,signal:AbortSignal.timeout(15000)});
+      if(after.status===404||after.status===410)verified++;else unconfirmed++;
+     }catch{unconfirmed++;}
+    }
+    return reply(unconfirmed===0?200:502,{disconnected:unconfirmed===0,verified,unconfirmed,total:c.items.size});
+   }
+   if(generation!==null){
+    if(!uuid(generation)||!access.frozen||!access.bankDisabled||access.factoryResetPending)return reply(403,{error:'Geração bancária não autorizada.'});
+    const grant=await rpc(c,token,'i4_bank_connections',{p_generation:generation});
+    if(!grant.ok)return reply(403,{error:'Geração bancária não autorizada.'});
+    const ids:unknown=await grant.json();
+    if(!Array.isArray(ids)||ids.length>50||ids.some(id=>!uuid(id))||new Set(ids.map(id=>String(id).toLowerCase())).size!==ids.length)return reply(503,{error:'Autorizações bancárias indisponíveis.'});
+    const permitted=new Set(ids.map(id=>String(id).toLowerCase()));
+    const connections=c.connections.filter(row=>permitted.has(row.id));
+    c={...c,connections,items:new Set(connections.map(row=>row.id))};
+   }else if(access.frozen||access.bankDisabled){
+    if(req.method==='GET'&&resource==='connections')return reply(200,{results:[]});
+    if(req.method==='GET'&&resource==='session')return reply(200,{authorized:true});
+    return reply(403,{error:'Conexões bancárias suspensas.'});
+   }
    if(req.method==='POST'){
     if(resource!=='refresh'||!uuid(item)||!c.items.has(item.toLowerCase()))return reply(403,{error:'Atualização não autorizada.'});
     if(env('ATLAS_PLUGGY_REFRESH_ENABLED')!=='1')return reply(503,{error:'Atualização bancária ainda não liberada.'});
-    const claim=await rpc(c,token,'pluggy_claim_refresh',{p_item_id:item});
+    const claim=generation?await rpc(c,token,'i4_bank_claim_refresh',{p_generation:generation,p_item_id:item}):await rpc(c,token,'pluggy_claim_refresh',{p_item_id:item});
     if(!claim.ok)return reply(503,{error:'Proteção de atualização indisponível. Nenhuma atualização foi iniciada.'});
     if(await claim.json()!==true)return reply(429,{error:'Atualização não autorizada ou solicitada recentemente.'});
     // A failed or uncertain upstream request retains the DB claim; never retry blindly.

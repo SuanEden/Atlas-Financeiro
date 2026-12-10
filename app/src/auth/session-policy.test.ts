@@ -63,3 +63,19 @@ it('congelamento confirmado mantém bloqueio local offline e em outra aba; só r
  reopened.verify(user,2000,true,false,4);expect(reopened.snapshot.canTransmit).toBe(false);
  reopened.verify(user,2000,true,false,4,false);expect(reopened.snapshot).toMatchObject({canWriteLocal:true,canTransmit:true,recoveryFrozen:false});
 });
+
+it('a reserva de geração persiste offline e não pode ser liberada por readiness antigo',()=>{
+ const storage=memoryStorage(),user=owner(),generation=owner(),policy=new SessionPolicy('synthetic',storage,()=>1000);
+ policy.verify(user,2000,true);policy.markAssociated(user);
+ const second=new SessionPolicy('synthetic',storage,()=>1000);
+ policy.verify(user,2000,false,false,4,true,generation);
+ expect(policy.snapshot).toMatchObject({stagedFactoryGeneration:generation,recoveryFrozen:true,canWriteLocal:false,canTransmit:false});
+ second.reloadFromStorage();expect(second.snapshot.stagedFactoryGeneration).toBe(generation);
+ const reopened=new SessionPolicy('synthetic',storage,()=>1000);
+ expect(reopened.snapshot.stagedFactoryGeneration).toBe(generation);
+ for(const old of [undefined,null,owner()])expect(()=>reopened.verify(user,2000,true,false,4,false,old)).toThrow();
+ expect(reopened.snapshot).toMatchObject({recoveryFrozen:true,canWriteLocal:false,canTransmit:false});
+ reopened.verify(user,2000,false,false,4,true,generation);
+ expect(reopened.snapshot.canTransmit).toBe(false);
+ reopened.verify(owner(),2000,true);expect(reopened.snapshot.stagedFactoryGeneration).toBeUndefined();
+});

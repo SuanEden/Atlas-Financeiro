@@ -1,3 +1,4 @@
+import {isFactoryGeneration} from './session-policy';
 import {validateAuxiliarySnapshotResponse,type AuxiliarySnapshotModule,type AuxiliarySnapshot} from '../application/auxiliary-snapshot';
 import {validateBankReconciliations,type BankReconciliation} from '../remote/bank-reconciliation';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -10,9 +11,14 @@ import { assertEnvelope } from '../sync/protocol';
 import {verifyPlanningCloudSnapshot,type PlanningCloudSnapshot,type PlanningCloudWriteResult} from '../planning/cloud-model';
 import {validatePlan,type FinancialPlan} from '../planning/model';
 
-export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean }
+export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null; activeFactoryGeneration?:string }
+export interface FactoryGenerationStatus {generation:string|null;active:boolean;writesEnabled:boolean}
+export interface FactoryGenerationBinding {owner:string;generation:string}
 export interface AuthPort {
+  factoryGenerationStatus?():Promise<FactoryGenerationStatus>;
+  bindFactoryGeneration?(binding:FactoryGenerationBinding):{auth:AuthPort;transport:SyncTransport};
   verify():Promise<AuthIdentity>;
+  initializeFactoryEmpty?(generation:string):Promise<Receipt>;
   readBankReconciliations?():Promise<BankReconciliation[]>;
   appendBankReconciliation?(row:BankReconciliation):Promise<BankReconciliation[]>;
   readLiabilities?():Promise<LiabilityRecord[]>;
@@ -70,7 +76,10 @@ export function createSupabaseAdapter(config:RemoteConfig,origin:string,storage:
 }
 
 type ApiClient = SupabaseClient<any, 'public', 'api'>;
-export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false,realtimeMode:'broadcast'|'postgres_changes'='broadcast'):{auth:AuthPort;transport:SyncTransport} {
+export function adapterFromClient(client:ApiClient,origin:string,clearLocalSession=()=>{},bankEndpoint='/api/pluggy',bankPublishableKey?:string,localMode=false,realtimeEnabled=false,realtimeMode:'broadcast'|'postgres_changes'='broadcast',binding?:FactoryGenerationBinding):{auth:AuthPort;transport:SyncTransport} {
+  // Capture immutable values; never retarget existing legacy adapters or in-flight jobs.
+  const generation=binding?.generation,boundOwner=binding?.owner;
+  if(binding){assertEntityId(boundOwner);if(!isFactoryGeneration(generation))throw new Error('Geração inválida.');}
   const callback=new URL(new URL(origin).hostname.endsWith('.github.io')?import.meta.env.BASE_URL:'/auth/callback',origin);
   if(localMode)callback.searchParams.set('local','1');
   const callbackUrl=callback.href;
@@ -80,11 +89,48 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     if(error) throw mapRemoteError(error);
     return data as T;
   };
+  const requireBoundOwner=async()=>{
+    if(!generation)return;
+    const {data,error}=await client.auth.getSession();
+    if(error||data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
+  };
+  const generationRpcNames:Record<string,string>={
+    i3_apply:'i4_apply',i3_pull:'i4_pull',
+    planning_read:'i4_planning_read',planning_compare_swap:'i4_planning_compare_swap',
+    liability_list_v2:'i4_liability_list',liability_append_v2:'i4_liability_append',
+    budget_list:'i4_budget_list',budget_append:'i4_budget_append',
+    bank_reconciliation_list:'i4_bank_reconciliation_list',bank_reconciliation_append:'i4_bank_reconciliation_append',
+    auxiliary_snapshot_list:'i4_auxiliary_snapshot_list',auxiliary_snapshot_append:'i4_auxiliary_snapshot_append',
+  };
+  const workspaceRpc=async<T>(name:string,args:Record<string,unknown>={})=>{
+    if(!generation)return rpc<T>(name,args);
+    await requireBoundOwner();
+    const endpoint=generationRpcNames[name];
+    if(!endpoint)throw new Error('Endpoint não vinculado à geração.');
+    return rpc<T>(endpoint,{...args,p_generation:generation});
+  };
   const auth:AuthPort={
+    async factoryGenerationStatus(){
+      await requireBoundOwner();
+      const result=await rpc<FactoryGenerationStatus>('i4_generation_status');
+      if(!result||typeof result.active!=='boolean'||typeof result.writesEnabled!=='boolean'||
+        (result.generation!==null&&!isFactoryGeneration(result.generation))||
+        (result.active&&result.generation===null)||(result.writesEnabled&&!result.active)||
+        (generation&&result.generation!==generation))throw new SyncFailure('access_denied','FACTORY_GENERATION_INVALID');
+      return result;
+    },
+    bindFactoryGeneration(next){
+      if(generation)throw new Error('Não é permitido alterar uma geração já vinculada.');
+      return adapterFromClient(client,origin,clearLocalSession,bankEndpoint,bankPublishableKey,localMode,false,realtimeMode,next);
+    },
+    async initializeFactoryEmpty(generation){
+      if(binding||!isFactoryGeneration(generation))throw new Error('Geração de restauração inválida.');
+      return rpc<Receipt>('i4_initialize_empty',{p_generation:generation,p_confirmation:'INICIAR UMA BASE VAZIA'});
+    },
     async readPlanning(){
       const {data,error}=await client.auth.getUser();
       if(error||!data.user)throw new SyncFailure('login_required','NO_SESSION');
-      const response=await rpc<PlanningCloudSnapshot>('planning_read');
+      const response=await workspaceRpc<PlanningCloudSnapshot>('planning_read');
       verifyPlanningCloudSnapshot(data.user.id,response);
       return response;
     },
@@ -93,19 +139,19 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(error||!data.user)throw new SyncFailure('login_required','NO_SESSION');
       validatePlan(document,data.user.id);
       if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error('Revisão de planejamento inválida.');
-      const response=await rpc<PlanningCloudWriteResult>('planning_compare_swap',{p_expected_revision:expectedRevision,p_document:document});
+      const response=await workspaceRpc<PlanningCloudWriteResult>('planning_compare_swap',{p_expected_revision:expectedRevision,p_document:document});
       if(typeof response.applied!=='boolean')throw new Error('Resposta de sincronização inválida.');
       verifyPlanningCloudSnapshot(data.user.id,response);
       return response;
     },
-    async readBankReconciliations(){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_list'));},
-    async appendBankReconciliation(row){return validateBankReconciliations(await rpc<unknown>('bank_reconciliation_append',{p_row:row}));},
-    async readLiabilities(){return validateLiabilities(await rpc<unknown>('liability_list_v2'));},
-    async appendLiabilities(history){return validateLiabilities(await rpc<unknown>('liability_append_v2',{p_history:validateLiabilities(history)}));},
-    async readBudgets(){return validateBudgetHistory(await rpc<unknown>('budget_list'));},
-    async appendBudget(change){return validateBudgetHistory(await rpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
-    async readAuxiliarySnapshot(module){const result=validateAuxiliarySnapshotResponse(await rpc<unknown>('auxiliary_snapshot_list',{p_module:module}));return result;},
-    async appendAuxiliarySnapshot(module,expectedRevision,operationId,payload){const result=validateAuxiliarySnapshotResponse(await rpc<unknown>('auxiliary_snapshot_append',{p_module:module,p_expected_revision:expectedRevision,p_operation_id:operationId,p_payload:payload}));if(!result)throw new Error('A nuvem não confirmou o snapshot.');return result;},
+    async readBankReconciliations(){return validateBankReconciliations(await workspaceRpc<unknown>('bank_reconciliation_list'));},
+    async appendBankReconciliation(row){return validateBankReconciliations(await workspaceRpc<unknown>('bank_reconciliation_append',{p_row:row}));},
+    async readLiabilities(){return validateLiabilities(await workspaceRpc<unknown>('liability_list_v2'));},
+    async appendLiabilities(history){return validateLiabilities(await workspaceRpc<unknown>('liability_append_v2',{p_history:validateLiabilities(history)}));},
+    async readBudgets(){return validateBudgetHistory(await workspaceRpc<unknown>('budget_list'));},
+    async appendBudget(change){return validateBudgetHistory(await workspaceRpc<unknown>('budget_append',{p_id:change.id,p_category_id:change.categoryId,p_month:change.month+'-01',p_limit_cents:change.limitCents,p_previous_id:change.previousId}));},
+    async readAuxiliarySnapshot(module){const result=validateAuxiliarySnapshotResponse(await workspaceRpc<unknown>('auxiliary_snapshot_list',{p_module:module}));return result;},
+    async appendAuxiliarySnapshot(module,expectedRevision,operationId,payload){const result=validateAuxiliarySnapshotResponse(await workspaceRpc<unknown>('auxiliary_snapshot_append',{p_module:module,p_expected_revision:expectedRevision,p_operation_id:operationId,p_payload:payload}));if(!result)throw new Error('A nuvem não confirmou o snapshot.');return result;},
     async verifyBankLogin() {
       const {data,error}=await client.auth.getUser();
       const isGoogle=!error && Boolean(data.user && !data.user.is_anonymous && data.user.identities?.some(identity=>identity.provider==='google'));
@@ -113,7 +159,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const {data:session,error:sessionError}=await client.auth.getSession();
       if(sessionError || !session.session?.access_token||session.session.user.id!==data.user?.id)return false;
       try{
-        const verified=await fetch(bankEndpoint+'?resource=session',{
+        await requireBoundOwner();
+        const verified=await fetch(bankEndpoint+'?'+new URLSearchParams({resource:'session',...(generation?{generation}:{})}),{
           headers:bankHeaders(session.session.access_token),cache:'no-store',
         });
         return verified.ok;
@@ -125,15 +172,23 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const user=data.user;
       assertEntityId(user.id);
       if(user.is_anonymous||!user.identities?.some((identity)=>identity.provider==='google')) throw new SyncFailure('access_denied','GOOGLE_IDENTITY_REQUIRED');
-      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean}>('i3_readiness');
+      const readiness=await rpc<{protocolVersion:number;financialWritesEnabled:boolean;financialSchemaVersion?:number;recoveryFrozen?:boolean;stagedFactoryGeneration?:string|null}>('i3_readiness');
       if(readiness.protocolVersion!==1||typeof readiness.financialWritesEnabled!=='boolean'||
          (readiness.financialSchemaVersion!==undefined&&!([2,3,4].includes(readiness.financialSchemaVersion)))||
          (readiness.recoveryFrozen!==undefined&&typeof readiness.recoveryFrozen!=='boolean')||
-         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled))
+         (readiness.recoveryFrozen===true&&readiness.financialWritesEnabled)||
+         (readiness.stagedFactoryGeneration!=null&&(!isFactoryGeneration(readiness.stagedFactoryGeneration)||readiness.recoveryFrozen!==true||readiness.financialWritesEnabled)))
         throw new SyncFailure('access_denied','UNSUPPORTED_SERVER');
+      let activeStatus:FactoryGenerationStatus|undefined;
+      if(generation){
+        if(user.id!==boundOwner||readiness.stagedFactoryGeneration!==generation||readiness.recoveryFrozen!==true)throw new SyncFailure('access_denied','FACTORY_GENERATION_INVALID');
+        activeStatus=await auth.factoryGenerationStatus!();
+        if(!activeStatus.active||activeStatus.generation!==generation)throw new SyncFailure('access_denied','FACTORY_GENERATION_NOT_ACTIVE');
+      }
       const session=await client.auth.getSession();
       if(session.error||!session.data.session||session.data.session.user.id!==user.id||!session.data.session.expires_at) throw new SyncFailure('login_required','SESSION_CHANGED');
-      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{})};
+      if(generation&&activeStatus)return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:activeStatus.writesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,recoveryFrozen:false,activeFactoryGeneration:generation};
+      return {userId:user.id,expiresAt:session.data.session.expires_at*1000,writesEnabled:readiness.financialWritesEnabled,financialSchemaVersion:readiness.financialSchemaVersion??2,...(readiness.recoveryFrozen!==undefined?{recoveryFrozen:readiness.recoveryFrozen}:{}),...(readiness.stagedFactoryGeneration!==undefined?{stagedFactoryGeneration:readiness.stagedFactoryGeneration}:{})};
     },
     async login() {
       const {error}=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:callbackUrl,queryParams:{prompt:'select_account'}}});
@@ -144,7 +199,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const session=await client.auth.getSession();
       const token=session.data.session?.access_token,owner=session.data.session?.user.id;
       if(session.error||!token||!owner) throw new SyncFailure('login_required','NO_SESSION');
-      const query=new URLSearchParams({resource});
+      if(generation&&owner!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
+      const query=new URLSearchParams({resource,...(generation?{generation}:{})});
       if(resource==='item'&&id)query.set('itemId',id);
       if(resource==='accounts'&&id)query.set('itemId',id);
       if(resource==='transactions'&&id)query.set('accountId',id);
@@ -183,8 +239,9 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     async refreshBank(itemId) {
       const session=await client.auth.getSession();
       const token=session.data.session?.access_token;
+      if(generation&&session.data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
       if(session.error||!token)throw new SyncFailure('login_required','NO_SESSION');
-      const response=await fetch(bankEndpoint+'?'+new URLSearchParams({resource:'refresh',itemId}),{
+      const response=await fetch(bankEndpoint+'?'+new URLSearchParams({resource:'refresh',itemId,...(generation?{generation}:{})}),{
         method:'POST',
         headers:bankHeaders(token),
         cache:'no-store',
@@ -239,7 +296,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     })().catch(()=>{/* Polling and focus remain authoritative and available. */});
     return ()=>{stopped=true;if(channel)void client.removeChannel(channel).catch(()=>{});};
   };
-  return {auth,transport:{apply:async(envelope:SyncEnvelope)=>{assertEnvelope(envelope);return rpc<Receipt>('i3_apply',{p_envelope:envelope});},pull:(after:string,through:string|null)=>rpc<ChangePage>('i3_pull',{p_after:after,p_through:through,p_limit:10}),...(realtimeEnabled?{watchRevisions}:{})}};
+  return {auth,transport:{apply:async(envelope:SyncEnvelope)=>{assertEnvelope(envelope);if(generation&&(envelope.userId!==boundOwner||envelope.kind==='bootstrap'))throw new Error('Operação incompatível com a geração ativa.');return workspaceRpc<Receipt>('i3_apply',{p_envelope:envelope});},pull:(after:string,through:string|null)=>workspaceRpc<ChangePage>('i3_pull',{p_after:after,p_through:through,p_limit:10}),...(realtimeEnabled&&!generation?{watchRevisions}:{})}};
 }
 
 /** Never expose raw PostgreSQL/Auth messages (which can contain submitted data or URLs). */

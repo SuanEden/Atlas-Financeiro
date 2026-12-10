@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {liveQuery} from 'dexie';
 import {formatBRL,type LocalFinancialState} from '../domain';
 import {managementKpis,budgetRemaining,percentLabel,emergencyCoverage} from '../domain/management-kpis';
-import {readPlanning} from '../planning/store';
+import {readPlanning,planningScope} from '../planning/store';
 import {netWorthValue} from '../planning/net-worth';
 import type {FinancialPlan} from '../planning/model';
 import {load} from './MonthlyBudget';
@@ -14,7 +14,7 @@ export function ManagementSummary({state,today,ownerId,serverId,budgetSync,onPla
  const [local,setLocal]=useState<ReturnType<typeof load>|null>(null);
  const [liabilities,setLiabilities]=useState<LiabilityRecord[]|null>(null);
  useEffect(()=>{const store=new LiabilityStore(ownerId,serverId);const sub=liveQuery(()=>store.read()).subscribe({next:setLiabilities,error:()=>setLiabilities(null)});return()=>{sub.unsubscribe();store.close();};},[ownerId,serverId]);
- useEffect(()=>{const sub=liveQuery(()=>readPlanning(ownerId)).subscribe({next:setPlan,error:()=>setPlan(null)});return()=>sub.unsubscribe();},[ownerId]);
+ useEffect(()=>{const sub=liveQuery(()=>readPlanning(ownerId,planningScope(serverId))).subscribe({next:setPlan,error:()=>setPlan(null)});return()=>sub.unsubscribe();},[ownerId,serverId]);
  useEffect(()=>{if(budgetSync)return;const read=()=>{try{setLocal(load('atlas:budget-draft:v1:'+encodeURIComponent(serverId)+':'+ownerId));}catch{setLocal(null);}};read();window.addEventListener('storage',read);window.addEventListener('focus',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('focus',read);};},[ownerId,serverId,budgetSync]);
  const k=managementKpis(state,today),history=budgetSync?budgetSync.snapshot?.confirmed:local,b=history?budgetRemaining(state,today.slice(0,7),today,history):null;
  const emergency=plan?.goals.filter(g=>g.status==='active'&&g.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR')==='reserva de emergencia')??[];

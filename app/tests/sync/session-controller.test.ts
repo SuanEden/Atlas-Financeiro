@@ -7,6 +7,7 @@ import { createTransactionCommand, createDefaultCommandContext } from '../../src
 import { sqlTestServer } from './sql-test-server';
 import { legacyRecoveryFixture as recoveryFixture } from '../recovery-fixture';
 import { calculateAvailabilityBalances } from '../../src/domain';
+import {prepareBootstrap,jsonDigest} from '../../src/sync/protocol';
 
 let server:Awaited<ReturnType<typeof sqlTestServer>>;
 const controllers:RemoteController[]=[];
@@ -217,4 +218,46 @@ it('compartilha apenas consultas bancárias simultâneas idênticas; nova tentat
  const first=f.controller.readBank('connections'),second=f.controller.readBank('connections');expect(read).toHaveBeenCalledTimes(1);finish({results:[]});expect(await first).toEqual(await second);
  await f.controller.readBank('connections');expect(read).toHaveBeenCalledTimes(2);
  await Promise.all([f.controller.readBank('accounts','a'),f.controller.readBank('accounts','b')]);expect(read).toHaveBeenCalledTimes(4);
+});
+
+it('durante a restauração suspende também recuperação, importação, associação, leitura e sincronização locais',async()=>{
+ const f=await setup();await associate(f);
+ const store=f.controller.getSnapshot().store!,before=await store.read(),pull=vi.spyOn(f.transport,'pull'),read=vi.fn(async()=>({results:[]}));f.auth.readBank=read;
+ f.identity({userId:f.owner,expiresAt:2000,writesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true,stagedFactoryGeneration:crypto.randomUUID()});
+ await f.controller.verify(false);
+ expect(f.controller.getSnapshot().session.recoveryFrozen).toBe(true);
+ await expect(f.controller.recoverBackup('{}')).rejects.toThrow();
+ await expect(f.controller.importBackupOperations('{}')).rejects.toThrow();
+ await expect(f.controller.joinExisting()).rejects.toThrow();
+ await expect(f.controller.associateEmpty()).rejects.toThrow();
+ await expect(f.controller.previewLocalSource()).rejects.toThrow();
+ await expect(f.controller.acceptRemoteConflict(crypto.randomUUID())).rejects.toThrow();
+ await expect(f.controller.readBank('connections')).rejects.toThrow();
+ expect(await f.controller.sync()).toBe('retry_later');expect(pull).not.toHaveBeenCalled();expect(read).not.toHaveBeenCalled();
+ expect(await store.read()).toEqual(before);
+});
+
+it('prepara a associação vazia em namespace separado, sem trocar a base ativa',async()=>{
+ const f=await setup();await associate(f);
+ const previous=f.controller.getSnapshot().store!,before=await previous.read(),generation=crypto.randomUUID();
+ const envelope=await prepareBootstrap({accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]},generation,f.owner,generation);
+ const receipt={protocolVersion:1 as const,userId:f.owner,operationId:generation,revision:'1',digest:await jsonDigest(envelope),coveredOperations:[]};
+ const page={protocolVersion:1 as const,userId:f.owner,after:'0',through:'1',cursor:'1',batches:[{revision:'1',envelope,receipt}]};
+ f.auth.initializeFactoryEmpty=vi.fn(async()=>receipt);
+ await expect(f.controller.initializeFactoryEmpty()).rejects.toThrow();
+ expect(f.auth.initializeFactoryEmpty).not.toHaveBeenCalled();
+ f.identity({userId:f.owner,expiresAt:2000,writesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true,stagedFactoryGeneration:generation});
+ await f.controller.verify(false);
+ const pull=vi.spyOn(f.transport,'pull').mockResolvedValue(page);
+ const first=await f.controller.initializeFactoryEmpty();
+ expect(first).toEqual({namespace:'factory-'+generation,revision:'1',auxiliaryScope:'factory-'+generation+'.synthetic-controller'});
+ expect(await f.controller.initializeFactoryEmpty()).toEqual(first);
+ expect(f.auth.initializeFactoryEmpty).toHaveBeenCalledWith(generation);
+ expect(pull).toHaveBeenCalledWith('0',null);
+ expect(f.controller.getSnapshot().store).toBe(previous);
+ expect(await previous.read()).toEqual(before);
+ expect(f.controller.getSnapshot().session).toMatchObject({recoveryFrozen:true,canWriteLocal:false,canTransmit:false});
+ pull.mockResolvedValue({...page,through:'2'});
+ await expect(f.controller.initializeFactoryEmpty()).rejects.toThrow(/Checkpoint vazio/);
+ expect(await previous.read()).toEqual(before);
 });

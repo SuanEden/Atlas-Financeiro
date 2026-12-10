@@ -207,3 +207,43 @@ it('distingue configuração do gateway de indisponibilidade temporária sem mos
  const {auth}=adapterFromClient(client,'https://synthetic.example.invalid');const fetchMock=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({code:'BANK_CONFIG_INVALID',error:'private-detail'}),{status:503})).mockResolvedValueOnce(new Response('{}',{status:503}));vi.stubGlobal('fetch',fetchMock);
  try{await expect(auth.readBank!('connections')).rejects.toThrow(/Configuração bancária incompleta/);await expect(auth.readBank!('connections')).rejects.toThrow(/temporariamente indisponível/);expect(fetchMock).toHaveBeenCalledTimes(2);}finally{vi.unstubAllGlobals();}
 });
+
+it('valida geração reservada somente em uma resposta congelada',async()=>{
+ const f=sdk(),generation=crypto.randomUUID();
+ const frozen={protocolVersion:1,financialWritesEnabled:false,financialSchemaVersion:4,recoveryFrozen:true,stagedFactoryGeneration:generation};
+ f.rpc.mockResolvedValueOnce({data:frozen,error:null} as never);
+ expect(await f.auth.verify()).toMatchObject({stagedFactoryGeneration:generation,recoveryFrozen:true,writesEnabled:false});
+ for(const data of [{...frozen,recoveryFrozen:false},{...frozen,financialWritesEnabled:true},{...frozen,stagedFactoryGeneration:'invalid'}]){
+  f.rpc.mockResolvedValueOnce({data,error:null} as never);await expect(f.auth.verify()).rejects.toMatchObject({reason:'access_denied'});
+ }
+});
+
+it('vincula os RPCs a uma geração imutável sem redirecionar o cliente legado',async()=>{
+ const f=sdk(),generation=crypto.randomUUID(),binding={owner:f.user.id,generation};
+ const scoped=f.auth.bindFactoryGeneration!(binding);
+ binding.generation=crypto.randomUUID();binding.owner=crypto.randomUUID();
+ const snapshot={generation,active:true,writesEnabled:true};
+ f.rpc.mockResolvedValueOnce({data:snapshot,error:null} as never);
+ expect(await scoped.auth.factoryGenerationStatus!()).toEqual(snapshot);
+ f.rpc.mockResolvedValueOnce({data:[],error:null} as never);
+ expect(await scoped.auth.readBudgets!()).toEqual([]);
+ expect(f.rpc).toHaveBeenLastCalledWith('i4_budget_list',{p_generation:generation});
+ f.rpc.mockResolvedValueOnce({data:[],error:null} as never);
+ expect(await f.auth.readBudgets!()).toEqual([]);
+ expect(f.rpc).toHaveBeenLastCalledWith('budget_list',{});
+ f.rpc.mockResolvedValueOnce({data:{revision:0,document:null},error:null} as never);
+ await scoped.auth.readPlanning!();expect(f.rpc).toHaveBeenLastCalledWith('i4_planning_read',{p_generation:generation});
+ f.rpc.mockResolvedValueOnce({data:[],error:null} as never);
+ await scoped.auth.readLiabilities!();expect(f.rpc).toHaveBeenLastCalledWith('i4_liability_list',{p_generation:generation});
+ f.rpc.mockResolvedValueOnce({data:[],error:null} as never);
+ await scoped.auth.readBankReconciliations!();expect(f.rpc).toHaveBeenLastCalledWith('i4_bank_reconciliation_list',{p_generation:generation});
+ f.rpc.mockResolvedValueOnce({data:null,error:null} as never);
+ await scoped.auth.readAuxiliarySnapshot!('asset_positions');expect(f.rpc).toHaveBeenLastCalledWith('i4_auxiliary_snapshot_list',{p_module:'asset_positions',p_generation:generation});
+ f.rpc.mockResolvedValueOnce({data:{protocolVersion:1,userId:f.user.id,after:'0',through:'0',cursor:'0',batches:[]},error:null} as never);
+ await scoped.transport.pull('0',null);expect(f.rpc).toHaveBeenLastCalledWith('i4_pull',{p_after:'0',p_through:null,p_limit:10,p_generation:generation});
+ expect(()=>scoped.auth.bindFactoryGeneration!({owner:f.user.id,generation})).toThrow();
+ f.client.auth.getSession.mockResolvedValue({data:{session:{user:{...f.user,id:crypto.randomUUID()},expires_at:2000}},error:null});
+ const before=f.rpc.mock.calls.length;
+ await expect(scoped.auth.readBudgets!()).rejects.toMatchObject({reason:'login_required'});
+ expect(f.rpc.mock.calls.length).toBe(before);
+});

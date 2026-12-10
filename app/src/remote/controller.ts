@@ -4,15 +4,17 @@ import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
 import { SessionPolicy, type SessionView } from '../auth/session-policy';
-import type { AuthPort } from '../auth/supabase-adapter';
+import type { AuthPort,FactoryGenerationBinding } from '../auth/supabase-adapter';
 import type { AuthReturn } from '../auth/callback';
 import { SyncEngine, SyncFailure, type SyncResult, type SyncTransport } from '../sync/engine';
 import { LocalSyncStore, validateSyncBackup } from '../sync/local-sync-store';
-import { commandEnvelope, isI3SchemaCompatible, prepareBootstrap, type BootstrapEnvelope, type SyncEnvelope } from '../sync/protocol';
+import { commandEnvelope, isI3SchemaCompatible, prepareBootstrap,envelopeData, type BootstrapEnvelope, type SyncEnvelope } from '../sync/protocol';
 import { canonicalLocalState } from '../backup/validate-i2-backup';
 import { jsonDigest } from '../sync/protocol';
 import type { LocalFinancialState } from '../domain';
 import type { PlanningCloudPort } from '../planning/cloud-model';
+import {prepareFactoryEmptyCheckpoint} from './factory-empty-checkpoint';
+import {verifyFactoryAuxiliaryCheckpoint,factoryAuxiliaryScope} from './factory-auxiliary-checkpoint';
 
 export interface SourcePort {read():Promise<{ownerId:string;state:LocalFinancialState}>}
 export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;syncConfirmed:boolean;store:LocalSyncStore|undefined}
@@ -37,14 +39,14 @@ export class RemoteController {
   #recovering=false;
   #bankReads=new Map<string,Promise<unknown>>();
   readonly #unsubscribeAuth:()=>void;
-  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false) {
+  constructor(readonly serverId:string,private readonly auth:AuthPort,private readonly transport:SyncTransport,private readonly storage:Storage,private readonly source:SourcePort,private readonly deviceNamespace='default',private readonly now=()=>Date.now(),private readonly autoReceiveExisting=false,readonly factoryBinding?:FactoryGenerationBinding) {
     this.policy=new SessionPolicy(serverId,storage,now);
     // Planejamento pessoal usa RPCs próprias e nunca altera o livro-caixa ou o gate financeiro.
     if(auth.readPlanning&&auth.writePlanning){
       this.planningCloud={
         read:async()=>{
           const identity=this.policy.snapshot;
-          if(!identity.onlineVerified||!identity.canView)throw new Error('Confirme sua sessão antes de sincronizar o Planejamento.');
+          if(!identity.onlineVerified||!identity.canView||identity.recoveryFrozen)throw new Error('Confirme sua sessão antes de sincronizar o Planejamento.');
           const result=await auth.readPlanning!();
           const current=this.policy.snapshot;
           if(current.epoch!==identity.epoch||current.userId!==identity.userId||!current.onlineVerified)
@@ -53,7 +55,7 @@ export class RemoteController {
         },
         write:async(expectedRevision,document)=>{
           const identity=this.policy.snapshot;
-          if(!identity.onlineVerified||!identity.canView||document.ownerId!==identity.userId)
+          if(!identity.onlineVerified||!identity.canView||identity.recoveryFrozen||document.ownerId!==identity.userId)
             throw new Error('Confirme a conta correta antes de enviar Planejamento.');
           const result=await auth.writePlanning!(expectedRevision,document);
           const current=this.policy.snapshot;
@@ -92,7 +94,7 @@ export class RemoteController {
   }
   private async receiveExistingOnAccess():Promise<void> {
     const session=this.policy.snapshot,store=this.#store;
-    if(!session.onlineVerified||session.blocked||session.canView||!store||!this.#engine)return;
+    if(!session.onlineVerified||session.blocked||session.recoveryFrozen||session.canView||!store||!this.#engine)return;
     const current=()=>this.policy.snapshot.onlineVerified&&this.policy.snapshot.epoch===session.epoch&&this.#store===store;
     try{
       const state=await store.read();
@@ -123,12 +125,14 @@ export class RemoteController {
         if(!interactive&&this.policy.snapshot.blocked) return;
         const identity=await this.auth.verify();
         if(generation!==this.#generation) return;
-        this.policy.verify(identity.userId,identity.expiresAt,identity.writesEnabled,interactive,identity.financialSchemaVersion??2,identity.recoveryFrozen);
+        if(this.factoryBinding&&(identity.userId!==this.factoryBinding.owner||identity.activeFactoryGeneration!==this.factoryBinding.generation||identity.recoveryFrozen!==false||identity.stagedFactoryGeneration!=null))throw new SyncFailure('access_denied','FACTORY_GENERATION_INVALID');
+        this.policy.verify(identity.userId,identity.expiresAt,identity.writesEnabled,interactive,identity.financialSchemaVersion??2,identity.recoveryFrozen,identity.stagedFactoryGeneration);
         await this.openStore();
         const store=this.#store;
         const state=await store?.read();
         if(generation!==this.#generation||store!==this.#store)return;
-        if(state?.meta.binding==='active') this.policy.markAssociated(identity.userId);
+        if(this.factoryBinding&&state?.meta.binding==='active'&&!state.receipts.some(r=>r.operationId===this.factoryBinding!.generation&&r.revision==='1'))throw new SyncFailure('access_denied','FACTORY_ANCHOR_INVALID');
+        if(state?.meta.binding==='active'&&!this.policy.snapshot.recoveryFrozen) this.policy.markAssociated(identity.userId);
         this.publish({notice:this.policy.snapshot.recoveryFrozen?'Recuperação em preparação. Edições suspensas até nova conferência online.':identity.writesEnabled?'':'Login verificado. O envio remoto aguarda liberação.'});
       } catch(reason) {
         if(generation!==this.#generation) return;
@@ -140,12 +144,12 @@ export class RemoteController {
   }
   get bankReconciliationPort():BankReconciliationPort|undefined{return this.auth.readBankReconciliations&&this.auth.appendBankReconciliation?this.#bankReconciliationPort:undefined;}
   #bankReconciliationPort:BankReconciliationPort={
-   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||!this.auth.readBankReconciliations)throw new Error('Sessão não autorizada.');const result=await this.auth.readBankReconciliations();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
+   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||s.recoveryFrozen||!this.auth.readBankReconciliations)throw new Error('Sessão não autorizada.');const result=await this.auth.readBankReconciliations();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
    append:async(row)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendBankReconciliation)throw new Error('Envio não autorizado.');const result=await this.auth.appendBankReconciliation(row);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
   };
   get liabilityPort():LiabilityPort|undefined{return this.auth.readLiabilities&&this.auth.appendLiabilities?this.#liabilityPort:undefined;}
   #liabilityPort:LiabilityPort={
-   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||!this.auth.readLiabilities)throw new Error('Sessão não autorizada.');const result=await this.auth.readLiabilities();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
+   read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||s.recoveryFrozen||!this.auth.readLiabilities)throw new Error('Sessão não autorizada.');const result=await this.auth.readLiabilities();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
    append:async(history)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendLiabilities)throw new Error('Envio não autorizado.');const result=await this.auth.appendLiabilities(history);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
   };
   get budgetPort():BudgetPort|undefined {return this.auth.readBudgets&&this.auth.appendBudget?this.#budgetPort:undefined;}
@@ -153,7 +157,7 @@ export class RemoteController {
   #auxiliarySnapshotPort:AuxiliarySnapshotPort={
    read:async(module:AuxiliarySnapshotModule)=>{
     const session=this.policy.snapshot;
-    if(!session.onlineVerified||!session.canView||!this.auth.readAuxiliarySnapshot)throw new Error('Sessão não autorizada para consultar snapshots auxiliares.');
+    if(!session.onlineVerified||!session.canView||session.recoveryFrozen||!this.auth.readAuxiliarySnapshot)throw new Error('Sessão não autorizada para consultar snapshots auxiliares.');
     const result=await this.auth.readAuxiliarySnapshot(module);
     if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou durante a consulta.');
     return result;
@@ -169,7 +173,7 @@ export class RemoteController {
   #budgetPort:BudgetPort={
     read:async()=>{
       const session=this.policy.snapshot;
-      if(!session.onlineVerified||!session.canView||!this.auth.readBudgets)throw new Error('Entre novamente para consultar o orçamento na nuvem.');
+      if(!session.onlineVerified||!session.canView||session.recoveryFrozen||!this.auth.readBudgets)throw new Error('Entre novamente para consultar o orçamento na nuvem.');
       const result=await this.auth.readBudgets();
       if(this.policy.snapshot.epoch!==session.epoch||!this.policy.snapshot.onlineVerified)throw new Error('A sessão mudou durante a consulta.');
       return result;
@@ -184,7 +188,7 @@ export class RemoteController {
   };
   async readBills(accountId:string,page:number){return this.readBank('bills',accountId,String(page));}
   async readBank(resource:'connections'|'item'|'accounts'|'transactions'|'bills',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
-    if(!this.policy.snapshot.onlineVerified||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');
+    if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.recoveryFrozen||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');
     const initial=this.policy.snapshot;
     const key=JSON.stringify([initial.userId,initial.epoch,resource,id,after,dateFrom,continuation]);
     let pending=this.#bankReads.get(key);
@@ -211,38 +215,87 @@ export class RemoteController {
   expireIfNeeded() {if(this.policy.snapshot.expiresAt>0&&!this.policy.snapshot.onlineVerified){this.policy.expire();this.publish({});}}
 
   async previewLocalSource() {
-    if(!this.policy.snapshot.onlineVerified||!this.#store)throw new Error('Entre com Google antes da conferência local.');
+    if(this.factoryBinding)throw new Error('A geração ativa não recebe origens anteriores.');
+    if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.recoveryFrozen||!this.#store)throw new Error('Entre com Google antes da conferência local. A recuperação suspende esta ação.');
     const epoch=this.policy.snapshot.epoch;const source=await this.source.read();
     const digest=await jsonDigest(JSON.parse(canonicalLocalState(source.state,source.ownerId)));
     if(epoch!==this.policy.snapshot.epoch)throw new Error('A sessão mudou durante a conferência.');
     return {ownerId:source.ownerId,accounts:source.state.accounts.length,events:source.state.events.length,pending:source.state.outbox.length,digest};
   }
+  /** Only the reserved, frozen generation may be initialized; never changes the active store. */
+  /** Open a distinct controller only after explicit server activation. Never retarget this legacy instance. */
+  async openFactoryWorkspace():Promise<RemoteController|null>{
+    const s=this.policy.snapshot,generation=s.stagedFactoryGeneration;
+    if(this.factoryBinding||!s.onlineVerified||s.blocked||!s.recoveryFrozen||!generation||!this.auth.factoryGenerationStatus||!this.auth.bindFactoryGeneration||this.#recovering||this.#syncing)return null;
+    const current=()=>{const n=this.policy.snapshot;return !this.#disposed&&n.onlineVerified&&!n.blocked&&n.recoveryFrozen&&n.userId===s.userId&&n.stagedFactoryGeneration===generation&&n.epoch===s.epoch;};
+    const status=await this.auth.factoryGenerationStatus();
+    if(!current()||!status.active||status.generation!==generation)return null;
+    const binding={owner:s.userId,generation};
+    const scope=factoryAuxiliaryScope(this.serverId,generation);
+    const adapter=this.auth.bindFactoryGeneration(binding);
+    const transport:SyncTransport={apply:e=>adapter.transport.apply(e),pull:async(after,through)=>{
+      const page=await adapter.transport.pull(after,through);
+      if(after==='0'){
+        const initial=page.batches[0]?.envelope;
+        if(page.userId!==binding.owner||initial?.kind!=='bootstrap'||initial.operationId!==generation||initial.source.ownerId!==generation||initial.coveredOperations.length||Object.values(envelopeData(initial)).some(rows=>rows.length))throw new SyncFailure('access_denied','FACTORY_ANCHOR_INVALID');
+      }
+      return page;
+    }};
+    // Explicit logout locks both policy records, even if the network sign-out fails.
+    const auth:AuthPort={...adapter.auth,logout:()=>this.logout()};
+    const child=new RemoteController(scope,auth,transport,this.storage,{read:async()=>{throw new Error('Origem legada não disponível.');}},this.deviceNamespace,this.now,true,binding);
+    try{
+      await child.start();
+      if(!current()||!child.getSnapshot().session.onlineVerified||child.getSnapshot().session.blocked||!child.getSnapshot().session.canView){child.dispose();return null;}
+      return child;
+    }catch(error){child.dispose();throw error;}
+  }
+  async initializeFactoryEmpty() {
+    const session=this.policy.snapshot;
+    const generation=session.stagedFactoryGeneration;
+    if(!session.onlineVerified||session.blocked||!session.recoveryFrozen||!generation||!this.auth.initializeFactoryEmpty||this.#recovering||this.#syncing)throw new Error('A geração vazia ainda não está autorizada.');
+    const current=()=>{const s=this.policy.snapshot;return !this.#disposed&&s.onlineVerified&&!s.blocked&&s.recoveryFrozen&&s.stagedFactoryGeneration===generation&&s.userId===session.userId&&s.epoch===session.epoch;};
+    this.#recovering=true;
+    try{
+      const receipt=await this.auth.initializeFactoryEmpty(generation);
+      if(!current())throw new Error('A sessão mudou durante a inicialização.');
+      const page=await this.transport.pull('0',null);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      const checkpoint=await prepareFactoryEmptyCheckpoint(session.userId,this.serverId,generation,receipt,page,current);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      const auxiliaries=await verifyFactoryAuxiliaryCheckpoint(session.userId,this.serverId,generation,typeof localStorage==='undefined'?undefined:localStorage,current);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      return {...checkpoint,auxiliaryScope:auxiliaries.scope};
+    }finally{this.#recovering=false;}
+  }
   async associateEmpty() {
+    if(this.factoryBinding)throw new Error('A geração ativa recebe somente a base já associada.');
     this.requireOnline();
     const ownerId=crypto.randomUUID();const state:LocalFinancialState={accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]};
     await this.prepareAndSend(state,ownerId,'empty');
   }
   async associateLocal(expectedDigest:string) {
+    if(this.factoryBinding)throw new Error('A geração ativa não recebe origens anteriores.');
     this.requireOnline();const epoch=this.policy.snapshot.epoch;const source=await this.source.read();
     if(await jsonDigest(JSON.parse(canonicalLocalState(source.state,source.ownerId)))!==expectedDigest) throw new Error('A base local mudou. Faça uma nova conferência antes de associar.');
     if(epoch!==this.policy.snapshot.epoch)throw new Error('A sessão mudou durante a conferência.');
     await this.prepareAndSend(source.state,source.ownerId,'i2');
   }
   async joinExisting() {
-    if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#store)throw new Error('Entre com a conta Google correta antes de receber a base.');
+    if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||this.policy.snapshot.recoveryFrozen||!this.#store)throw new Error('Entre com a conta Google correta antes de receber a base.');
     await this.#store.prepareJoin();await this.sync();
   }
   /** Hints may only request the normal validated pull for this verified session. */
   watchRevisions(onHint:()=>void):()=>void {
     const initial=this.policy.snapshot;
-    if(this.#disposed||!initial.canView||!initial.onlineVerified||initial.blocked||!initial.userId)return ()=>{};
+    if(this.#disposed||!initial.canView||!initial.onlineVerified||initial.blocked||initial.recoveryFrozen||!initial.userId)return ()=>{};
     return this.transport.watchRevisions?.(initial.userId,()=>{
       const current=this.policy.snapshot;
       if(!this.#disposed&&current.canView&&current.onlineVerified&&!current.blocked&&current.userId===initial.userId&&current.epoch===initial.epoch)onHint();
     })??(()=>{});
   }
   async sync():Promise<SyncResult> {
-    if(this.#recovering) return 'retry_later';
+    if(this.#recovering||this.policy.snapshot.recoveryFrozen) return 'retry_later';
     if(this.#syncing) return this.#syncing;
     this.#syncing=(async()=>{
       if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.blocked||!this.#engine)return 'login_required';
@@ -306,11 +359,12 @@ export class RemoteController {
     if(epoch===this.policy.snapshot.epoch){this.publish({dataRevision:this.#snapshot.dataRevision+1});if(this.policy.snapshot.canTransmit)void this.sync();}
   }
   async recoverBackup(json: string) {
+    if(this.factoryBinding)throw new Error('Restauração integral da geração exige conferência de proveniência no servidor.');
     if (this.#syncing || this.#recovering) throw new Error('Aguarde a operação em andamento antes de recuperar.');
     const session = this.policy.snapshot; const store = this.#store;
-    if (!session.onlineVerified || session.blocked || !store || store.userId !== session.userId)
+    if (!session.onlineVerified || session.blocked || session.recoveryFrozen || !store || store.userId !== session.userId)
       throw new Error('Entre com a mesma conta Google antes de recuperar a cópia.');
-    const authorized = () => { const current = this.policy.snapshot; return current.onlineVerified && !current.blocked
+    const authorized = () => { const current = this.policy.snapshot; return current.onlineVerified && !current.blocked && !current.recoveryFrozen
       && current.userId === store.userId && current.epoch === session.epoch && store === this.#store; };
     this.#localMutation++;this.publish({syncConfirmed:false});
     this.#recovering = true;
@@ -336,6 +390,7 @@ export class RemoteController {
 
   /** Import only additional operations from the same I3 history. Never overwrite receipts or replace a base. */
   async importBackupOperations(json: string): Promise<number> {
+    if(this.factoryBinding)throw new Error('Importação de operações por arquivo suspensa na geração ativa.');
     if(this.#syncing || this.#recovering) throw new Error('Aguarde a sincronização terminar antes de importar.');
     const session=this.policy.snapshot;
     const store=this.#store;
@@ -361,11 +416,11 @@ export class RemoteController {
   }
 
   async acceptRemoteConflict(id:string) {
-    if(!this.policy.snapshot.canView||!this.#store)throw new Error('Entre novamente antes de revisar conflitos.');
+    if(!this.policy.snapshot.canView||this.policy.snapshot.recoveryFrozen||!this.#store)throw new Error('Entre novamente antes de revisar conflitos.');
     this.#localMutation++;this.publish({syncConfirmed:false});
     await this.#store.resolveConflict(id);this.publish({dataRevision:this.#snapshot.dataRevision+1});
   }
-  dispose() {this.#disposed=true;this.#generation++;this.#unsubscribeAuth();this.#bankReads.clear();this.#store?.close();this.#listeners.clear();}
+  dispose() {this.#disposed=true;this.policy.expire();this.#generation++;this.#unsubscribeAuth();this.#bankReads.clear();this.#store?.close();this.#listeners.clear();}
 
   private requireOnline() {if(!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canTransmit||!this.#store)throw new Error('Conclua o login e aguarde a liberação do envio antes de associar.');}
   private async prepareAndSend(state:LocalFinancialState,sourceOwner:string,mode:'empty'|'i2') {
