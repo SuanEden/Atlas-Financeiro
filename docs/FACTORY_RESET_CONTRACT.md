@@ -31,3 +31,7 @@ A conferência usa escopo local `factory-<UUID>.<servidor>` distinto de URL/OAut
 ## Protocolo candidato de ativação
 
 A ativação administrativa mantém o fence legado, exige checkpoint vazio concluído e confirmação de homologação. RPCs `i4_*` exigem o UUID ativo da própria conta, recusam bootstrap e utilizam o contexto transacional para permitir gravações somente na geração autorizada. O gate global continua valendo. O cliente ainda não seleciona esse protocolo para a base ativa; não chamar a ativação administrativa em produção antes de integrar e testar todos os consumidores de armazenamento e RPCs.
+
+## Reconexão bancária candidata
+
+A preparação vincula o inventário exato dos Items a revogar ao fence; a confirmação exige a mesma contagem e o gateway rejeita divergência de configuração. A reconexão exige autorização administrativa da geração ativa, Item diferente do inventário revogado e comprovante de consentimento novo verificado diretamente no provedor. O gateway recebe a geração e intersecta os Items autorizados pelo servidor com os secrets configurados. Clientes legados permanecem bloqueados. A integração do fluxo de consentimento do provedor e a homologação real ainda são necessárias; nenhuma conexão foi efetuada nesta alteração.

@@ -4,13 +4,15 @@ import {createPluggyHandler} from '../../supabase/functions/atlas-pluggy/handler
 const owner='11111111-1111-4111-8111-111111111111',item='22222222-2222-4222-8222-222222222222',account='33333333-3333-4333-8333-333333333333',foreign='44444444-4444-4444-8444-444444444444';
 const envBase:Record<string,string>={ATLAS_PLUGGY_OWNER_ID:owner,ATLAS_PLUGGY_ITEM_IDS:item,SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_synthetic',PLUGGY_CLIENT_ID:'test-only',PLUGGY_CLIENT_SECRET:'synthetic-secret'};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string;frozen?:boolean;factoryResetPending?:boolean;bankRevocationStarted?:boolean;bankDisabled?:boolean;deleteStatus?:number;stayAfterDelete?:boolean;itemMissing?:boolean}={}){
+function setup(options:{env?:Record<string,string>;user?:string;active?:boolean;claim?:boolean;claimStatus?:number;accountItem?:string;frozen?:boolean;factoryResetPending?:boolean;bankRevocationStarted?:boolean;bankRevocationItems?:unknown;bankDisabled?:boolean;generation?:string;generationItems?:unknown;deleteStatus?:number;stayAfterDelete?:boolean;itemMissing?:boolean}={}){
  const calls:{url:URL;method:string;headers:Headers;body:BodyInit|null|undefined}[]=[];let deleted=options.itemMissing===true;
  const request=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=new URL(input instanceof Request?input.url:input.toString()),method=init?.method??'GET';
   calls.push({url,method,headers:new Headers(init?.headers),body:init?.body});
   if(url.pathname==='/auth/v1/user')return json({id:options.user??owner,email_confirmed_at:'2026-01-01',identities:[{provider:'google'}]});
-  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false,recoveryFrozen:options.frozen??false,bankConnectionsDisabled:options.bankDisabled??false,factoryResetPending:options.factoryResetPending??options.frozen??false,bankRevocationStarted:options.bankRevocationStarted??options.frozen??false});
+  if(url.pathname==='/rest/v1/rpc/i3_readiness')return options.active===false?json({},403):json({protocolVersion:1,financialSchemaVersion:4,financialWritesEnabled:false,recoveryFrozen:options.frozen??false,bankConnectionsDisabled:options.bankDisabled??false,factoryResetPending:options.factoryResetPending??options.frozen??false,bankRevocationStarted:options.bankRevocationStarted??options.frozen??false,bankRevocationItems:options.bankRevocationItems??[item]});
+  if(url.pathname==='/rest/v1/rpc/i4_bank_connections')return JSON.parse(String(init?.body)).p_generation===options.generation?json(options.generationItems??[]):json({},403);
+  if(url.pathname==='/rest/v1/rpc/i4_bank_claim_refresh')return json(options.claim??true,options.claimStatus??200);
   if(url.pathname==='/rest/v1/rpc/pluggy_claim_refresh')return json(options.claim??true,options.claimStatus??200);
   if(url.hostname==='api.pluggy.ai'){
    if(url.pathname==='/auth')return json({apiKey:'synthetic-upstream-key'});
@@ -146,4 +148,22 @@ it('não confirma desconexão se o provedor falha ou continua entregando item',a
   const r=await s.call('resource=disconnect-all','POST',disconnectHeaders,disconnectBody);
   expect(r.status).toBe(502);expect(await r.json()).toEqual({disconnected:false,verified:0,unconfirmed:1,total:1});
  }
+});
+
+it('rejeita inventário de revogação divergente antes de acessar o provedor',async()=>{
+ const s=setup({frozen:true,bankRevocationItems:[foreign]});
+ expect((await s.call('resource=disconnect-all','POST',disconnectHeaders,disconnectBody)).status).toBe(409);
+ expect(s.upstream()).toHaveLength(0);
+});
+it('nova geração só lista conexões com consentimento novo e não reabilita secrets antigos',async()=>{
+ const generation='55555555-5555-4555-8555-555555555555',fresh='66666666-6666-4666-8666-666666666666';
+ const s=setup({frozen:true,bankDisabled:true,factoryResetPending:false,generation,generationItems:[fresh],env:{ATLAS_PLUGGY_ITEM_IDS:item+','+fresh}});
+ expect(await (await s.call('resource=connections')).json()).toEqual({results:[]});
+ expect((await s.call('resource=connections&generation='+foreign)).status).toBe(403);
+ expect(await (await s.call('resource=connections&generation='+generation)).json()).toEqual({results:[{id:fresh,name:'Conexão 2'}]});
+ expect((await s.call('resource=item&itemId='+item+'&generation='+generation)).status).toBe(403);
+ expect((await s.call('resource=transactions&accountId='+account+'&generation='+generation)).status).toBe(403);
+ expect((await s.call('resource=disconnect-all&generation='+generation,'POST',disconnectHeaders,disconnectBody)).status).toBe(400);
+ const empty=setup({frozen:true,bankDisabled:true,factoryResetPending:false,generation,generationItems:[]});
+ expect(await (await empty.call('resource=connections&generation='+generation)).json()).toEqual({results:[]});
 });
