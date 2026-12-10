@@ -463,3 +463,32 @@ begin
 end $$;
 revoke all on function api.i4_bank_claim_refresh(uuid,uuid) from public,anon,authenticated;
 grant execute on function api.i4_bank_claim_refresh(uuid,uuid) to authenticated;
+
+-- Restrict privileged implementation to the unexposed schema; keep RPC contracts unchanged.
+alter function api.i4_initialize_empty(uuid,text) set schema atlas_private;
+revoke all on function atlas_private.i4_initialize_empty(uuid,text) from public,anon,authenticated;
+grant execute on function atlas_private.i4_initialize_empty(uuid,text) to authenticated;
+create function api.i4_initialize_empty(p_generation uuid,p_confirmation text) returns jsonb
+language sql security invoker set search_path=pg_catalog as $$
+ select atlas_private.i4_initialize_empty(p_generation,p_confirmation)
+$$;
+revoke all on function api.i4_initialize_empty(uuid,text) from public,anon,authenticated;
+grant execute on function api.i4_initialize_empty(uuid,text) to authenticated;
+alter function api.i4_bank_connections(uuid) set schema atlas_private;
+revoke all on function atlas_private.i4_bank_connections(uuid) from public,anon,authenticated;
+grant execute on function atlas_private.i4_bank_connections(uuid) to authenticated;
+create function api.i4_bank_connections(p_generation uuid) returns jsonb
+language sql security invoker set search_path=pg_catalog as $$
+ select atlas_private.i4_bank_connections(p_generation)
+$$;
+revoke all on function api.i4_bank_connections(uuid) from public,anon,authenticated;
+grant execute on function api.i4_bank_connections(uuid) to authenticated;
+alter function api.i4_bank_claim_refresh(uuid,uuid) set schema atlas_private;
+revoke all on function atlas_private.i4_bank_claim_refresh(uuid,uuid) from public,anon,authenticated;
+grant execute on function atlas_private.i4_bank_claim_refresh(uuid,uuid) to authenticated;
+create function api.i4_bank_claim_refresh(p_generation uuid,p_item_id uuid) returns boolean
+language sql security invoker set search_path=pg_catalog as $$
+ select atlas_private.i4_bank_claim_refresh(p_generation,p_item_id)
+$$;
+revoke all on function api.i4_bank_claim_refresh(uuid,uuid) from public,anon,authenticated;
+grant execute on function api.i4_bank_claim_refresh(uuid,uuid) to authenticated;

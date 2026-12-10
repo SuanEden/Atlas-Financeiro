@@ -110,3 +110,16 @@ it('exclui dados sintéticos de um proprietário, conserva outra conta e nunca r
  expect((await claim(fresh)).rows[0]!.r).toBe(false);
  expect(await s.counts(other)).toEqual(otherBefore);
 },30_000);
+
+it('mantém RPCs i4 públicos como invoker e impede execução anônima ou administrativa por clientes',async()=>{
+ const result=await s.db.query<{name:string;definer:boolean;anon:boolean;authenticated:boolean}>(
+  "select p.proname as name,p.prosecdef as definer,has_function_privilege('anon',p.oid,'execute') as anon,has_function_privilege('authenticated',p.oid,'execute') as authenticated from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api' and p.proname like 'i4_%'");
+ expect(result.rows).toHaveLength(16);expect(result.rows.every(r=>!r.definer&&!r.anon&&r.authenticated)).toBe(true);
+ const admin=await s.db.query<{allowed:boolean}>("select has_function_privilege('authenticated',p.oid,'execute') as allowed from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='atlas_private' and p.proname like 'factory_%'");
+ expect(admin.rows.length).toBeGreaterThan(0);expect(admin.rows.every(r=>!r.allowed)).toBe(true);
+ const owner=await s.user(false),g=crypto.randomUUID();
+ for(const query of ["select api.i4_initialize_empty($1,'INICIAR UMA BASE VAZIA')","select api.i4_bank_connections($1)","select api.i4_bank_claim_refresh($1,$1)"]){
+  await expect(s.asUser(null,()=>s.db.query(query,[g]))).rejects.toThrow();
+  await expect(s.asUser(owner,()=>s.db.query(query,[g]))).rejects.toThrow(/Access denied/);
+ }
+});

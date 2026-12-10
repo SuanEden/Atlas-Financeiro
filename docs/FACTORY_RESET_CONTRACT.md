@@ -43,3 +43,7 @@ O adaptador Supabase pode criar um novo transporte imutável associado à identi
 ## Montagem do workspace ativo — candidata
 
 Após confirmação online de geração ativa, o gate cria um segundo controlador, com transporte imutável i4, política e IndexedDB de escopo exclusivo. O feed inicial exige o bootstrap vazio identificado pela geração. Clientes antigos permanecem congelados e não são redirecionados. A origem I2 e a importação/restauração integral por arquivos ficam bloqueadas no novo controlador até existir proveniência de geração homologada. O consentimento bancário real e a homologação de produção continuam fora desta etapa.
+
+## Revisão da superfície de segurança
+
+Os três RPCs que precisavam de privilégios elevados delegam a implementação a `atlas_private` (não exposto na Data API). Todos os RPCs `i4_*` no schema `api` executam como invoker; o acesso anônimo e a execução administrativa por authenticated são negados. As implementações privadas continuam validando o proprietário e a geração, com search_path fixo. A homologação do provedor permanece separada.
