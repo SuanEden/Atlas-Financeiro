@@ -35,3 +35,7 @@ A ativação administrativa mantém o fence legado, exige checkpoint vazio concl
 ## Reconexão bancária candidata
 
 A preparação vincula o inventário exato dos Items a revogar ao fence; a confirmação exige a mesma contagem e o gateway rejeita divergência de configuração. A reconexão exige autorização administrativa da geração ativa, Item diferente do inventário revogado e comprovante de consentimento novo verificado diretamente no provedor. O gateway recebe a geração e intersecta os Items autorizados pelo servidor com os secrets configurados. Clientes legados permanecem bloqueados. A integração do fluxo de consentimento do provedor e a homologação real ainda são necessárias; nenhuma conexão foi efetuada nesta alteração.
+
+## Cliente de transporte vinculado
+
+O adaptador Supabase pode criar um novo transporte imutável associado à identidade e ao UUID da geração. Chamadas de leitura e gravação usam RPCs i4 explícitos; bancos usam o parâmetro da geração; operações bootstrap e troca de proprietário são rejeitadas. O adaptador legado nunca é redirecionado. Este transporte ainda precisa ser selecionado por um controlador com armazenamento integralmente isolado; não libera a aplicação em produção.
