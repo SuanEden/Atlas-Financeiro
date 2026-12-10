@@ -23,3 +23,7 @@ A geração reservada só existe após o purge transacional e a comprovação de
 `api.i4_initialize_empty` aceita somente a geração reservada da conta autenticada e a confirmação explícita `INICIAR UMA BASE VAZIA`. Constrói um bootstrap vazio no servidor, sem manifesto, origem I2 ou backup fornecido pelo cliente. Repetições retornam o mesmo recibo. A revisão 1 contém somente metadados do protocolo; os registros financeiros permanecem zero. O fence não é liberado: o cliente ainda precisa implementar isolamento integral e um protocolo de gravação vinculado à geração. A operação não está publicada nem habilitada em produção.
 
 O cliente candidato permite confirmar a associação vazia e conferir o recibo contra o único lote esperado. A cópia financeira é preparada em `factory-<UUID>` sem substituir a base ativa. Nenhum módulo auxiliar ou autorização de gravação é ativado por essa conferência.
+
+## Checkpoint auxiliar candidato
+
+A conferência usa escopo local `factory-<UUID>.<servidor>` distinto de URL/OAuth, leitura separada de planejamento, obrigações, orçamentos, vault e laboratório de recuperação e um adaptador de Storage sem fallback às chaves anteriores. Ainda não é a montagem do workspace ativo; os componentes e exportadores/importadores precisam usar esse contexto antes da liberação do fence.

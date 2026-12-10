@@ -58,7 +58,7 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
     {generation?<><p>Inicie somente uma base vazia, sem importar cadastros ou cópias antigas. A base de trabalho continua suspensa até a liberação do protocolo.</p>
       <label><input type="checkbox" checked={confirmed} disabled={busy||!session.onlineVerified} onChange={e=>setConfirmed(e.target.checked)}/>Confirmo a associação vazia da nova geração.</label>
       <button className="button button--primary" disabled={busy||syncing||!session.onlineVerified||!confirmed} onClick={()=>void initialize()}>Iniciar uma base vazia</button>
-      {verified?<p role="status">Recibo e cópia financeira vazia conferidos em um namespace separado. A geração ainda não foi ativada.</p>:null}
+      {verified?<p role="status">Recibo, cópia financeira e checkpoint auxiliar vazio conferidos em namespaces separados. A geração ainda não foi ativada.</p>:null}
       {failure?<p role="alert">Não foi possível confirmar a geração vazia. Nenhuma base ativa foi substituída. Confira a sessão e tente novamente.</p>:null}</>:null}
     <p>A base local anterior permanece preservada e não pode ser sincronizada durante esta etapa.</p>
     <button className="button button--secondary" disabled={busy||syncing} onClick={()=>void controller.verify(false)}>Conferir liberação no servidor</button>

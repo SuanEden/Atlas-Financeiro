@@ -14,6 +14,7 @@ import { jsonDigest } from '../sync/protocol';
 import type { LocalFinancialState } from '../domain';
 import type { PlanningCloudPort } from '../planning/cloud-model';
 import {prepareFactoryEmptyCheckpoint} from './factory-empty-checkpoint';
+import {verifyFactoryAuxiliaryCheckpoint} from './factory-auxiliary-checkpoint';
 
 export interface SourcePort {read():Promise<{ownerId:string;state:LocalFinancialState}>}
 export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;syncConfirmed:boolean;store:LocalSyncStore|undefined}
@@ -232,7 +233,9 @@ export class RemoteController {
       if(!current())throw new Error('A sessão mudou durante a conferência.');
       const checkpoint=await prepareFactoryEmptyCheckpoint(session.userId,this.serverId,generation,receipt,page,current);
       if(!current())throw new Error('A sessão mudou durante a conferência.');
-      return checkpoint;
+      const auxiliaries=await verifyFactoryAuxiliaryCheckpoint(session.userId,this.serverId,generation,typeof localStorage==='undefined'?undefined:localStorage,current);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      return {...checkpoint,auxiliaryScope:auxiliaries.scope};
     }finally{this.#recovering=false;}
   }
   async associateEmpty() {

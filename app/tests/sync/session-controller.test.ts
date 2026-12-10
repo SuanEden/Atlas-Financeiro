@@ -250,7 +250,7 @@ it('prepara a associação vazia em namespace separado, sem trocar a base ativa'
  await f.controller.verify(false);
  const pull=vi.spyOn(f.transport,'pull').mockResolvedValue(page);
  const first=await f.controller.initializeFactoryEmpty();
- expect(first).toEqual({namespace:'factory-'+generation,revision:'1'});
+ expect(first).toEqual({namespace:'factory-'+generation,revision:'1',auxiliaryScope:'factory-'+generation+'.synthetic-controller'});
  expect(await f.controller.initializeFactoryEmpty()).toEqual(first);
  expect(f.auth.initializeFactoryEmpty).toHaveBeenCalledWith(generation);
  expect(pull).toHaveBeenCalledWith('0',null);
