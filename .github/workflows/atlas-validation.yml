@@ -33,7 +33,8 @@ jobs:
           grep -Fq '/Atlas-Financeiro/index.html' dist/sw.js
           node -e "const m=JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest'));if(m.start_url!=='./'||m.scope!=='./')process.exit(1)"
   browser-and-pwa:
-    runs-on: ubuntu-latest
+    # Pin the LTS image to avoid unplanned system dependency changes.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: app
