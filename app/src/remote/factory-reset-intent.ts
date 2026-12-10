@@ -18,3 +18,11 @@ export async function validateResetBackup(raw:string,owner:string,server:string)
  if(copy.meta.binding!=='active'||copy.pending.some(row=>row.status!=='resolved'))throw new Error('Resolva as pendências da base antes de solicitar restauração.');
  return {backupDigest:root.integritySha256 as string,revision:copy.meta.cursor};
 }
+
+/** Password mismatch must explain the disabled button rather than look like a broken form. */
+export function resetBackupPasswordError(password:string,repeat:string):string|null{
+ if(password.length<12)return 'A senha precisa ter pelo menos 12 caracteres.';
+ if(password.length>256)return 'Use no máximo 256 caracteres.';
+ if(password!==repeat)return 'As duas senhas precisam ser iguais.';
+ return null;
+}
