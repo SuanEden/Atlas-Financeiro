@@ -47,3 +47,7 @@ Após confirmação online de geração ativa, o gate cria um segundo controlado
 ## Revisão da superfície de segurança
 
 Os três RPCs que precisavam de privilégios elevados delegam a implementação a `atlas_private` (não exposto na Data API). Todos os RPCs `i4_*` no schema `api` executam como invoker; o acesso anônimo e a execução administrativa por authenticated são negados. As implementações privadas continuam validando o proprietário e a geração, com search_path fixo. A homologação do provedor permanece separada.
+
+## Limite da publicação 1.0.0
+
+O versionamento 1.0.0 do aplicativo não autoriza a instalação do SQL candidato nem a ativação de uma restauração de fábrica em produção. Os clientes sem geração reservada mantêm o protocolo I3 existente e as conexões atuais. A API de restauração permanece em homologação; o usuário dispensou o acesso interativo ao painel Pluggy, portanto a revogação/reconexão com provedor real não está homologada. Importação integral de backups na geração ativa continua bloqueada até validar a proveniência. Nenhum reset, revogação ou alteração do banco de produção faz parte desta publicação.
