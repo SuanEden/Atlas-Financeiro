@@ -51,3 +51,7 @@ Os três RPCs que precisavam de privilégios elevados delegam a implementação 
 ## Limite da publicação 1.0.0
 
 O versionamento 1.0.0 do aplicativo não autoriza a instalação do SQL candidato nem a ativação de uma restauração de fábrica em produção. Os clientes sem geração reservada mantêm o protocolo I3 existente e as conexões atuais. A API de restauração permanece em homologação; o usuário dispensou o acesso interativo ao painel Pluggy, portanto a revogação/reconexão com provedor real não está homologada. Importação integral de backups na geração ativa continua bloqueada até validar a proveniência. Nenhum reset, revogação ou alteração do banco de produção faz parte desta publicação.
+
+## 1.0.1 — solicitação de restauração
+
+A Central de dados permite exportar uma cópia criptografada, reabrir o próprio arquivo e conferir sua integridade e revisão financeira antes de registrar uma solicitação identificada no servidor. A API guarda somente UUID, hash, revisão e data, valida conta e revisão e permite cancelamento. A solicitação não congela a conta, não revoga bancos e não executa purge; executionEnabled permanece false. O backup não é uma transação global de todos os dispositivos. A execução destrutiva exige validação administrativa independente do backup, inventário do provedor e ativação do protocolo, ainda não liberada em produção.
