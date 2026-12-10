@@ -53,6 +53,7 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
   const {session,syncing}=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[verified,setVerified]=useState(false),[failure,setFailure]=useState(false);
   const generation=session.stagedFactoryGeneration;
+  const [bankReceipt,setBankReceipt]=useState<{verified:number;total:number}|null>(null),[bankError,setBankError]=useState('');
   const [activeController,setActiveController]=useState<RemoteController|null>(null);
   useEffect(()=>()=>activeController?.dispose(),[activeController]);
   useEffect(()=>{setConfirmed(false);setVerified(false);setFailure(false);},[session.epoch,generation]);
@@ -63,6 +64,7 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
     return()=>{cancelled=true;};
   },[controller,session.epoch,session.onlineVerified,generation,busy,activeController]);
   async function initialize(){setBusy(true);setFailure(false);try{await controller.initializeFactoryEmpty();setVerified(true);}catch{setFailure(true);}finally{setBusy(false);}}
+  async function disconnect(){if(busy||!window.confirm('Desconectar as conexões bancárias antigas? Os bancos e seus saldos reais não serão alterados. Esta etapa é necessária para zerar o NEXO Bank.'))return;setBusy(true);setBankError('');try{setBankReceipt(await controller.disconnectFactoryBanks());}catch(e){setBankError(e instanceof Error?e.message:'Desconexão não confirmada.');}finally{setBusy(false);}}
   if(activeController)return <RemoteApp controller={activeController}/>;
   return <AccessShell><h2>{generation?'Nova geração reservada':'Recuperação em preparação'}</h2>
     <p role="status">{session.message}</p>
@@ -71,6 +73,7 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
       <button className="button button--primary" disabled={busy||syncing||!session.onlineVerified||!confirmed} onClick={()=>void initialize()}>Iniciar uma base vazia</button>
       {verified?<p role="status">Recibo, cópia financeira e checkpoint auxiliar vazio conferidos em namespaces separados. A geração ainda não foi ativada.</p>:null}
       {failure?<p role="alert">Não foi possível confirmar a geração vazia. Nenhuma base ativa foi substituída. Confira a sessão e tente novamente.</p>:null}</>:null}
+    {!generation?<section className="association-panel" aria-label="Desconexão bancária para restauração"><p>Desconecte as conexões antigas para impedir que os dados anteriores retornem. O sistema não modifica os saldos dos seus bancos.</p><button className="button button--primary" disabled={busy||syncing||!session.onlineVerified} onClick={()=>void disconnect()}>{busy?'Verificando desconexão…':'Desconectar bancos para zerar'}</button>{bankReceipt?<p role="status">{bankReceipt.verified} de {bankReceipt.total} conexões revogadas e verificadas. Aguardando liberação da base vazia.</p>:null}{bankError?<p role="alert">{bankError}</p>:null}</section>:null}
     <p>A base local anterior permanece preservada e não pode ser sincronizada durante esta etapa.</p>
     <button className="button button--secondary" disabled={busy||syncing} onClick={()=>void controller.verify(false)}>Conferir liberação no servidor</button>
     <button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>

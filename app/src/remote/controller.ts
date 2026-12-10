@@ -253,6 +253,14 @@ export class RemoteController {
       return child;
     }catch(error){child.dispose();throw error;}
   }
+  async disconnectFactoryBanks(){
+    const s=this.policy.snapshot;
+    if(this.factoryBinding||!s.onlineVerified||s.blocked||!s.recoveryFrozen||s.stagedFactoryGeneration||!this.auth.disconnectFactoryBanks)throw new Error('A restauração ainda não está preparada para desconectar bancos.');
+    const receipt=await this.auth.disconnectFactoryBanks(s.userId);
+    const current=this.policy.snapshot;
+    if(this.#disposed||current.userId!==s.userId||!current.onlineVerified||!current.recoveryFrozen||current.stagedFactoryGeneration)throw new Error('A sessão mudou. Confira a situação antes de repetir.');
+    return receipt;
+  }
   async initializeFactoryEmpty() {
     const session=this.policy.snapshot;
     const generation=session.stagedFactoryGeneration;

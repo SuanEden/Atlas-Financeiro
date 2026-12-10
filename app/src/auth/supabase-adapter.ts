@@ -16,6 +16,7 @@ export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:b
 export interface FactoryGenerationStatus {generation:string|null;active:boolean;writesEnabled:boolean}
 export interface FactoryGenerationBinding {owner:string;generation:string}
 export interface AuthPort {
+  disconnectFactoryBanks?(owner:string):Promise<{disconnected:true;verified:number;total:number}>;
   readResetIntent?():Promise<ResetIntentStatus>;
   requestResetIntent?(evidence:ResetIntentEvidence,confirmation:string):Promise<ResetIntentStatus>;
   cancelResetIntent?(requestId:string):Promise<ResetIntentStatus>;
@@ -242,6 +243,17 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
         throw new Error('Consulta bancária indisponível (HTTP '+response.status+(upstream?' / Pluggy '+upstream:'')+').');
       }
       return response.json();
+    },
+    async disconnectFactoryBanks(owner){
+      if(generation)throw new Error('Desconexão restrita à recuperação da base anterior.');
+      const session=await client.auth.getSession();
+      const token=session.data.session?.access_token;
+      if(session.error||!token||session.data.session?.user.id!==owner)throw new SyncFailure('login_required','SESSION_CHANGED');
+      const response=await fetch(bankEndpoint+'?resource=disconnect-all',{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({confirmation:'DESCONECTAR TODOS OS BANCOS'}),cache:'no-store',signal:AbortSignal.timeout(180000)});
+      if(!response.ok)throw new Error('Não foi possível confirmar a desconexão de todos os bancos (HTTP '+response.status+'). A exclusão continua bloqueada.');
+      const receipt=await response.json() as {disconnected?:unknown;verified?:unknown;total?:unknown;unconfirmed?:unknown};
+      if(receipt.disconnected!==true||typeof receipt.verified!=='number'||!Number.isInteger(receipt.verified)||receipt.verified<1||receipt.verified>50||receipt.verified!==receipt.total||receipt.unconfirmed!==0)throw new Error('Recibo bancário inválido. A exclusão continua bloqueada.');
+      return {disconnected:true,verified:receipt.verified,total:receipt.verified};
     },
     async refreshBank(itemId) {
       const session=await client.auth.getSession();
