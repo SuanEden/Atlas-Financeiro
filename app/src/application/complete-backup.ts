@@ -1,5 +1,5 @@
 import {collectOrganizationBackup,organizationStorageEntries} from './organization-backup';
-import {readPlanning,exportPlanning} from '../planning/store';
+import {readPlanning,exportPlanning,planningScope} from '../planning/store';
 import {validatePlan} from '../planning/model';
 import {assertEntityId} from '../domain';
 import {jsonDigest} from '../sync/protocol';
@@ -45,7 +45,7 @@ export async function collectBackupPackage(storage:Storage,owner:string,scope:st
   if(!Array.isArray(legacy))throw new Error('Histórico de orçamento local inválido.');
   const bank=await exportBankReconciliationBackup(storage,owner,scope);
   const assets=readAssetPositions(storage,owner,scope),billPayments=readConfirmedBillPayments(storage,scope+':'+owner);
-  const planning=exportPlanning(await readPlanning(owner));
+  const planning=exportPlanning(await readPlanning(owner,planningScope(scope)));
   const organization=JSON.stringify(collectOrganizationBackup(storage,scope+':'+owner));
   return createBackupPackage(owner,scope,{finance:financial,liabilities,budget:cloudBudget,localBudget:JSON.stringify({format:'atlas-budget-v2',localHistory:legacy},null,2),bankReconciliations:bank,assets:JSON.stringify(assets,null,2),billPayments:JSON.stringify(billPayments,null,2),planning,organization});
  }finally{liabilityStore.close();}

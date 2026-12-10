@@ -14,9 +14,14 @@ class PlanningDb extends Dexie {
 }
 const legacyDb=new PlanningDb();
 const scopedDbs=new Map<string,PlanningDb>();
+export function planningScope(server?:string):string|undefined{
+ if(!server?.startsWith('factory-'))return undefined;
+ if(!/^factory-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9.-]+$/.test(server)||server.length>100)throw new Error('Contexto de geração inválido.');
+ return server;
+}
 function planningDb(scope?:string){
  if(scope===undefined)return legacyDb;
- if(!/^factory-[0-9a-f-]{36}\.[a-z0-9.-]{1,100}$/.test(scope)||scope.length>100)throw new Error('Contexto de geração inválido.');
+ if(planningScope(scope)!==scope)throw new Error('Contexto de geração inválido.');
  let db=scopedDbs.get(scope);if(!db){db=new PlanningDb('atlas-financeiro:planning:'+scope);scopedDbs.set(scope,db);}return db;
 }
 export async function readPlanning(ownerId:string,scope?:string):Promise<FinancialPlan>{

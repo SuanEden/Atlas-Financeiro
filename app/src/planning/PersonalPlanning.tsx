@@ -8,7 +8,7 @@ import {
   sharedSummary, type FinancialPlan, type Goal, type PlannedRecurrence, type PlannedObligation,
   type SharedExpense, type ApprovedRule, type AccountPreference, type PlanFrequency, type Importance,
 } from './model';
-import { readPlanning, mutatePlanning, exportPlanning, importPlanning, readPlanningCloudEnabled, setPlanningCloudEnabled, syncPlanningCloud } from './store';
+import { readPlanning, mutatePlanning, exportPlanning, importPlanning, readPlanningCloudEnabled, setPlanningCloudEnabled, syncPlanningCloud, planningScope } from './store';
 import type { PlanningCloudPort } from './cloud-model';
 import { encryptPlanningBackup, decryptPlanningBackup, isEncryptedPlanningBackup } from './encrypted-backup';
 import {sharedLedgerEvents,sharedLedgerCheck,equalParticipantShares} from './shared-ledger';
@@ -32,7 +32,8 @@ const priorityLabel:Record<Goal['priority'],string>={high:'Alta',medium:'Média'
 const goalEditVersion=(goal:Goal)=>JSON.stringify([goal.id,goal.targetCents,goal.deadline,goal.priority]);
 const necessityLabel:Record<Importance,string>={essential:'Essencial',important:'Importante',optional:'Opcional'};
 
-export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false}:{ownerId:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean}) {
+export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false,serverId}:{ownerId:string;serverId?:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean}) {
+  const scope=planningScope(serverId);
   const [plan,setPlan]=useState<FinancialPlan>(()=>emptyPlan(ownerId));
   const [localTab,setTab]=useState<PersonalPlanningTab>('goals');
   const tab=section??localTab;
@@ -52,12 +53,12 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     let active=true;
     setLoading(true);setPlan(emptyPlan(ownerId));setError('');
     setCloudEnabled(false);setCloudNotice('');setCloudError('');
-    void Promise.all([readPlanning(ownerId),readPlanningCloudEnabled(ownerId)])
+    void Promise.all([readPlanning(ownerId,scope),readPlanningCloudEnabled(ownerId,scope)])
       .then(([next,enabled])=>{if(active){setPlan(next);setCloudEnabled(enabled);}})
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Erro ao abrir planejamento.');})
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[ownerId]);
+  },[ownerId,scope]);
   async function synchronize(force=false){
     if(!cloud||(!cloudEnabled&&!force))return;
     if(syncPromise.current)return syncPromise.current;
@@ -67,7 +68,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       try{
         if(typeof navigator!=='undefined'&&navigator.onLine===false)
           throw new Error('Sem conexão. O Planejamento continua salvo neste navegador.');
-        const result=await syncPlanningCloud(startedOwner,cloud);
+        const result=await syncPlanningCloud(startedOwner,cloud,scope);
         if(currentOwner.current!==startedOwner)return;
         setPlan(result.plan);
         setCloudNotice(result.changedLocally?'Alterações locais durante o envio foram preservadas; confira novamente para sincronizá-las.':'Planejamento conferido na nuvem (versão '+result.cloudRevision+').');
@@ -85,14 +86,14 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     if(!cloud||busy||loading)return;
     if(!window.confirm('Sincronizar metas e anotações pessoais com sua conta NEXO Bank? Os dados serão enviados ao Supabase autorizado; não são criptografados ponta a ponta. O livro-caixa e os saldos não serão modificados. Faça uma cópia de segurança antes de continuar.'))return;
     try{
-      await setPlanningCloudEnabled(ownerId,true);
+      await setPlanningCloudEnabled(ownerId,true,scope);
       setCloudEnabled(true);
       await synchronize(true);
     }catch(error){setCloudError(error instanceof Error?error.message:'Não foi possível ativar a sincronização.');}
   }
   async function disableCloud(){
     try{
-      await setPlanningCloudEnabled(ownerId,false);
+      await setPlanningCloudEnabled(ownerId,false,scope);
       setCloudEnabled(false);
       setCloudNotice('Sincronização pausada neste navegador. A cópia já enviada ao servidor não foi apagada.');
     }catch(error){setCloudError(error instanceof Error?error.message:'Não foi possível pausar.');}
@@ -111,7 +112,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       window.removeEventListener('focus',sync);
       document.removeEventListener('visibilitychange',sync);
     };
-  },[cloud,cloudEnabled,loading,ownerId]);
+  },[cloud,cloudEnabled,loading,ownerId,scope]);
   const change:Editor=async(transform)=>{
     if(busy)throw new Error('Aguarde a operação em andamento.');
     setBusy(true);setError('');setNotice('');
@@ -119,7 +120,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       const updated=await mutatePlanning(ownerId,previous=>{
         const next=transform(previous);
         return {...next,revision:previous.revision+1};
-      });
+      },scope);
       setPlan(updated);setNotice('Planejamento salvo neste navegador.'+(cloudEnabled?' Sincronização em andamento, quando conectado.':''));
       if(cloud&&cloudEnabled)void synchronize();
     }catch(e){
@@ -131,6 +132,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     const file=event.currentTarget.files?.[0];
     event.currentTarget.value='';
     if(!file)return;
+    if(scope){setError('Importações de planejamento sem vínculo de geração estão suspensas.');return;}
     if(file.size>1_500_000){setError('Cópia excede 1,5 MB.');return;}
     if(!window.confirm('Importar planejamento? Novos registros serão acrescentados; conflitos serão bloqueados. Isto não importa lançamentos bancários.'))return;
     setBusy(true);setError('');
@@ -139,7 +141,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       const source=isEncryptedPlanningBackup(contents)
         ? JSON.stringify(await decryptPlanningBackup(contents,backupPassword))
         : contents;
-      const updated=await importPlanning(ownerId,source);
+      const updated=await importPlanning(ownerId,source,scope);
       setPlan(updated);setBackupPassword('');setNotice('Planejamento importado sem substituir registros conflitantes.');
       if(cloud&&cloudEnabled)void synchronize();
     }catch(e){setError(e instanceof Error?e.message:'Importação inválida.');}
@@ -194,7 +196,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     </label>
     <div className="planning-backup">
       <button type="button" className="button button--primary" disabled={busy||loading||backupPassword.length<12} onClick={()=>void downloadProtected()}>Exportar cópia criptografada</button>
-      <label className="button button--ghost">Importar cópia (com ou sem senha)<input type="file" accept=".json,application/json" onChange={event=>void loadBackup(event)} disabled={busy||loading} /></label>
+      <label className="button button--ghost">Importar cópia (com ou sem senha)<input type="file" accept=".json,application/json" onChange={event=>void loadBackup(event)} disabled={busy||loading||!!scope} /></label>
       <button type="button" className="button button--secondary" disabled={busy||loading} onClick={download}>Exportar sem senha</button>
     </div>
     </details>

@@ -1,3 +1,4 @@
+import {pluggyMappingKey} from '../application/pluggy-mapping-key';
 import {CleanInitializationPanel} from './CleanInitializationPanel';
 import {invoiceDescription} from '../application/keyword-rules';
 import {NexoMonthField} from './NexoMonthField';
@@ -497,7 +498,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
 export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
-  async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem('atlas:pluggy-mappings:v1:'+userId);return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
+  async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem(pluggyMappingKey(userId,serverId));return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
   async function downloadBackup() {
     setFailure(undefined);
     try {
@@ -653,7 +654,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
     </section><PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:null}
-    {personalTab?<PersonalPlanning key={ownerId} ownerId={ownerId} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
+    {personalTab?<PersonalPlanning key={(serverId??'local')+':'+ownerId} ownerId={ownerId} {...(serverId?{serverId}:{})} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
     {tab==='goals'?<details className="planning-backup"><summary>Aportes declarados (registros independentes)</summary><p className="form-note">Histórico separado de aportes declarados. Não soma nem substitui as metas e reservas acima; não cadastre a mesma meta duas vezes.</p><GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></details>:null}
     </div></div>
   </section>;

@@ -1,3 +1,4 @@
+import {pluggyMappingKey} from './application/pluggy-mapping-key';
 import {liabilityPosition} from './domain/liabilities';
 import {IntelligencePanel,InvoiceLinkDialog,useInvoiceRecords} from './ui/IntelligencePanel';
 import {keywordCandidates,readKeywordRules,writeKeywordRules,upsertKeywordRule,keywordChanged,containsPhrase} from './application/keyword-rules';
@@ -224,7 +225,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
     setDeleteFailure('');
     try {
       if(kind==='account'){
-        const links=JSON.parse(localStorage.getItem('atlas:pluggy-mappings:v1:'+userId)||'{}') as Record<string,{atlasAccountId?:string}>;
+        const links=JSON.parse(localStorage.getItem(pluggyMappingKey(userId,serverId))||'{}') as Record<string,{atlasAccountId?:string}>;
         if(Object.values(links).some(row=>row?.atlasAccountId===entity.id))
           throw new Error('Desative primeiro a importação bancária vinculada a esta conta.');
       }
@@ -363,7 +364,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,bu
             </div> : null}
           </>
         )}
-        <AutomaticBackupPanel key={(serverId??'local')+':'+userId} owner={userId} server={serverId??'local'} visible={page==='backup'&&!loading} disabled={loading||busy||syncing||!!modal||refreshing} finance={async()=>exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),JSON.parse(localStorage.getItem('atlas:pluggy-mappings:v1:'+userId)??'{}'))} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
+        <AutomaticBackupPanel key={(serverId??'local')+':'+userId} owner={userId} server={serverId??'local'} visible={page==='backup'&&!loading} disabled={loading||busy||syncing||!!modal||refreshing} finance={async()=>exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),JSON.parse(localStorage.getItem(pluggyMappingKey(userId,serverId))??'{}'))} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
       </section>
 
       <nav className="bottom-nav" aria-label="Navegação móvel">
