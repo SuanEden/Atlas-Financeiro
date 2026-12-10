@@ -14,6 +14,7 @@ import {validatePlan,type FinancialPlan} from '../planning/model';
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null }
 export interface AuthPort {
   verify():Promise<AuthIdentity>;
+  initializeFactoryEmpty?(generation:string):Promise<Receipt>;
   readBankReconciliations?():Promise<BankReconciliation[]>;
   appendBankReconciliation?(row:BankReconciliation):Promise<BankReconciliation[]>;
   readLiabilities?():Promise<LiabilityRecord[]>;
@@ -82,6 +83,10 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return data as T;
   };
   const auth:AuthPort={
+    async initializeFactoryEmpty(generation){
+      if(!isFactoryGeneration(generation))throw new Error('Geração de restauração inválida.');
+      return rpc<Receipt>('i4_initialize_empty',{p_generation:generation,p_confirmation:'INICIAR UMA BASE VAZIA'});
+    },
     async readPlanning(){
       const {data,error}=await client.auth.getUser();
       if(error||!data.user)throw new SyncFailure('login_required','NO_SESSION');

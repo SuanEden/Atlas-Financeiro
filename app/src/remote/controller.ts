@@ -13,6 +13,7 @@ import { canonicalLocalState } from '../backup/validate-i2-backup';
 import { jsonDigest } from '../sync/protocol';
 import type { LocalFinancialState } from '../domain';
 import type { PlanningCloudPort } from '../planning/cloud-model';
+import {prepareFactoryEmptyCheckpoint} from './factory-empty-checkpoint';
 
 export interface SourcePort {read():Promise<{ownerId:string;state:LocalFinancialState}>}
 export interface RemoteSnapshot {session:SessionView;loading:boolean;dataRevision:number;notice:string;syncing:boolean;syncConfirmed:boolean;store:LocalSyncStore|undefined}
@@ -216,6 +217,23 @@ export class RemoteController {
     const digest=await jsonDigest(JSON.parse(canonicalLocalState(source.state,source.ownerId)));
     if(epoch!==this.policy.snapshot.epoch)throw new Error('A sessão mudou durante a conferência.');
     return {ownerId:source.ownerId,accounts:source.state.accounts.length,events:source.state.events.length,pending:source.state.outbox.length,digest};
+  }
+  /** Only the reserved, frozen generation may be initialized; never changes the active store. */
+  async initializeFactoryEmpty() {
+    const session=this.policy.snapshot;
+    const generation=session.stagedFactoryGeneration;
+    if(!session.onlineVerified||session.blocked||!session.recoveryFrozen||!generation||!this.auth.initializeFactoryEmpty||this.#recovering||this.#syncing)throw new Error('A geração vazia ainda não está autorizada.');
+    const current=()=>{const s=this.policy.snapshot;return !this.#disposed&&s.onlineVerified&&!s.blocked&&s.recoveryFrozen&&s.stagedFactoryGeneration===generation&&s.userId===session.userId&&s.epoch===session.epoch;};
+    this.#recovering=true;
+    try{
+      const receipt=await this.auth.initializeFactoryEmpty(generation);
+      if(!current())throw new Error('A sessão mudou durante a inicialização.');
+      const page=await this.transport.pull('0',null);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      const checkpoint=await prepareFactoryEmptyCheckpoint(session.userId,this.serverId,generation,receipt,page,current);
+      if(!current())throw new Error('A sessão mudou durante a conferência.');
+      return checkpoint;
+    }finally{this.#recovering=false;}
   }
   async associateEmpty() {
     this.requireOnline();

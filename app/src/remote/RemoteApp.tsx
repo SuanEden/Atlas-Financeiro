@@ -42,11 +42,29 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
   if(snapshot.loading)return snapshot.session.onlineVerified&&!snapshot.session.blocked?<WorkspaceLoadingShell/>:<AccessShell busy/>;
-  if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <AccessShell><h2>{snapshot.session.stagedFactoryGeneration?'Nova geração reservada':'Recuperação em preparação'}</h2>{snapshot.session.stagedFactoryGeneration?<p>A geração vazia está reservada no servidor, mas ainda não foi ativada. Nenhuma cópia anterior pode ser sincronizada durante esta etapa.</p>:null}<p role="status">{snapshot.session.message}</p><p>A base local permanece preservada. Para evitar alterações concorrentes, o espaço de trabalho fica suspenso. Uma nova conferência online é necessária para liberá-lo.</p><button className="button button--primary" disabled={snapshot.syncing} onClick={()=>void controller.verify(false)}>Conferir liberação no servidor</button><button className="button button--ghost" onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button></AccessShell>;
+  if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <FactoryFreezeGate key={snapshot.session.stagedFactoryGeneration??'pending'} controller={controller}/>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
 }
 
+function FactoryFreezeGate({controller}:{controller:RemoteController}){
+  const {session,syncing}=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
+  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[verified,setVerified]=useState(false),[failure,setFailure]=useState(false);
+  const generation=session.stagedFactoryGeneration;
+  useEffect(()=>{setConfirmed(false);setVerified(false);setFailure(false);},[session.epoch,generation]);
+  async function initialize(){setBusy(true);setFailure(false);try{await controller.initializeFactoryEmpty();setVerified(true);}catch{setFailure(true);}finally{setBusy(false);}}
+  return <AccessShell><h2>{generation?'Nova geração reservada':'Recuperação em preparação'}</h2>
+    <p role="status">{session.message}</p>
+    {generation?<><p>Inicie somente uma base vazia, sem importar cadastros ou cópias antigas. A base de trabalho continua suspensa até a liberação do protocolo.</p>
+      <label><input type="checkbox" checked={confirmed} disabled={busy||!session.onlineVerified} onChange={e=>setConfirmed(e.target.checked)}/>Confirmo a associação vazia da nova geração.</label>
+      <button className="button button--primary" disabled={busy||syncing||!session.onlineVerified||!confirmed} onClick={()=>void initialize()}>Iniciar uma base vazia</button>
+      {verified?<p role="status">Recibo e cópia financeira vazia conferidos em um namespace separado. A geração ainda não foi ativada.</p>:null}
+      {failure?<p role="alert">Não foi possível confirmar a geração vazia. Nenhuma base ativa foi substituída. Confira a sessão e tente novamente.</p>:null}</>:null}
+    <p>A base local anterior permanece preservada e não pode ser sincronizada durante esta etapa.</p>
+    <button className="button button--secondary" disabled={busy||syncing} onClick={()=>void controller.verify(false)}>Conferir liberação no servidor</button>
+    <button className="button button--ghost" disabled={busy} onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button>
+  </AccessShell>;
+}
 function AccessGate({controller}:{controller:RemoteController}) {
   const snapshot=useSyncExternalStore(controller.subscribe,controller.getSnapshot);
   const [preview,setPreview]=useState<Awaited<ReturnType<RemoteController['previewLocalSource']>>>();
