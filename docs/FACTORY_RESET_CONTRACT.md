@@ -17,3 +17,7 @@ Implementa a etapa de revogação no gateway exclusivamente durante fence admini
 ## Limites da reserva de geração
 
 A geração reservada só existe após o purge transacional e a comprovação de contagens zero. A aplicação ainda precisa associar o namespace de todos os módulos ao identificador, e a API precisa rejeitar clientes e operações de gerações anteriores antes de liberar o fence. Não executar este SQL em produção nem reabrir gravações apenas por existir uma geração reservada.
+
+## Associação vazia no servidor (candidata)
+
+`api.i4_initialize_empty` aceita somente a geração reservada da conta autenticada e a confirmação explícita `INICIAR UMA BASE VAZIA`. Constrói um bootstrap vazio no servidor, sem manifesto, origem I2 ou backup fornecido pelo cliente. Repetições retornam o mesmo recibo. A revisão 1 contém somente metadados do protocolo; os registros financeiros permanecem zero. O fence não é liberado: o cliente ainda precisa implementar isolamento integral e um protocolo de gravação vinculado à geração. A operação não está publicada nem habilitada em produção.

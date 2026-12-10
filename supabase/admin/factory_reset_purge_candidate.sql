@@ -9,6 +9,10 @@ create table atlas_security.factory_reset_requests(
  bank_item_count integer check(bank_item_count between 0 and 50),
  completed_at timestamptz,
  next_generation uuid unique,
+ empty_initialization_started boolean not null default false,
+ empty_initialized_at timestamptz,
+ check (not empty_initialization_started or completed_at is not null),
+ check (empty_initialized_at is null or (completed_at is not null and not empty_initialization_started)),
  check ((completed_at is null)=(next_generation is null)),
  check (next_generation is null or next_generation<>fence_id),
  check (bank_verified_at is null or bank_revocation_started_at is not null),
@@ -34,7 +38,7 @@ begin
 end $$;
 create or replace function atlas_private.guard_recovery_fence() returns trigger
 language plpgsql security definer set search_path=pg_catalog as $$
-declare owner uuid; old_owner uuid; active_fence uuid;
+declare owner uuid; old_owner uuid; active_fence uuid; initializing_generation uuid;
 begin
  if tg_op='DELETE' then owner:=(to_jsonb(old)->>tg_argv[0])::uuid;
  else owner:=(to_jsonb(new)->>tg_argv[0])::uuid;end if;
@@ -46,6 +50,18 @@ begin
  if not found then raise exception 'RECOVERY_WRITE_FROZEN' using errcode='42501';end if;
  if active_fence is not null then
   if tg_op='DELETE' and atlas_private.factory_reset_delete_permitted(owner) then return old;end if;
+  -- The dedicated empty initializer may write only protocol metadata.
+  -- Its marker is set and cleared in one transaction under the fence lock.
+  select next_generation into initializing_generation from atlas_security.factory_reset_requests
+  where user_id=owner and fence_id=active_fence and completed_at is not null
+    and empty_initialization_started and empty_initialized_at is null;
+  if initializing_generation is not null and tg_op<>'DELETE' then
+   if tg_table_name='sync_heads' and ((tg_op='INSERT' and (to_jsonb(new)->>'revision')='0')
+     or (tg_op='UPDATE' and (to_jsonb(old)->>'revision')='0' and (to_jsonb(new)->>'revision')='1')) then return new;end if;
+   if tg_table_name in ('operation_receipts','sync_batches') and tg_op='INSERT'
+     and (to_jsonb(new)->>'operation_id')=initializing_generation::text
+     and (to_jsonb(new)->>'revision')='1' then return new;end if;
+  end if;
   raise exception 'RECOVERY_WRITE_FROZEN' using errcode='42501';
  end if;
  if tg_op='DELETE' then return old;end if;return new;
@@ -122,12 +138,12 @@ end $$;
 revoke all on function atlas_private.factory_reset_prepare(uuid,uuid,text,bigint),atlas_private.factory_reset_begin_bank_revocation(uuid,uuid),atlas_private.factory_reset_confirm_bank_revocation(uuid,uuid,integer,integer),atlas_private.factory_reset_purge(uuid,uuid) from public,anon,authenticated;
 
 -- Only own status, never backup digests or provider details, is visible to clients.
-grant select(user_id,fence_id,bank_revocation_started_at,bank_verified_at,completed_at,next_generation) on atlas_security.factory_reset_requests to authenticated;
+grant select(user_id,fence_id,bank_revocation_started_at,bank_verified_at,completed_at,next_generation,empty_initialized_at) on atlas_security.factory_reset_requests to authenticated;
 create policy factory_reset_own_status on atlas_security.factory_reset_requests for select to authenticated
  using(user_id=(select auth.uid()) and exists(select 1 from atlas_security.app_access a where a.user_id=(select auth.uid()) and a.active));
 create or replace function api.i3_readiness() returns jsonb
 language plpgsql security invoker set search_path=pg_catalog as $$
-declare frozen boolean; pending boolean; bank_disabled boolean; bank_started boolean; staged_generation uuid;
+declare frozen boolean; pending boolean; bank_disabled boolean; bank_started boolean; staged_generation uuid; empty_initialized boolean;
 begin
  if auth.uid() is null or not exists(select 1 from atlas_security.app_access a where a.user_id=auth.uid() and a.active) then raise exception 'Access denied' using errcode='42501';end if;
  select exists(select 1 from atlas_security.recovery_fences where user_id=auth.uid() and fence_id is not null) into frozen;
@@ -135,5 +151,36 @@ begin
  select exists(select 1 from atlas_security.factory_reset_requests where user_id=auth.uid() and bank_verified_at is not null) into bank_disabled;
  select exists(select 1 from atlas_security.factory_reset_requests r join atlas_security.recovery_fences f using(user_id) where r.user_id=auth.uid() and r.fence_id=f.fence_id and r.bank_revocation_started_at is not null and r.completed_at is null) into bank_started;
  select next_generation into staged_generation from atlas_security.factory_reset_requests where user_id=auth.uid() and completed_at is not null;
- return jsonb_build_object('protocolVersion',1,'financialSchemaVersion',4,'financialWritesEnabled',not frozen and coalesce((select writes_enabled from atlas_security.integration_control where id),false),'localProtocolAvailable',true,'recoveryFrozen',frozen,'factoryResetPending',pending,'bankConnectionsDisabled',bank_disabled,'bankRevocationStarted',bank_started,'stagedFactoryGeneration',staged_generation);
+ select exists(select 1 from atlas_security.factory_reset_requests where user_id=auth.uid() and empty_initialized_at is not null) into empty_initialized;
+ return jsonb_build_object('protocolVersion',1,'financialSchemaVersion',4,'financialWritesEnabled',not frozen and coalesce((select writes_enabled from atlas_security.integration_control where id),false),'localProtocolAvailable',true,'recoveryFrozen',frozen,'factoryResetPending',pending,'bankConnectionsDisabled',bank_disabled,'bankRevocationStarted',bank_started,'stagedFactoryGeneration',staged_generation,'factoryEmptyInitialized',empty_initialized);
 end $$;
+
+-- Candidate endpoint: creates exactly one empty bootstrap; no client dataset or
+-- old backup is accepted. This is NOT activation/unfreeze of the workspace.
+create function api.i4_initialize_empty(p_generation uuid,p_confirmation text) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $$
+declare owner uuid:=auth.uid(); reset_row atlas_security.factory_reset_requests%rowtype; d jsonb; envelope jsonb; result jsonb;
+begin
+ if owner is null or not exists(select 1 from atlas_security.app_access a where a.user_id=owner and a.active) then raise exception 'Access denied' using errcode='42501';end if;
+ if p_confirmation is distinct from 'INICIAR UMA BASE VAZIA' or p_generation is null then raise exception 'RESET_EMPTY_CONFIRMATION_REQUIRED' using errcode='22023';end if;
+ perform 1 from atlas_security.recovery_fences f where f.user_id=owner and f.fence_id is not null for update;
+ if not found then raise exception 'RESET_GENERATION_NOT_READY' using errcode='42501';end if;
+ select r.* into reset_row from atlas_security.factory_reset_requests r join atlas_security.recovery_fences f using(user_id)
+ where r.user_id=owner and r.fence_id=f.fence_id and r.next_generation=p_generation and r.completed_at is not null for update of r;
+ if not found then raise exception 'RESET_GENERATION_NOT_READY' using errcode='42501';end if;
+ if reset_row.empty_initialized_at is not null then
+  select receipts.result into result from atlas_private.operation_receipts receipts where receipts.user_id=owner and receipts.operation_id=p_generation and receipts.revision=1;
+  if result is null then raise exception 'RESET_EMPTY_RECEIPT_MISSING';end if;
+  return result;
+ end if;
+ if reset_row.empty_initialization_started or exists(select 1 from atlas_private.sync_heads h where h.user_id=owner) then raise exception 'RESET_EMPTY_DESTINATION_REQUIRED';end if;
+ d:=jsonb_build_object('schemaVersion',4,'userId',owner::text,'accounts','[]'::jsonb,'categories','[]'::jsonb,'events','[]'::jsonb,'settlements','[]'::jsonb,'postings','[]'::jsonb,'accountReconciliations','[]'::jsonb,'entityLifecycles','[]'::jsonb);
+ envelope:=jsonb_build_object('protocolVersion',1,'operationId',p_generation::text,'userId',owner::text,'baseRevision','0','kind','bootstrap','source',jsonb_build_object('ownerId',p_generation::text,'digest',atlas_private.json_digest(d)),'data',d,'coveredOperations','[]'::jsonb);
+ update atlas_security.factory_reset_requests set empty_initialization_started=true where user_id=owner;
+ result:=api.i3_apply(envelope);
+ update atlas_security.factory_reset_requests set empty_initialization_started=false,empty_initialized_at=clock_timestamp() where user_id=owner;
+ -- Keep the fence: generation-aware writes and local isolation are required.
+ return result;
+end $$;
+revoke all on function api.i4_initialize_empty(uuid,text) from public,anon,authenticated;
+grant execute on function api.i4_initialize_empty(uuid,text) to authenticated;

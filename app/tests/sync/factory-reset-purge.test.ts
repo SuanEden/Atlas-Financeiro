@@ -20,7 +20,7 @@ it('exclui dados sintéticos de um proprietário, conserva outra conta e nunca r
  const item=crypto.randomUUID();
  await s.db.query('insert into atlas_private.pluggy_refresh_allowed_items values($1,$2)',[owner,item]);
  await s.db.query("insert into atlas_private.pluggy_refresh_claims values($1,$2,now()+interval '1 hour')",[owner,item]);
- const ready=()=>s.asUser(owner,()=>s.db.query<{r:{recoveryFrozen:boolean;factoryResetPending:boolean;bankConnectionsDisabled:boolean;financialWritesEnabled:boolean;bankRevocationStarted:boolean;stagedFactoryGeneration:string|null}}>('select api.i3_readiness() r'));
+ const ready=()=>s.asUser(owner,()=>s.db.query<{r:{recoveryFrozen:boolean;factoryResetPending:boolean;bankConnectionsDisabled:boolean;financialWritesEnabled:boolean;bankRevocationStarted:boolean;stagedFactoryGeneration:string|null;factoryEmptyInitialized:boolean}}>('select api.i3_readiness() r'));
  await expect(s.asUser(owner,()=>s.db.query('select atlas_private.factory_reset_prepare($1,$2,$3,1)',[owner,fence,'a'.repeat(64)]))).rejects.toThrow();
  await expect(s.db.query('select atlas_private.factory_reset_prepare($1,$2,$3,0)',[owner,fence,'a'.repeat(64)])).rejects.toThrow(/RESET_BACKUP_REVISION_CHANGED/);
  expect((await ready()).rows[0]!.r).toMatchObject({recoveryFrozen:false,factoryResetPending:false});
@@ -51,4 +51,26 @@ it('exclui dados sintéticos de um proprietário, conserva outra conta e nunca r
  await expect(s.db.query('select atlas_private.abort_recovery_preparation($1,$2)',[owner,fence])).rejects.toThrow(/RESET_CANNOT_ABORT/);
  await expect(s.apply(owner,commandEnvelope(createCategoryCommand({name:'Antiga',kind:'expense'},createDefaultCommandContext(owner)).operation,'0'))).rejects.toThrow(/RECOVERY_WRITE_FROZEN|REMOTE_WRITES_DISABLED/);
  expect((await s.pull(owner,'0')).through).toBe('0');
+ const initialize=(user:string|null,g:string|null,confirmation='INICIAR UMA BASE VAZIA')=>s.asUser(user,()=>s.db.query<{r:{revision:string;operationId:string;digest:string}}>('select api.i4_initialize_empty($1,$2) r',[g,confirmation]));
+ await expect(initialize(null,generation)).rejects.toThrow();
+ await expect(initialize(other,generation)).rejects.toThrow(/RESET_GENERATION_NOT_READY/);
+ await expect(initialize(owner,crypto.randomUUID())).rejects.toThrow(/RESET_GENERATION_NOT_READY/);
+ await expect(initialize(owner,generation,'')).rejects.toThrow(/RESET_EMPTY_CONFIRMATION_REQUIRED/);
+ const oldEmpty=await prepareBootstrap({accounts:[],categories:[],events:[],settlements:[],postings:[],outbox:[]},source,owner,crypto.randomUUID());
+ await expect(s.apply(owner,oldEmpty)).rejects.toThrow(/RECOVERY_WRITE_FROZEN/);
+ await s.db.exec('update atlas_security.integration_control set writes_enabled=false');
+ try{await expect(initialize(owner,generation)).rejects.toThrow(/REMOTE_WRITES_DISABLED/);}finally{await s.db.exec('update atlas_security.integration_control set writes_enabled=true');}
+ expect((await ready()).rows[0]!.r.factoryEmptyInitialized).toBe(false);
+ expect((await s.pull(owner,'0')).through).toBe('0');
+ const receipt=(await initialize(owner,generation)).rows[0]!.r;
+ expect(receipt).toMatchObject({operationId:generation,revision:'1'});
+ expect((await initialize(owner,generation)).rows[0]!.r).toEqual(receipt);
+ const page=await s.pull(owner,'0');
+ expect(page.batches).toHaveLength(1);
+ expect(page.batches[0]!.envelope).toMatchObject({kind:'bootstrap',operationId:generation,coveredOperations:[],data:{accounts:[],categories:[],events:[],settlements:[],postings:[],accountReconciliations:[],entityLifecycles:[]}});
+ expect(await s.counts(owner)).toMatchObject({accounts:'0',categories:'0',financial_events:'0',settlements:'0',postings:'0',sync_heads:'1',sync_batches:'1',operation_receipts:'1',incorporated_operations:'0'});
+ expect(await s.counts(other)).toEqual(otherBefore);
+ expect((await ready()).rows[0]!.r).toMatchObject({factoryEmptyInitialized:true,recoveryFrozen:true,financialWritesEnabled:false,bankConnectionsDisabled:true});
+ await expect(s.apply(owner,commandEnvelope(createCategoryCommand({name:'Antiga',kind:'expense'},createDefaultCommandContext(owner)).operation,'1'))).rejects.toThrow(/RECOVERY_WRITE_FROZEN|REMOTE_WRITES_DISABLED/);
+ await expect(s.asUser(owner,()=>s.db.query('select api.planning_compare_swap(0,$1::jsonb)',[JSON.stringify(emptyPlan(owner))]))).rejects.toThrow(/RECOVERY_WRITE_FROZEN/);
 },30_000);
