@@ -1,3 +1,6 @@
+import {collectBackupPackage} from '../application/complete-backup';
+import {exportSyncBackup} from '../sync/export-backup';
+import {validateResetBackup,type ResetIntentEvidence} from './factory-reset-intent';
 import type {AuxiliarySnapshotModule,AuxiliarySnapshotPort} from '../application/auxiliary-snapshot';
 import type {BankReconciliationPort} from './bank-reconciliation';
 import type {LiabilityPort} from '../application/liability-store';
@@ -267,6 +270,41 @@ export class RemoteController {
       if(!current())throw new Error('A sessão mudou durante a conferência.');
       return {...checkpoint,auxiliaryScope:auxiliaries.scope};
     }finally{this.#recovering=false;}
+  }
+  private resetIntentSession(){
+    const s=this.policy.snapshot,store=this.#store;
+    if(this.factoryBinding||this.#disposed||!s.onlineVerified||!s.canView||!s.canTransmit||s.recoveryFrozen||!store||store.userId!==s.userId)throw new Error('Entre com a conta Google autorizada e confirme a sincronização.');
+    return {s,store,current:()=>{const n=this.policy.snapshot;if(this.#disposed||n.epoch!==s.epoch||n.userId!==s.userId||!n.onlineVerified||!n.canTransmit||n.recoveryFrozen||this.#store!==store)throw new Error('A sessão mudou.');}};
+  }
+  async readResetIntent(){
+    const {current}=this.resetIntentSession();
+    if(!this.auth.readResetIntent)throw new Error('Serviço de solicitação indisponível.');
+    const result=await this.auth.readResetIntent();current();return result;
+  }
+  async prepareResetBackup(budget?:()=>Promise<string>){
+    if(await this.sync()!=='synced')throw new Error('Conclua a sincronização financeira antes do backup.');
+    const {s,store,current}=this.resetIntentSession();
+    if(this.budgetPort&&!budget)throw new Error('A cópia dos orçamentos não está disponível.');
+    const raw=await collectBackupPackage(this.storage,s.userId,this.serverId,()=>exportSyncBackup(store,this.serverId),budget);
+    const evidence=await validateResetBackup(raw,s.userId,this.serverId);
+    current();
+    const after=await store.read();current();
+    if(after.meta.cursor!==evidence.revision||after.pending.some(p=>p.status!=='resolved'))throw new Error('A base mudou durante o backup. Gere outra cópia.');
+    return {raw,evidence};
+  }
+  async requestResetIntent(evidence:ResetIntentEvidence,confirmation:string){
+    const {s,store,current}=this.resetIntentSession();
+    if(!this.auth.requestResetIntent)throw new Error('Serviço de solicitação indisponível.');
+    const fresh=await this.auth.verify();current();
+    if(fresh.userId!==s.userId||!fresh.writesEnabled||fresh.recoveryFrozen||fresh.stagedFactoryGeneration)throw new Error('Sessão não autorizada para solicitar restauração.');
+    const local=await store.read();current();
+    if(local.meta.cursor!==evidence.revision||local.pending.some(p=>p.status!=='resolved'))throw new Error('A base mudou. Gere e confira outro backup.');
+    const result=await this.auth.requestResetIntent(evidence,confirmation);current();return result;
+  }
+  async cancelResetIntent(requestId:string){
+    const {current}=this.resetIntentSession();
+    if(!this.auth.cancelResetIntent)throw new Error('Serviço de solicitação indisponível.');
+    const result=await this.auth.cancelResetIntent(requestId);current();return result;
   }
   async associateEmpty() {
     if(this.factoryBinding)throw new Error('A geração ativa recebe somente a base já associada.');

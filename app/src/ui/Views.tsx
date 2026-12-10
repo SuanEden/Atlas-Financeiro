@@ -495,7 +495,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   </div>;
 }
 
-export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
+export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, factoryResetPanel, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; factoryResetPanel?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
   async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem(pluggyMappingKey(userId,serverId));return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
@@ -548,6 +548,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao NEXO Bank real':'Abrir modo de teste'}</a>
       </DataAction>
       <DataAction id="initialization" icon={<RefreshCcw size={22}/>} title="Reinicialização e configuração inicial" description="Conferir manifesto antes de iniciar uma nova base"><CleanInitializationPanel disabled={busy} owner={userId}/></DataAction>
+      {factoryResetPanel?<DataAction id="factory-reset" icon={<Trash2 size={22}/>} title="Restaurar padrão de fábrica" description="Backup protegido e solicitação de exclusão integral">{factoryResetPanel}</DataAction>:null}
       <DataAction id="session" icon={<ShieldCheck size={22}/>} title="Gerenciar sessão" description="Acesso e segurança">
         {sessionManagement??<p>Este ambiente usa armazenamento local. A autenticação remota não está ativa.</p>}
       </DataAction>
