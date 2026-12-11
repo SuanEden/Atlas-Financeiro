@@ -37,14 +37,24 @@ describe('novo consentimento bancário',()=>{
   expect(token.headers.get('Authorization')).toBeNull();
   expect(s.calls.some(c=>c.url.pathname.endsWith('/bank_connect_register'))).toBe(false);
  });
- it('não emite token a outro titular, geração antiga, origem não oficial ou sem credencial de registro',async()=>{
+ it('não emite token a outro titular, geração antiga, origem não autorizada ou sem credencial de registro',async()=>{
   for(const s of [setup({wrongOwner:true}),setup({wrongGeneration:true}),setup({missingService:true})]){
    expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'})).status).toBeGreaterThanOrEqual(400);
    expect(s.calls.some(c=>c.url.hostname==='api.pluggy.ai')).toBe(false);
   }
-  const s=setup();expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,'https://atlas-financeiro-nine.vercel.app')).status).toBe(403);
+  const s=setup();expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,'https://other.invalid')).status).toBe(403);
   expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO',itemId:old})).status).toBe(400);
   expect(s.calls.some(c=>c.url.hostname==='api.pluggy.ai')).toBe(false);
+ });
+ it('usa a mesma lista de origens já autorizadas para consulta e consentimento',async()=>{
+  for(const origin of ['https://suaneden.github.io','https://atlas-financeiro-nine.vercel.app']){
+   const s=setup();
+   expect((await s.call('connections',undefined,generation,origin)).status).toBe(200);
+   const response=await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,origin);
+   expect(response.status).toBe(200);
+   expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+   expect((await s.call('connect-complete',{attemptId:attempt,itemId:fresh},generation,origin)).status).toBe(200);
+  }
  });
  it('aceita JWT e geração verificados quando o proxy omite Origin, mas nunca aceita origem externa explícita',async()=>{
   const s=setup();expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,null)).status).toBe(200);

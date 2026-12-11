@@ -159,11 +159,12 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    }
    if(resource==='connect-start'||resource==='connect-complete'){
     if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
-    // Origin is a browser CORS signal, not an identity credential. A proxy may
-    // omit it. Only the verified owner JWT and active-generation grant authorize
-    // the action; an explicitly different origin remains forbidden.
-    if((from!==null&&from!==origin)||!generation||!access.frozen||!access.bankDisabled||access.factoryResetPending){
-     console.warn('atlas-pluggy: connect denied',JSON.stringify({stage:'origin_or_generation',originMissing:from===null,originMatches:from===origin}));
+    // The request-wide CORS allowlist already rejected every external origin.
+    // Use the same approved origin policy for all banking actions; do not
+    // impose a second, narrower origin list after verified owner authentication.
+    // A valid owner JWT, generation grant and write-authorized registry remain required.
+    if(!generation||!access.frozen||!access.bankDisabled||access.factoryResetPending){
+     console.warn('atlas-pluggy: connect denied',JSON.stringify({stage:'generation_context',generationPresent:!!generation,frozen:access.frozen,bankDisabled:access.bankDisabled,resetPending:access.factoryResetPending}));
      return reply(403,{error:'Nova conexão exige a geração ativa no NEXO Bank.',code:'BANK_CONNECT_CONTEXT'});
     }
     // Check the credential before issuing a Connect Token; no elevated key is

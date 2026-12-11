@@ -262,7 +262,7 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const response=await fetch(bankEndpoint+'?'+query,{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({confirmation:'CONECTAR BANCO'}),cache:'no-store',signal:AbortSignal.timeout(60000)});
       if(!response.ok){
        let code:unknown;try{code=(await response.json() as {code?:unknown}).code;}catch{}
-       if(code==='BANK_CONNECT_CONTEXT')throw new Error('Abra o NEXO Bank oficial e confira a geração ativa (HTTP 403).');
+       if(code==='BANK_CONNECT_CONTEXT')throw new Error('A geração atual não autorizou o consentimento bancário (HTTP 403).');
        if(code==='BANK_CONNECT_REGISTRY')throw new Error('O servidor não conseguiu registrar a sessão de consentimento (HTTP '+response.status+').');
        if(code==='BANK_CONNECT_RATE_LIMIT')throw new Error('Aguarde um minuto antes de iniciar outra sessão de consentimento.');
        throw new Error('Não foi possível iniciar o consentimento (HTTP '+response.status+'). O vínculo não foi criado.');
