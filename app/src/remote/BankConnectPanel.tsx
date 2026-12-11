@@ -20,7 +20,7 @@ function loadWidget():Promise<Constructor>{
 }
 export function BankConnectPanel({online,controller,onConnected}:{online:boolean;controller:{beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState<{attemptId:string;itemId:string}|null>(null);
- const lock=useRef(false),live=useRef(false),widget=useRef<Widget|null>(null);
+ const lock=useRef(false),live=useRef(false),widget=useRef<Widget|null>(null),run=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;widget.current?.destroy?.();widget.current=null;};},[]);
  async function confirm(pair:{attemptId:string;itemId:string}){
   setBusy(true);setError('');lock.current=true;
@@ -31,17 +31,17 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
  async function start(){
   if(!online||lock.current||pending)return;
   if(!window.confirm('Conectar um novo banco via Pluggy Open Finance? Você autorizará a leitura de contas, cartões e transações. Nenhum pagamento ou lançamento no NEXO Bank será criado por esta ação.'))return;
-  lock.current=true;setBusy(true);setError('');setNotice('');
+  lock.current=true;setBusy(true);setError('');setNotice('');const epoch=++run.current;
   try{
    const Widget=await loadWidget();
    if(!live.current)return;
    const session=await controller.beginBankConnect();
    if(!live.current)return;
    let completing=false;
-   const end=()=>{if(completing)return;lock.current=false;if(live.current)setBusy(false);};
+   const end=()=>{if(completing||run.current!==epoch)return;run.current++;lock.current=false;if(live.current)setBusy(false);};
    widget.current=new Widget({connectToken:session.connectToken,includeSandbox:false,connectorIds:session.connectorIds,products:['ACCOUNTS','TRANSACTIONS','CREDIT_CARDS'],language:'pt',
-    onSuccess:value=>{if(!live.current||completing)return;const itemId=value.item?.id;if(typeof itemId!=='string'||!/^[-0-9a-f]{36}$/i.test(itemId)){setError('A Pluggy não retornou um identificador válido.');end();return;}completing=true;const pair={attemptId:session.attemptId,itemId};setPending(pair);void confirm(pair);},
-    onError:()=>{if(live.current&&!completing)setError('A Pluggy não confirmou a conexão. Confira a autorização na instituição.');end();},onClose:end});
+    onSuccess:value=>{if(!live.current||completing||run.current!==epoch)return;const itemId=value.item?.id;if(typeof itemId!=='string'||!/^[-0-9a-f]{36}$/i.test(itemId)){setError('A Pluggy não retornou um identificador válido.');end();return;}completing=true;const pair={attemptId:session.attemptId,itemId};setPending(pair);void confirm(pair);},
+    onError:()=>{if(live.current&&!completing&&run.current===epoch)setError('A Pluggy não confirmou a conexão. Confira a autorização na instituição.');end();},onClose:end});
    widget.current.init();
   }catch(e){if(live.current){setError(e instanceof Error?e.message:'Não foi possível abrir o consentimento.');setBusy(false);}lock.current=false;}
  }

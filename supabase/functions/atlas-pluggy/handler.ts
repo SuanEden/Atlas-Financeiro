@@ -191,9 +191,10 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
     if(Object.keys(body).length!==2||!uuid(body.attemptId)||!uuid(body.itemId))return reply(400,{error:'Identificador de consentimento inválido.'});
     const id=body.itemId.toLowerCase(),attempt=body.attemptId.toLowerCase();
     const result=await request('https://api.pluggy.ai/items/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(15000)});
-    if(!result.ok)return reply(502,{error:'O provedor ainda não confirmou a conexão.',upstreamStatus:result.status});
-    const detail=await result.json() as {id?:unknown;clientUserId?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;connector?:{isOpenFinance?:unknown;isSandbox?:unknown;country?:unknown;type?:unknown}};
+    if(!result.ok)return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
+    const detail=await result.json() as {id?:unknown;clientUserId?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;products?:unknown;connector?:{isOpenFinance?:unknown;isSandbox?:unknown;country?:unknown;type?:unknown}};
     if(!uuid(detail.id)||detail.id.toLowerCase()!==id||detail.clientUserId!=='nexo-'+attempt||detail.connector?.isOpenFinance!==true||detail.connector.isSandbox!==false||detail.connector.country!=='BR'||!['PERSONAL_BANK','BUSINESS_BANK'].includes(String(detail.connector.type))||typeof detail.createdAt!=='string'||!Number.isFinite(Date.parse(detail.createdAt)))return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
+    if(!Array.isArray(detail.products)||!detail.products.includes('ACCOUNTS')||detail.products.some(product=>typeof product!=='string'||!readProducts.includes(product)))return reply(403,{error:'Escopo de leitura não confirmado pelo provedor.'});
     if(detail.status!=='UPDATED'||detail.executionStatus!=='SUCCESS'||(detail.consentExpiresAt!=null&&(typeof detail.consentExpiresAt!=='string'||!(Date.parse(detail.consentExpiresAt)>now()))))return reply(409,{error:'Consentimento ainda não confirmado. Confira novamente sem criar outro vínculo.'});
     // Stable evidence digest, not a claim from the browser.
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([c.owner,generation,attempt,id,detail.createdAt])));
