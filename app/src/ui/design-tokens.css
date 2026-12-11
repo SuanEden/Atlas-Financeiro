@@ -76,3 +76,6 @@
   --atlas-hero-action:var(--nexo-primary); --atlas-hero-action-ink:var(--nexo-on-primary);
   --atlas-hero-orbit:rgba(166,255,0,.16); --atlas-hero-symbol:rgba(166,255,0,.1);
 }
+
+/* Shared list hover tone; derives from the existing theme accent. */
+.app-shell[data-theme]{--nexo-row-hover:color-mix(in srgb,var(--accent) 7%,var(--surface))}

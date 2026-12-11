@@ -11,3 +11,10 @@ Manter cores semânticas e cartões/gráficos personalizados. Não introduzir co
 
 ## Validação
 0.11.51 teve 585 testes aprovados (5 ignorados); nesta correção a regressão visual deve confirmar paleta original nos dois temas, superfícies, estados de foco, redução de movimento, responsividade de 320 a 430 px e fluxos completos. Revisão humana das capturas ainda necessária.
+
+## Padrão permanente do proprietário — consistência global
+- Toda função nova, correção visual ou polimento deve ser avaliada em todos os módulos equivalentes do NEXO Bank, inclusive desktop, mobile, tema claro/escuro e estados de carregamento, vazio, erro, foco e desabilitado. Propague o padrão por componentes e tokens compartilhados; não deixe uma tela equivalente desatualizada nem replique CSS/lógica desnecessariamente.
+- Antes de implementar, inventarie os usos existentes; prefira corrigir a fonte canônica. Preserve diferenças legítimas de domínio, permissões, privacidade, integridade financeira e acessibilidade. Funcionalidades específicas não devem ser copiadas para contextos onde não fazem sentido.
+- Exceções ao padrão somente quando o proprietário solicitar expressamente comportamento diferente (documente o escopo). Registre módulos revisados, alterações compartilhadas e evidências de testes; não declare consistência global sem validar.
+- Carregamento padrão: lamparina compacta, sem telas de acesso ou restauração transitórias. A restauração só aparece após confirmação do estado do servidor; nunca libere gravações antigas ou dispare reset automaticamente.
+- Planejamento, simulação e registros reais permanecem separados. Reutilize as metas e sincronização canônicas em investimentos e planejamento, sem inventar saldos, rentabilidade ou aportes realizados.

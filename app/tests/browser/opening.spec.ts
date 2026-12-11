@@ -7,11 +7,13 @@ test('abertura exibe GIF da lamparina antes do carregamento e libera a interface
     await page.goto('/',{waitUntil:'commit'});
     const opening=page.locator('#atlas-initial-opening');
     await expect(opening).toBeVisible();
-    await expect(opening).toHaveClass(/atlas-premium-access/);
-    await expect(opening.locator('.atlas-premium-card')).toBeVisible();
-    const image=opening.locator('img.atlas-premium-art');
+    await expect(opening).toHaveClass(/atlas-opening/);
+    await expect(opening.locator('.atlas-opening-inner')).toBeVisible();
+    const image=opening.locator('.atlas-opening-art img');
     await expect(image).toHaveAttribute('src',/\/opening-art\.gif$/);
     await expect(image).toBeVisible();
+    expect((await image.boundingBox())!.width).toBeLessThanOrEqual(144);
+    await expect(page.locator('.atlas-premium-card')).toHaveCount(0);
     await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===960&&img.naturalHeight===600)).toBe(true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(image).toBeHidden();

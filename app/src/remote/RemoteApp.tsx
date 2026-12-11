@@ -9,7 +9,7 @@ import {useAuxiliarySnapshotSync} from '../ui/use-auxiliary-sync';
 import {bankImportChangedEvent,readApprovedBankLinks,runApprovedBankImports} from './approved-bank-imports';
 import {syncBankReconciliations} from './bank-reconciliation';
 import { RefreshCw, CheckCircle2, Cloud } from 'lucide-react';
-import { WorkspaceLoadingShell } from '../ui/WorkspaceLoading';
+import {OpeningScreen} from '../ui/OpeningScreen';
 import {AccessShell} from '../ui/AccessShell';
 import {ConnectedCardsPanel} from './ConnectedCardsPanel';
 import { PluggyReadPanel } from './PluggyReadPanel';
@@ -43,7 +43,7 @@ export function RemoteApp({controller}:{controller:RemoteController}) {
     window.addEventListener('storage',storage);
     return ()=>{clearInterval(timer);clearInterval(renewalTimer);window.removeEventListener('online',revalidate);document.removeEventListener('visibilitychange',revalidate);window.removeEventListener('storage',storage);};
   },[controller]);
-  if(snapshot.loading)return snapshot.session.onlineVerified&&!snapshot.session.blocked?<WorkspaceLoadingShell/>:<AccessShell busy/>;
+  if(snapshot.loading)return <OpeningScreen message="Conferindo acesso seguro…"/>;
   if(snapshot.session.recoveryFrozen&&!snapshot.session.blocked)return <FactoryFreezeGate key={snapshot.session.userId+':'+(snapshot.session.stagedFactoryGeneration??'pending')} controller={controller}/>;
   if(!snapshot.session.canView)return <AccessGate key={snapshot.session.userId} controller={controller} />;
   return <RemoteWorkspace key={snapshot.session.userId} controller={controller} />;
@@ -55,17 +55,36 @@ function FactoryFreezeGate({controller}:{controller:RemoteController}){
   const generation=session.stagedFactoryGeneration;
   const [bankReceipt,setBankReceipt]=useState<{verified:number;total:number}|null>(null),[bankError,setBankError]=useState('');
   const [activeController,setActiveController]=useState<RemoteController|null>(null);
+  const [review,setReview]=useState<{epoch:number;generation:string;state:'reserved'|'unavailable'}|null>(null);
+  const [reviewAttempt,setReviewAttempt]=useState(0);
+  const reviewed=review?.epoch===session.epoch&&review?.generation===generation?review.state:null;
   useEffect(()=>()=>activeController?.dispose(),[activeController]);
   useEffect(()=>{setConfirmed(false);setVerified(false);setFailure(false);},[session.epoch,generation]);
   useEffect(()=>{
-    if(activeController||busy||!session.onlineVerified||!generation)return;
+    if(activeController||busy||!generation)return;
     let cancelled=false;
-    void controller.openFactoryWorkspace().then(child=>{if(cancelled){child?.dispose();return;}if(child)setActiveController(child);}).catch(()=>{if(!cancelled)setFailure(true);});
+    setReview(null);
+    const record=(state:'reserved'|'unavailable')=>{if(!cancelled)setReview({epoch:session.epoch,generation,state});};
+    if(!session.onlineVerified){record('unavailable');return;}
+    void (async()=>{
+      try{
+        const status=await controller.inspectFactoryWorkspace();
+        if(cancelled)return;
+        if(status==='reserved'){record('reserved');return;}
+        const child=await controller.openFactoryWorkspace();
+        if(cancelled){child?.dispose();return;}
+        if(child)setActiveController(child);else record('unavailable');
+      }catch{record('unavailable');}
+    })();
     return()=>{cancelled=true;};
-  },[controller,session.epoch,session.onlineVerified,generation,busy,activeController]);
+  },[controller,session.epoch,session.onlineVerified,generation,busy,activeController,reviewAttempt]);
   async function initialize(){setBusy(true);setFailure(false);try{await controller.initializeFactoryEmpty();setVerified(true);}catch{setFailure(true);}finally{setBusy(false);}}
   async function disconnect(){if(busy||!window.confirm('Desconectar as conexões bancárias antigas? Os bancos e seus saldos reais não serão alterados. Esta etapa é necessária para zerar o NEXO Bank.'))return;setBusy(true);setBankError('');try{setBankReceipt(await controller.disconnectFactoryBanks());}catch(e){setBankError(e instanceof Error?e.message:'Desconexão não confirmada.');}finally{setBusy(false);}}
   if(activeController)return <RemoteApp controller={activeController}/>;
+  if(generation&&reviewed!=='reserved'&&!busy){
+    if(reviewed!=='unavailable')return <OpeningScreen message="Conferindo sua base financeira ativa…"/>;
+    return <AccessShell><h2>Não foi possível abrir sua base</h2><p role="alert">A liberação não foi confirmada. Nenhuma restauração será iniciada. Confira a conexão e tente novamente.</p><button className="button button--primary" disabled={syncing} onClick={()=>{void controller.verify(false).finally(()=>setReviewAttempt(n=>n+1));}}>Conferir acesso novamente</button><button className="button button--ghost" onClick={()=>void controller.logout()}>Sair e bloquear acesso local</button></AccessShell>;
+  }
   return <AccessShell><h2>{generation?'Nova geração reservada':'Recuperação em preparação'}</h2>
     <p role="status">{session.message}</p>
     {generation?<><p>Inicie somente uma base vazia, sem importar cadastros ou cópias antigas. A base de trabalho continua suspensa até a liberação do protocolo.</p>

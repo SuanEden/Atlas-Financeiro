@@ -1,8 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerLocalServiceWorker } from './pwa/register';
-import { WorkspaceLoadingShell } from './ui/WorkspaceLoading';
-import {AccessShell} from './ui/AccessShell';
+import {OpeningScreen} from './ui/OpeningScreen';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento principal indisponível.');
@@ -19,6 +18,6 @@ const Workspace = test
   : cloud ? lazy(() => import('./remote/bootstrap'))
   : lazy(() => import('./remote/LocalBankWorkspace'));
 createRoot(root).render(
-  <StrictMode><Suspense fallback={cloud?<AccessShell busy/>:<WorkspaceLoadingShell />}><Workspace /></Suspense></StrictMode>,
+  <StrictMode><Suspense fallback={<OpeningScreen message={cloud?'Conferindo acesso seguro…':'Preparando seu espaço financeiro…'}/>}><Workspace /></Suspense></StrictMode>,
 );
 registerLocalServiceWorker();

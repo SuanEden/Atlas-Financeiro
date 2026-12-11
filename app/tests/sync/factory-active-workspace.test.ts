@@ -38,9 +38,13 @@ it('dois dispositivos recebem a geração ativa por i4, conservando as cópias a
  const ready=await rpc<{stagedFactoryGeneration:string}>('select api.i3_readiness() r'),generation=ready.stagedFactoryGeneration;
  await rpc('select api.i4_initialize_empty($1,$2) r',[generation,'INICIAR UMA BASE VAZIA']);
  await first.verify();await second.verify();
+ expect(await first.inspectFactoryWorkspace()).toBe('reserved');
+ expect(await second.inspectFactoryWorkspace()).toBe('reserved');
  expect(await first.openFactoryWorkspace()).toBeNull();
  expect(await second.openFactoryWorkspace()).toBeNull();
  await server.db.query('select atlas_private.factory_activate_generation($1,$2,$3)',[owner,generation,'CLIENTES ISOLADOS E BASE VAZIA HOMOLOGADOS']);
+ expect(await first.inspectFactoryWorkspace()).toBe('active');
+ expect(await second.inspectFactoryWorkspace()).toBe('active');
  const child1=await first.openFactoryWorkspace(),child2=await second.openFactoryWorkspace();
  if(!child1||!child2)throw new Error('Não foi possível abrir a geração de teste.');
  controllers.push(child1,child2);

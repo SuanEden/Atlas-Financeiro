@@ -438,3 +438,40 @@
 @media (max-width:760px) {
   .nexo-intelligence-disclosure > summary { min-block-size: 44px; }
 }
+
+/* Shared list interaction and action alignment. */
+.app-shell[data-theme] :is(.account-row,.movement-row,.classification-row):hover {
+ background:var(--nexo-row-hover);box-shadow:inset 2px 0 var(--accent);border-radius:var(--atlas-radius-control);
+}
+.app-shell[data-theme] .history-row {
+ grid-template-columns:minmax(0,1fr) clamp(208px,24%,280px);
+ gap:var(--atlas-space-3);padding:8px 12px;border-radius:var(--atlas-radius-control);
+ transition:background var(--atlas-duration) var(--atlas-ease),box-shadow var(--atlas-duration) var(--atlas-ease);
+}
+.app-shell[data-theme] .history-row:is(:hover,:focus-within) {background:var(--nexo-row-hover);box-shadow:inset 2px 0 var(--accent)}
+.app-shell[data-theme] .history-row .movement-row,.app-shell[data-theme] .history-row .movement-row:hover {background:transparent;box-shadow:none}
+.app-shell[data-theme] .history-row .movement-row {padding-inline:0}
+.app-shell[data-theme] .history-row .movement-amount {justify-self:end;text-align:right}
+.app-shell[data-theme] .nexo-movement-side {width:100%;max-width:none;align-items:flex-end}
+.app-shell[data-theme] .history-actions {display:grid;grid-template-columns:minmax(0,1fr) 36px 36px;width:100%;gap:6px}
+.app-shell[data-theme] .history-actions .text-button {justify-self:end;min-height:36px}
+.app-shell[data-theme] .history-actions .text-button:not(.nexo-action-quiet){min-width:0;max-width:100%;white-space:normal;text-align:center}
+.app-shell[data-theme] .history-actions .text-button:only-child,.app-shell[data-theme] .history-actions>span:only-child{grid-column:1/-1;justify-self:end}
+.app-shell[data-theme] .history-actions .text-button[aria-label="Editar"]{grid-column:2}
+.app-shell[data-theme] .history-actions .text-button[aria-label="Estornar"]{grid-column:3}
+.app-shell[data-theme] .nexo-movement-state{width:100%;justify-content:flex-end;text-align:right}
+.app-shell[data-theme] .sidebar nav button{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:12px;padding-inline:16px;text-align:left}
+.app-shell[data-theme] .sidebar nav button.is-active{padding-inline:16px}
+.app-shell[data-theme] .sidebar nav button>svg:first-child{width:19px;height:19px;justify-self:center}
+.app-shell[data-theme] .sidebar nav button>span{min-width:0}
+@media(max-width:760px){
+ .app-shell[data-theme] .history-row{grid-template-columns:minmax(0,1fr);gap:4px;padding:8px}
+ .app-shell[data-theme] .history-row .movement-amount{justify-self:start;text-align:left}
+ .app-shell[data-theme] .nexo-movement-side{align-items:flex-start}
+ .app-shell[data-theme] .nexo-movement-state{justify-content:flex-start;text-align:left}
+ .app-shell[data-theme] .history-actions{grid-template-columns:minmax(0,1fr) 44px 44px}
+ .app-shell[data-theme] .history-actions .text-button{min-height:44px;justify-self:start}
+ .app-shell[data-theme] .history-actions .text-button:only-child,.app-shell[data-theme] .history-actions>span:only-child{justify-self:start}
+ .app-shell[data-theme] .history-actions .nexo-action-quiet{justify-self:end}
+}
+@media(prefers-reduced-motion:reduce){.app-shell[data-theme] .history-row{transition:none}}

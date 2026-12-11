@@ -43,3 +43,14 @@ html[data-atlas-opening-theme="light"] .atlas-opening-track{background:#354332}
 
 /* Use the same actual brand image in every application shell. */
 img.atlas-opening-mark{object-fit:contain;flex-shrink:0;background:#0E0E10}
+
+/* Single compact loading state for HTML bootstrap, Suspense, verification and data. */
+.atlas-opening-inner{width:min(100%,320px);padding:20px 18px;gap:10px;border-radius:var(--atlas-radius-card,16px)}
+.atlas-opening-art{height:100px;width:100%;background:none}
+.atlas-opening-art img{width:144px;height:90px;max-width:100%}
+.atlas-opening-brand{font-size:16px}.atlas-opening-mark{width:28px;height:28px;border-radius:8px}
+.atlas-opening strong{font-size:15px}.atlas-opening-track{width:min(100%,160px);height:3px;margin-top:4px}
+.atlas-opening--inline{position:static;inset:auto;z-index:auto;min-height:280px;padding:16px;background:transparent;color:var(--ink,var(--nexo-text));overflow:visible}
+.atlas-opening--inline .atlas-opening-inner{background:var(--surface,var(--nexo-surface-2));border-color:var(--line,var(--nexo-border-soft))}
+.atlas-opening--inline p{color:var(--muted,var(--nexo-text-secondary))}
+@media(prefers-reduced-motion:reduce){.atlas-opening-art{display:none}.atlas-opening-track span{animation:none;width:100%}}

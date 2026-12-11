@@ -252,6 +252,18 @@ export class RemoteController {
   }
   /** Only the reserved, frozen generation may be initialized; never changes the active store. */
   /** Open a distinct controller only after explicit server activation. Never retarget this legacy instance. */
+  /** Classify the staged generation from the server before showing recovery UI.
+   * A failed/mismatched check is NOT evidence that a reset is pending. */
+  async inspectFactoryWorkspace():Promise<'active'|'reserved'>{
+    const s=this.policy.snapshot,generation=s.stagedFactoryGeneration;
+    if(this.factoryBinding||!s.onlineVerified||s.blocked||!s.recoveryFrozen||!generation||!this.auth.factoryGenerationStatus||this.#disposed)throw new Error('Geração não conferida.');
+    const status=await this.auth.factoryGenerationStatus();
+    const n=this.policy.snapshot;
+    if(this.#disposed||!n.onlineVerified||n.blocked||!n.recoveryFrozen||n.userId!==s.userId||n.epoch!==s.epoch||n.stagedFactoryGeneration!==generation)throw new Error('A sessão mudou.');
+    if(status.active){if(status.generation!==generation)throw new Error('Geração ativa divergente.');return 'active';}
+    if(status.generation!==null&&status.generation!==generation)throw new Error('Geração reservada divergente.');
+    return 'reserved';
+  }
   async openFactoryWorkspace():Promise<RemoteController|null>{
     const s=this.policy.snapshot,generation=s.stagedFactoryGeneration;
     if(this.factoryBinding||!s.onlineVerified||s.blocked||!s.recoveryFrozen||!generation||!this.auth.factoryGenerationStatus||!this.auth.bindFactoryGeneration||this.#recovering||this.#syncing)return null;
