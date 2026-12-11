@@ -17,6 +17,7 @@ export interface FactoryGenerationStatus {generation:string|null;active:boolean;
 export interface FactoryGenerationBinding {owner:string;generation:string}
 export interface BankConnectSession {connectToken:string;attemptId:string;expiresAt:string;connectorIds:number[]}
 export interface AuthPort {
+  linkExistingBank?():Promise<void>;
   beginBankConnect?():Promise<BankConnectSession>;
   completeBankConnect?(attemptId:string,itemId:string):Promise<void>;
   seedInitial?(seed:unknown):Promise<unknown>;
@@ -274,6 +275,18 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       const data=await response.json() as BankConnectSession;
       if(typeof data.connectToken!=='string'||!data.connectToken||typeof data.attemptId!=='string'||!/^[-0-9a-f]{36}$/i.test(data.attemptId)||typeof data.expiresAt!=='string'||!(Date.parse(data.expiresAt)>Date.now())||!Array.isArray(data.connectorIds)||!data.connectorIds.length||data.connectorIds.length>1000||data.connectorIds.some(id=>!Number.isSafeInteger(id)||id<=0))throw new Error('Sessão de consentimento inválida.');
       return data;
+    },
+    async linkExistingBank(){
+      if(!generation)throw new Error('O vínculo exige a geração ativa.');
+      await requireBoundOwner();
+      const session=await client.auth.getSession();const token=session.data.session?.access_token;
+      if(session.error||!token||session.data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
+      const query=new URLSearchParams({resource:'connect-existing',generation});
+      const response=await fetch(bankEndpoint+'?'+query,{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({confirmation:'VINCULAR CONEXAO EXISTENTE'}),cache:'no-store',signal:AbortSignal.timeout(40000)});
+      if(response.status===404)throw new Error('Não há solicitação de vínculo pendente. Confira a lista de bancos.');
+      if(!response.ok)throw new Error('Não foi possível conferir o vínculo na Pluggy (HTTP '+response.status+'). Nenhum novo item foi criado.');
+      const data=await response.json() as {connected?:unknown;itemId?:unknown};
+      if(data.connected!==true||typeof data.itemId!=='string')throw new Error('Recibo bancário inválido.');
     },
     async completeBankConnect(attemptId,itemId){
       if(!generation)throw new Error('A conexão exige a geração ativa.');

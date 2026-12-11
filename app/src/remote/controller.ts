@@ -195,6 +195,12 @@ export class RemoteController {
     }
   };
   get canConnectBank(){return !!this.factoryBinding&&!!this.auth.beginBankConnect&&!!this.auth.completeBankConnect;}
+  async linkExistingBank(){
+    const s=this.policy.snapshot;
+    if(!this.canConnectBank||!this.auth.linkExistingBank||!s.onlineVerified||!s.canTransmit||s.recoveryFrozen||this.#disposed)throw new Error('Entre com Google na geração ativa.');
+    await this.auth.linkExistingBank();
+    const n=this.policy.snapshot;if(this.#disposed||n.epoch!==s.epoch||n.userId!==s.userId||!n.onlineVerified||!n.canTransmit)throw new Error('A sessão mudou. Confira a lista de bancos.');
+  }
   async beginBankConnect(){
     const s=this.policy.snapshot;
     if(!this.canConnectBank||!s.onlineVerified||!s.canTransmit||s.recoveryFrozen||this.#disposed)throw new Error('Entre com Google na geração ativa.');

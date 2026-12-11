@@ -18,7 +18,7 @@ function loadWidget():Promise<Constructor>{
  }).catch(error=>{sdk=undefined;throw error;});
  return sdk;
 }
-export function BankConnectPanel({online,controller,onConnected}:{online:boolean;controller:{beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
+export function BankConnectPanel({online,controller,onConnected}:{online:boolean;controller:{linkExistingBank?():Promise<void>;beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState<{attemptId:string;itemId:string}|null>(null);
  const lock=useRef(false),live=useRef(false),widget=useRef<Widget|null>(null),run=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;widget.current?.destroy?.();widget.current=null;};},[]);
@@ -26,6 +26,14 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
   setBusy(true);setError('');lock.current=true;
   try{await controller.completeBankConnect(pair.attemptId,pair.itemId);if(live.current){setPending(null);setNotice('Banco conectado. Escolha a conta e confira as movimentações antes de importar.');onConnected();}}
   catch(e){if(live.current){setPending(pair);setError(e instanceof Error?e.message:'Não foi possível confirmar o vínculo.');}}
+  finally{lock.current=false;if(live.current)setBusy(false);}
+ }
+ async function linkExisting(){
+  if(!online||lock.current||pending||!controller.linkExistingBank)return;
+  if(!window.confirm('Vincular ao NEXO Bank a conexão já autorizada no Dashboard da Pluggy? Nenhum novo consentimento, pagamento ou lançamento será criado.'))return;
+  lock.current=true;setBusy(true);setError('');setNotice('');
+  try{await controller.linkExistingBank();if(live.current){setNotice('Conexão existente vinculada. Confira as contas antes de importar.');onConnected();}}
+  catch(e){if(live.current)setError(e instanceof Error?e.message:'Não foi possível confirmar a conexão existente.');}
   finally{lock.current=false;if(live.current)setBusy(false);}
  }
  async function start(){
@@ -45,5 +53,5 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
    widget.current.init();
   }catch(e){if(live.current){setError(e instanceof Error?e.message:'Não foi possível abrir o consentimento.');setBusy(false);}lock.current=false;}
  }
- return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Conecte pelo MeuPluggy (uso pessoal) ou por um banco Open Finance habilitado. A conexão não importa movimentações automaticamente.</p><a className="text-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Gerenciar autorizações no Meu Pluggy</a></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
+ return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Conecte pelo MeuPluggy (uso pessoal) ou por um banco Open Finance habilitado. A conexão não importa movimentações automaticamente.</p><a className="text-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Gerenciar autorizações no Meu Pluggy</a></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{controller.linkExistingBank?<button type="button" className="button button--secondary" disabled={!online||busy||!!pending} onClick={()=>void linkExisting()}>Vincular conexão já autorizada</button>:null}{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
 }

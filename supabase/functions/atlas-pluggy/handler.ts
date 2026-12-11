@@ -67,7 +67,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
  }
  // The service credential never leaves the edge function. The DB role has
  // execution rights only on the two dedicated connection-registration RPCs.
- function connectRpc(c:Config,secret:string,name:'bank_connect_begin'|'bank_connect_register',body:object){
+ function connectRpc(c:Config,secret:string,name:'bank_connect_begin'|'bank_connect_register'|'bank_external_consent_pending'|'bank_external_consent_register',body:object){
   return request(new URL('/rest/v1/rpc/'+name,c.url),{method:'POST',headers:{Authorization:'Bearer '+secret,apikey:secret,'Content-Type':'application/json','Content-Profile':'api','Accept-Profile':'api'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  }
  const readProducts=['ACCOUNTS','TRANSACTIONS','CREDIT_CARDS'];
@@ -118,7 +118,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    if(!access)return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
    const resource=q.get('resource'),generation=q.get('generation'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
-   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId'],'disconnect-all':[],'connect-start':[],'connect-complete':[]};
+   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId'],'disconnect-all':[],'connect-start':[],'connect-complete':[],'connect-existing':[]};
    if(!resource||!Object.hasOwn(allowed,resource)||[...q.keys()].some(k=>q.getAll(k).length!==1||!['resource',...(resource==='disconnect-all'?[]:['generation']),...allowed[resource]!].includes(k)))return reply(400,{error:'Parâmetros inválidos.'});
    // Freeze is checked on every request, including old clients. No bank reads
    // or refresh may continue while factory reset is prepared or bank access disabled.
@@ -170,7 +170,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
     if(req.method==='GET'&&resource==='session')return reply(200,{authorized:true});
     return reply(403,{error:'Conexões bancárias suspensas.'});
    }
-   if(resource==='connect-start'||resource==='connect-complete'){
+   if(resource==='connect-start'||resource==='connect-complete'||resource==='connect-existing'){
     if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
     // The request-wide CORS allowlist already rejected every external origin.
     // Use the same approved origin policy for all banking actions; do not
@@ -188,6 +188,25 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
     const raw=await req.text();if(raw.length>512)return reply(400,{error:'Solicitação inválida.'});
     let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{error:'Solicitação inválida.'});}
     if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{error:'Solicitação inválida.'});
+    if(resource==='connect-existing'){
+     if(Object.keys(body).length!==1||body.confirmation!=='VINCULAR CONEXAO EXISTENTE')return reply(400,{error:'Confirme o vínculo existente.'});
+     const ticketResponse=await connectRpc(c,secret,'bank_external_consent_pending',{p_owner:c.owner,p_generation:generation});
+     if(!ticketResponse.ok)return reply(503,{error:'Conferência do vínculo indisponível.'});
+     const ticket=await ticketResponse.json() as {ticketId?:unknown;itemId?:unknown}|null;
+     if(ticket===null)return reply(404,{error:'Nenhuma conexão previamente autorizada aguarda vínculo.'});
+     if(!uuid(ticket.ticketId)||!uuid(ticket.itemId))return reply(503,{error:'Solicitação de vínculo inválida.'});
+     const id=ticket.itemId.toLowerCase();
+     const provider=await request('https://api.pluggy.ai/items/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(15000)});
+     if(!provider.ok)return reply(502,{error:'Não foi possível confirmar a conexão na Pluggy.',upstreamStatus:provider.status});
+     const detail=await provider.json() as {id?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;products?:unknown;connector?:ConnectConnector};
+     if(!uuid(detail.id)||detail.id.toLowerCase()!==id||!supportedConnector(detail.connector)||typeof detail.createdAt!=='string'||!Number.isFinite(Date.parse(detail.createdAt))||!Array.isArray(detail.products)||!detail.products.includes('ACCOUNTS'))return reply(403,{error:'Dados do vínculo não correspondem à autorização revisada.'});
+     if(detail.status!=='UPDATED'||detail.executionStatus!=='SUCCESS'||(detail.consentExpiresAt!=null&&(typeof detail.consentExpiresAt!=='string'||!(Date.parse(detail.consentExpiresAt)>now()))))return reply(409,{error:'O item ainda não possui atualização e consentimento válidos.'});
+     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['dashboard-reviewed',c.owner,generation,ticket.ticketId,id,detail.createdAt])));
+     const digest=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+     const saved=await connectRpc(c,secret,'bank_external_consent_register',{p_owner:c.owner,p_generation:generation,p_ticket:ticket.ticketId,p_item:id,p_created_at:detail.createdAt,p_digest:digest});
+     if(!saved.ok||await saved.json()!==true)return reply(409,{error:'O vínculo não foi confirmado. Confira a autorização.'});
+     return reply(200,{connected:true,itemId:id});
+    }
     if(resource==='connect-start'){
      if(Object.keys(body).length!==1||body.confirmation!=='CONECTAR BANCO')return reply(400,{error:'Confirme a nova conexão.'});
      if(c.items.size>=50)return reply(409,{error:'Limite de conexões atingido.'});
