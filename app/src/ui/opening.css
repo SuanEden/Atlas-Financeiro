@@ -54,3 +54,15 @@ img.atlas-opening-mark{object-fit:contain;flex-shrink:0;background:#0E0E10}
 .atlas-opening--inline .atlas-opening-inner{background:var(--surface,var(--nexo-surface-2));border-color:var(--line,var(--nexo-border-soft))}
 .atlas-opening--inline p{color:var(--muted,var(--nexo-text-secondary))}
 @media(prefers-reduced-motion:reduce){.atlas-opening-art{display:none}.atlas-opening-track span{animation:none;width:100%}}
+
+/* Owner standard: no opaque full-screen loading curtain. The card alone is a
+   legible themed surface. Initial/authentication loading never exposes private
+   data; there is no financial workspace mounted before access is verified. */
+.atlas-opening,html[data-atlas-opening-theme="light"] .atlas-opening{background:transparent;backdrop-filter:none;box-shadow:none}
+.atlas-opening-inner{background:var(--surface,var(--nexo-surface-1));border-color:var(--line,var(--nexo-border-soft));color:var(--ink,var(--nexo-text));box-shadow:0 8px 28px #0002}
+.atlas-opening p{color:var(--muted,var(--nexo-text-secondary))}
+html[data-atlas-opening-theme="light"] .atlas-opening:not(.atlas-opening--overlay) .atlas-opening-inner{background:#f4f5ed;border-color:#ccd7c7;color:#18352c}
+html[data-atlas-opening-theme="light"] .atlas-opening:not(.atlas-opening--overlay) p{color:#526659}
+.atlas-opening--overlay{position:fixed;inset:0;z-index:1000;min-height:0;overflow:auto;pointer-events:auto}
+.atlas-opening--overlay .atlas-opening-inner{background:var(--surface,var(--nexo-surface-1));border-color:var(--line,var(--nexo-border-soft));color:var(--ink,var(--nexo-text))}
+html[data-atlas-opening-theme="light"] .atlas-opening--overlay p{color:var(--muted,var(--nexo-text-secondary))}

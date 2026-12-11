@@ -9,6 +9,8 @@ test('abertura exibe GIF da lamparina antes do carregamento e libera a interface
     await expect(opening).toBeVisible();
     await expect(opening).toHaveClass(/atlas-opening/);
     await expect(opening.locator('.atlas-opening-inner')).toBeVisible();
+    await expect(opening).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(opening).toHaveCSS('background-image','none');
     const image=opening.locator('.atlas-opening-art img');
     await expect(image).toHaveAttribute('src',/\/opening-art\.gif$/);
     await expect(image).toBeVisible();
@@ -21,4 +23,15 @@ test('abertura exibe GIF da lamparina antes do carregamento e libera a interface
   }finally{release();}
   await expect(page.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
   await expect(page.locator('#atlas-initial-opening,.atlas-opening')).toHaveCount(0);
+});
+
+test('o carregamento compacto não pinta uma cortina opaca em nenhum tema',async({page})=>{
+ await page.goto('/');
+ await page.evaluate(()=>{const root=document.createElement('section');root.className='app-shell';root.dataset.theme='dark';root.id='synthetic-loading-test';root.innerHTML='<section class="atlas-opening atlas-opening--overlay"><div class="atlas-opening-inner">Carregando</div></section>';document.body.append(root);});
+ const shell=page.locator('#synthetic-loading-test'),overlay=shell.locator('.atlas-opening');
+ for(const theme of ['dark','light']){
+  await shell.evaluate((e,t)=>{e.setAttribute('data-theme',t);document.documentElement.dataset.atlasOpeningTheme=t;},theme);
+  await expect(overlay).toHaveCSS('background-color','rgba(0, 0, 0, 0)');await expect(overlay).toHaveCSS('background-image','none');
+  await expect(overlay.locator('.atlas-opening-inner')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ }
 });

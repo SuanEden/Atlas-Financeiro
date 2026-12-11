@@ -23,3 +23,5 @@
 - Exceções ao padrão somente quando o proprietário solicitar expressamente comportamento diferente (documente o escopo). Registre módulos revisados, alterações compartilhadas e evidências de testes; não declare consistência global sem validar.
 - Carregamento padrão: lamparina compacta, sem telas de acesso ou restauração transitórias. A restauração só aparece após confirmação do estado do servidor; nunca libere gravações antigas ou dispare reset automaticamente.
 - Planejamento, simulação e registros reais permanecem separados. Reutilize as metas e sincronização canônicas em investimentos e planejamento, sem inventar saldos, rentabilidade ou aportes realizados.
+
+- Carregamento compacto: fundo externo totalmente transparente, sem cortina preta, gradiente ou desfoque; somente o cartão da lamparina possui superfície própria. Preserve o conteúdo já autorizado por trás quando disponível, sem revelar dados antes da autenticação nem permitir operações durante bloqueios.
