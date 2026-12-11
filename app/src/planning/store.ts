@@ -31,6 +31,35 @@ export async function readPlanning(ownerId:string,scope?:string):Promise<Financi
   validatePlan(record,ownerId);
   return record;
 }
+/** Receive an existing cloud plan in a pristine generation-scoped browser.
+ * Never send data, re-enable a paused sync, or overwrite a local edit. */
+export async function receiveInitialPlanning(ownerId:string,cloud:PlanningCloudPort,scope:string,current:()=>boolean=()=>true):Promise<FinancialPlan>{
+  if(planningScope(scope)!==scope)throw new Error('Geração inválida.');
+  const db=planningDb(scope);
+  const pristine=(plan:FinancialPlan,state:PlanningCloudBaseline|undefined)=>plan.revision===0&&samePlanContent(plan,emptyPlan(ownerId))&&(!state||(state.cloudRevision===0&&state.base===null));
+  const before=await db.transaction('r',db.documents,db.syncState,async()=>{
+    const plan=(await db.documents.get(ownerId))??emptyPlan(ownerId);
+    validatePlan(plan,ownerId);
+    return {plan,ready:pristine(plan,await db.syncState.get(ownerId))};
+  });
+  if(!before.ready||!current())return before.plan;
+  const remote=await cloud.read();
+  verifyPlanningCloudSnapshot(ownerId,remote);
+  if(!remote.document||!current())return before.plan;
+  const confirmed=remote.document;
+  return db.transaction('rw',db.documents,db.syncState,async()=>{
+    const plan=(await db.documents.get(ownerId))??emptyPlan(ownerId);
+    const state=await db.syncState.get(ownerId);
+    validatePlan(plan,ownerId);
+    if(!current()||!pristine(plan,state))return plan;
+    const next={...confirmed,revision:1};
+    validatePlan(next,ownerId);
+    await db.documents.put(next);
+    await db.syncState.put({ownerId,enabled:state?.enabled??false,cloudRevision:remote.revision,base:confirmed});
+    if(!current())throw new Error('A sessão mudou durante a leitura do Planejamento.');
+    return next;
+  });
+}
 /** Serialize multi-tab updates through one IndexedDB write transaction. */
 export async function mutatePlanning(
   ownerId:string,

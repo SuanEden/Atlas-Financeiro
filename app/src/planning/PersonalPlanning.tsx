@@ -8,7 +8,7 @@ import {
   sharedSummary, type FinancialPlan, type Goal, type PlannedRecurrence, type PlannedObligation,
   type SharedExpense, type ApprovedRule, type AccountPreference, type PlanFrequency, type Importance,
 } from './model';
-import { readPlanning, mutatePlanning, exportPlanning, importPlanning, readPlanningCloudEnabled, setPlanningCloudEnabled, syncPlanningCloud, planningScope } from './store';
+import { readPlanning, mutatePlanning, exportPlanning, importPlanning, readPlanningCloudEnabled, setPlanningCloudEnabled, syncPlanningCloud, planningScope, receiveInitialPlanning } from './store';
 import type { PlanningCloudPort } from './cloud-model';
 import { encryptPlanningBackup, decryptPlanningBackup, isEncryptedPlanningBackup } from './encrypted-backup';
 import {sharedLedgerEvents,sharedLedgerCheck,equalParticipantShares} from './shared-ledger';
@@ -53,12 +53,19 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     let active=true;
     setLoading(true);setPlan(emptyPlan(ownerId));setError('');
     setCloudEnabled(false);setCloudNotice('');setCloudError('');
-    void Promise.all([readPlanning(ownerId,scope),readPlanningCloudEnabled(ownerId,scope)])
+    const initial=async()=>{
+      if(scope&&cloud&&navigator.onLine!==false){
+        try{return await receiveInitialPlanning(ownerId,cloud,scope,()=>active);}
+        catch(reason){if(active)setCloudError(reason instanceof Error?reason.message:'Não foi possível receber o planejamento da nuvem.');}
+      }
+      return readPlanning(ownerId,scope);
+    };
+    void Promise.all([initial(),readPlanningCloudEnabled(ownerId,scope)])
       .then(([next,enabled])=>{if(active){setPlan(next);setCloudEnabled(enabled);}})
       .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:'Erro ao abrir planejamento.');})
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[ownerId,scope]);
+  },[ownerId,scope,cloud]);
   async function synchronize(force=false){
     if(!cloud||(!cloudEnabled&&!force))return;
     if(syncPromise.current)return syncPromise.current;
@@ -200,6 +207,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       <button type="button" className="button button--secondary" disabled={busy||loading} onClick={download}>Exportar sem senha</button>
     </div>
     </details>
+    {scope&&cloudError?<p className="form-error" role="alert">{cloudError} Confira a conexão e as opções de sincronização acima.</p>:null}
     {error?<p className="form-error" role="alert">{error}</p>:null}
     {notice?<p role="status">{notice}</p>:null}
     {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">

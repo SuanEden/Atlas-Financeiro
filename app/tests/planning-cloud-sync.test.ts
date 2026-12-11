@@ -9,7 +9,7 @@ import {
 } from '../src/planning/cloud-model';
 import {
   readPlanning, mutatePlanning, readPlanningCloudEnabled,
-  setPlanningCloudEnabled, syncPlanningCloud,
+  setPlanningCloudEnabled, syncPlanningCloud, receiveInitialPlanning,
 } from '../src/planning/store';
 
 const owner='owner-planning-cloud-tests';
@@ -37,6 +37,39 @@ function server(initial:PlanningCloudSnapshot={revision:0,document:null}) {
       current={revision:current.revision+1,document:structuredClone(document)};
     }};
 }
+describe('recebimento inicial em geração ativa',()=>{
+  const scope='factory-4a3cd53d-0b77-4d56-b781-63c92a84bc24.test';
+  it('recebe metas na cópia vazia sem gravar na nuvem nem ativar envio',async()=>{
+    const id=owner+'-factory-receive',document={...emptyPlan(id),revision:1,goals:[goal('remote')]};
+    const cloud=server({revision:1,document});
+    const result=await receiveInitialPlanning(id,cloud.port,scope);
+    expect(result.goals).toEqual(document.goals);
+    expect((await readPlanning(id,scope)).goals).toEqual(document.goals);
+    expect((await readPlanning(id)).goals).toEqual([]);
+    expect(await readPlanningCloudEnabled(id,scope)).toBe(false);
+    expect(cloud.getWrites()).toBe(0);
+    await setPlanningCloudEnabled(id,true,scope);
+    await syncPlanningCloud(id,cloud.port,scope);
+    expect(cloud.getWrites()).toBe(0);
+  });
+  it('não sobrescreve uma edição local feita durante a leitura',async()=>{
+    const id=owner+'-factory-race',document={...emptyPlan(id),revision:1,goals:[goal('remote')]};
+    const cloud=server({revision:1,document});
+    const port:PlanningCloudPort={...cloud.port,read:async()=>{
+      await mutatePlanning(id,p=>({...p,revision:p.revision+1,goals:[goal('local')]}),scope);
+      return cloud.port.read();
+    }};
+    const result=await receiveInitialPlanning(id,port,scope);
+    expect(result.goals.map(g=>g.id)).toEqual(['local']);
+    expect(cloud.getWrites()).toBe(0);
+  });
+  it('recusa documento de outro titular e preserva a base local',async()=>{
+    const id=owner+'-factory-other';
+    const cloud=server({revision:1,document:{...emptyPlan(owner),revision:1,goals:[goal('foreign')]}});
+    await expect(receiveInitialPlanning(id,cloud.port,scope)).rejects.toThrow();
+    expect((await readPlanning(id,scope)).goals).toEqual([]);
+  });
+});
 describe('sincronização independente do Planejamento',()=>{
   it('integra metas novas de dois dispositivos que editaram registros diferentes',()=>{
     const base=withGoals(goal('a'));

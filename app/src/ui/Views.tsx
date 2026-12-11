@@ -13,6 +13,7 @@ import {SmartPeriodPicker} from './SmartPeriodPicker';
 import {dateInPeriod,periodLabel,presetPeriod} from './smart-period';
 import type {DatePeriod} from '../domain';
 import {PersonalPlanning,type PersonalPlanningTab} from '../planning/PersonalPlanning';
+import {PlanningRegistrySummary} from '../planning/PlanningRegistrySummary';
 import type {PlanningCloudPort} from '../planning/cloud-model';
 import {financialActions} from '../application/nexos-actions';
 import type {AuxiliarySnapshotSyncView} from './use-auxiliary-sync';
@@ -637,6 +638,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
     <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
+    {tab==='overview'?<PlanningRegistrySummary ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
     {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/>
