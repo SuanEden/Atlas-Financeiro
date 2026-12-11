@@ -53,6 +53,12 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
    expect(metrics.above).toBe(true);expect(Math.abs(metrics.searchWidth-metrics.controlsWidth)).toBeLessThan(2);
    expect(metrics.outside).toBe(false);expect(metrics.overflow).toBe(false);
   }
+  const actionMetrics=await purchase.evaluate(el=>{
+    const row=el.getBoundingClientRect(),buttons=[...el.querySelectorAll('.history-actions button')].map(b=>b.getBoundingClientRect());
+    return {inside:buttons.every(r=>r.left>=row.left-1&&r.right<=row.right+1),actionDisplay:getComputedStyle(el.querySelector('.history-actions')!).display};
+  });
+  expect(actionMetrics.inside).toBe(true);expect(actionMetrics.actionDisplay).toBe('grid');
+  if(!mobile){await purchase.hover();await expect(purchase.locator('.movement-row')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');}
   await info.attach('filtros-'+theme,{body:await panel.screenshot({animations:'disabled'}),contentType:'image/png'});
   if(theme==='dark')await page.getByRole('button',{name:'Usar tema claro'}).click();
  }
