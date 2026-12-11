@@ -90,6 +90,16 @@ it('exclui dados sintéticos de um proprietário, conserva outra conta e nunca r
  await expect(applyNew(owner,generation,oldEmpty)).rejects.toThrow(/RESET_BOOTSTRAP_FORBIDDEN/);
  await expect(s.apply(owner,command)).rejects.toThrow(/RECOVERY_WRITE_FROZEN/);
  expect((await applyNew(owner,generation,command)).rows[0]!.r.revision).toBe('2');
+ const category=(await s.db.query<{id:string}>('select id from atlas_private.categories where user_id=$1 and name=$2',[owner,'Nova geração'])).rows[0]!.id;
+ const budgetId=crypto.randomUUID();
+ const appendBudget=(user:string,g:string|null,id:string,amount:number)=>s.asUser(user,()=>s.db.query<{r:{id:string;limitCents:string}[]}>('select api.i4_budget_append($1,$2,$3,$4::date,$5,null) r',[g,id,category,'2026-12-01',amount]));
+ await expect(s.asUser(owner,()=>s.db.query("select api.budget_append($1,$2,'2026-12-01',10000,null)",[budgetId,category]))).rejects.toThrow(/Write disabled/);
+ await expect(appendBudget(other,generation,budgetId,10000)).rejects.toThrow(/RESET_GENERATION_NOT_ACTIVE/);
+ await expect(appendBudget(owner,crypto.randomUUID(),budgetId,10000)).rejects.toThrow(/RESET_GENERATION_NOT_ACTIVE/);
+ const budget=(await appendBudget(owner,generation,budgetId,10000)).rows[0]!.r;
+ expect(budget).toHaveLength(1);expect(budget[0]).toMatchObject({id:budgetId,limitCents:'10000'});
+ expect((await appendBudget(owner,generation,budgetId,10000)).rows[0]!.r).toEqual(budget);
+ await expect(appendBudget(owner,generation,crypto.randomUUID(),20000)).rejects.toThrow(/Budget changed/);
  const plan=emptyPlan(owner);
  await s.asUser(owner,()=>s.db.query('select api.i4_planning_compare_swap($1,0,$2::jsonb)',[generation,JSON.stringify(plan)]));
  await expect(s.asUser(owner,()=>s.db.query('select api.planning_compare_swap(1,$1::jsonb)',[JSON.stringify({...plan,revision:2})]))).rejects.toThrow(/RECOVERY_WRITE_FROZEN/);
