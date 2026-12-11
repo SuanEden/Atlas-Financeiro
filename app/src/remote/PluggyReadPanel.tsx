@@ -1,3 +1,5 @@
+import {BankConnectPanel} from './BankConnectPanel';
+import type {BankConnectSession} from '../auth/supabase-adapter';
 import {eligibleBankAccounts} from '../application/bank-destination';
 import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
@@ -11,7 +13,7 @@ import type { CommandContext, LocalCommand } from '../application';
 import type { LocalFinancialState } from '../domain';
 import { classifyBankImportCandidates, commitBankImportPreview, previewLinkedBankAccount, type BankImportPreflight, type BankImportPreview, type BankLink } from './bank-auto-import';
 
-type BankReader = { readBank(resource:'connections'|'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> };
+type BankReader = { canConnectBank?:boolean;beginBankConnect?:()=>Promise<BankConnectSession>;completeBankConnect?:(attemptId:string,itemId:string)=>Promise<void>;readBank(resource:'connections'|'item'|'accounts'|'transactions',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> };
 export type CloudBankImport = {
   accounts: LocalFinancialState['accounts'];
   readState: () => Promise<LocalFinancialState>;
@@ -184,6 +186,7 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
       <span className={item?'is-done':''}>1. Banco</span><span className={selected?'is-done':''}>2. Conta</span><span className={review?'is-done':''}>3. Conferência</span><span>4. Importação</span>
     </div>
     {importTarget&&autoLinks.length>0?<section className="bank-import-match-review"><h3>Importação automática autorizada neste navegador</h3>{autoLinks.map(link=><div className="bank-import-match" key={link.pluggyAccountId}><strong>{banks.find(b=>b.id===link.itemId)?.name??'Conexão vinculada'} · {importTarget.accounts.find(a=>a.id===link.atlasAccountId)?.name??'Conta indisponível'}</strong><small>Somente movimentações após {link.activatedOn}</small><button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>deactivateAutomatic(link.pluggyAccountId)}>Desativar importação automática</button></div>)}</section>:null}
+    {controller.canConnectBank&&controller.beginBankConnect&&controller.completeBankConnect?<BankConnectPanel online={online&&!!importTarget?.canTransmit} controller={controller as Required<Pick<BankReader,'beginBankConnect'|'completeBankConnect'>>} onConnected={()=>setConnectionCheck(n=>n+1)}/>:null}
     <section className="bank-import-match-review" aria-label="Homologação bancária em leitura"><h3>Conferência das conexões</h3><p className="form-note">Verifica a situação de cada conexão autorizada e se a lista de contas responde. Não atualiza bancos, importa transações nem registra valores.</p><button type="button" className="button button--secondary" disabled={!online||!!busy||probing||connectionLoading||!!connectionError||!banks.length} onClick={()=>void probeConnections()}>Testar conexões em leitura</button>{probing?<p role="status">Verificando conexões…</p>:null}{probes.map((p,i)=><p key={i}><strong>{p.name}</strong> — {p.state==='consulted'?'Consulta respondida: '+p.accounts+' conta(s)':p.state==='authorization_required'?'Nova autorização necessária':'Consulta não confirmada'}</p>)}<p className="form-note">Uma consulta respondida não comprova importação, sincronização entre dispositivos ou autorização de atualização.</p></section>
     <h3>Escolha o banco</h3>
     {!online?<p>Entre online para consultar as conexões autorizadas.</p>:connectionLoading?<p role="status">Consultando conexões autorizadas…</p>:connectionError?<p role="alert">{connectionError} <button type="button" className="button button--secondary" disabled={!!busy} onClick={()=>setConnectionCheck(n=>n+1)}>Tentar novamente</button></p>:banks.length===0?<p>Nenhuma conexão retornada pelo gateway.</p>:null}

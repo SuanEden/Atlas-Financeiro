@@ -194,6 +194,20 @@ export class RemoteController {
       return result;
     }
   };
+  get canConnectBank(){return !!this.factoryBinding&&!!this.auth.beginBankConnect&&!!this.auth.completeBankConnect;}
+  async beginBankConnect(){
+    const s=this.policy.snapshot;
+    if(!this.canConnectBank||!s.onlineVerified||!s.canTransmit||s.recoveryFrozen||this.#disposed)throw new Error('Entre com Google na geração ativa.');
+    const result=await this.auth.beginBankConnect!();
+    const n=this.policy.snapshot;if(this.#disposed||n.epoch!==s.epoch||n.userId!==s.userId||!n.onlineVerified||!n.canTransmit)throw new Error('A sessão mudou.');
+    return result;
+  }
+  async completeBankConnect(attemptId:string,itemId:string){
+    const s=this.policy.snapshot;
+    if(!this.canConnectBank||!s.onlineVerified||!s.canTransmit||s.recoveryFrozen||this.#disposed)throw new Error('Entre com Google na geração ativa.');
+    await this.auth.completeBankConnect!(attemptId,itemId);
+    const n=this.policy.snapshot;if(this.#disposed||n.epoch!==s.epoch||n.userId!==s.userId||!n.onlineVerified||!n.canTransmit)throw new Error('A sessão mudou. Confira a lista de bancos.');
+  }
   async readBills(accountId:string,page:number){return this.readBank('bills',accountId,String(page));}
   async readBank(resource:'connections'|'item'|'accounts'|'transactions'|'bills',id?:string,after?:string,dateFrom?:string,continuation?:string):Promise<unknown> {
     if(!this.policy.snapshot.onlineVerified||this.policy.snapshot.recoveryFrozen||!this.auth.readBank) throw new Error('A sessão bancária não está autorizada.');

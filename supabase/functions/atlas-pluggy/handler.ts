@@ -65,6 +65,12 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
  function rpc(c:Config,token:string,name:'i3_readiness'|'pluggy_claim_refresh'|'i4_bank_connections'|'i4_bank_claim_refresh',body:object){
   return request(new URL('/rest/v1/rpc/'+name,c.url),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:c.publishable,'Content-Type':'application/json','Content-Profile':'api','Accept-Profile':'api'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  }
+ // The service credential never leaves the edge function. The DB role has
+ // execution rights only on the two dedicated connection-registration RPCs.
+ function connectRpc(c:Config,secret:string,name:'bank_connect_begin'|'bank_connect_register',body:object){
+  return request(new URL('/rest/v1/rpc/'+name,c.url),{method:'POST',headers:{Authorization:'Bearer '+secret,apikey:secret,'Content-Type':'application/json','Content-Profile':'api','Accept-Profile':'api'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ }
+ const readProducts=['ACCOUNTS','TRANSACTIONS','CREDIT_CARDS'];
  async function authorized(c:Config,token:string){
   const r=await request(new URL('/auth/v1/user',c.url),{headers:{Authorization:'Bearer '+token,apikey:c.publishable},signal:AbortSignal.timeout(10000)});
   if(!r.ok)return null;
@@ -99,7 +105,7 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    if(!access)return reply(403,{error:'Acesso não autorizado.'});
    const q=new URL(req.url).searchParams;
    const resource=q.get('resource'),generation=q.get('generation'),item=q.get('itemId'),account=q.get('accountId'),after=q.get('after'),next=q.get('next'),dateFrom=q.get('dateFrom');
-   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId'],'disconnect-all':[]};
+   const allowed:Record<string,string[]>={session:[],connections:[],item:['itemId'],accounts:['itemId'],balance:['accountId'],bills:['accountId','after'],transactions:['accountId','after','next','dateFrom'],refresh:['itemId'],'disconnect-all':[],'connect-start':[],'connect-complete':[]};
    if(!resource||!Object.hasOwn(allowed,resource)||[...q.keys()].some(k=>q.getAll(k).length!==1||!['resource',...(resource==='disconnect-all'?[]:['generation']),...allowed[resource]!].includes(k)))return reply(400,{error:'Parâmetros inválidos.'});
    // Freeze is checked on every request, including old clients. No bank reads
    // or refresh may continue while factory reset is prepared or bank access disabled.
@@ -142,12 +148,59 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
     const ids:unknown=await grant.json();
     if(!Array.isArray(ids)||ids.length>50||ids.some(id=>!uuid(id))||new Set(ids.map(id=>String(id).toLowerCase())).size!==ids.length)return reply(503,{error:'Autorizações bancárias indisponíveis.'});
     const permitted=new Set(ids.map(id=>String(id).toLowerCase()));
-    const connections=c.connections.filter(row=>permitted.has(row.id));
-    c={...c,connections,items:new Set(connections.map(row=>row.id))};
+    // Active-generation grants are the authoritative inventory. Legacy static
+    // IDs are still used only for the old-generation revocation workflow.
+    const connections=[...permitted].map((id,i)=>c!.connections.find(row=>row.id===id)??{id,name:'Conexão '+(i+1)});
+    c={...c,connections,items:permitted};
    }else if(access.frozen||access.bankDisabled){
     if(req.method==='GET'&&resource==='connections')return reply(200,{results:[]});
     if(req.method==='GET'&&resource==='session')return reply(200,{authorized:true});
     return reply(403,{error:'Conexões bancárias suspensas.'});
+   }
+   if(resource==='connect-start'||resource==='connect-complete'){
+    if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
+    if(from!==origin||!generation||!access.frozen||!access.bankDisabled||access.factoryResetPending)return reply(403,{error:'Nova conexão exige a geração ativa no NEXO Bank.'});
+    // Check the credential before issuing a Connect Token; no elevated key is
+    // included in any reply, callback, client state or provider request.
+    const secret=env('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+    if(!secret)return reply(503,{error:'Registro seguro de novas conexões indisponível.'});
+    if(req.headers.get('Content-Type')?.split(';')[0]?.trim()!=='application/json')return reply(400,{error:'Solicitação inválida.'});
+    const raw=await req.text();if(raw.length>512)return reply(400,{error:'Solicitação inválida.'});
+    let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{error:'Solicitação inválida.'});}
+    if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{error:'Solicitação inválida.'});
+    if(resource==='connect-start'){
+     if(Object.keys(body).length!==1||body.confirmation!=='CONECTAR BANCO')return reply(400,{error:'Confirme a nova conexão.'});
+     if(c.items.size>=50)return reply(409,{error:'Limite de conexões atingido.'});
+     const attempt=await connectRpc(c,secret,'bank_connect_begin',{p_owner:c.owner,p_generation:generation});
+     if(!attempt.ok)return reply(attempt.status===400?429:403,{error:'Nova sessão de consentimento indisponível. Aguarde antes de tentar novamente.'});
+     const a=await attempt.json() as {attemptId?:unknown;expiresAt?:unknown};
+     if(!uuid(a.attemptId)||typeof a.expiresAt!=='string'||!Number.isFinite(Date.parse(a.expiresAt)))return reply(503,{error:'Sessão de consentimento inválida.'});
+     const apiKey=await key(c);
+     const list=await request('https://api.pluggy.ai/connectors?isOpenFinance=true&sandbox=false&countries=BR',{headers:{'X-API-KEY':apiKey},signal:AbortSignal.timeout(15000)});
+     if(!list.ok)return reply(502,{error:'Não foi possível consultar bancos disponíveis.',upstreamStatus:list.status});
+     const available=await list.json() as {results?:unknown;totalPages?:unknown};
+     if(!Array.isArray(available.results)||available.results.length>1000||available.totalPages!==1)return reply(503,{error:'Lista de instituições não confirmada.'});
+     const connectorIds=[...new Set(available.results.filter(row=>row&&row.isOpenFinance===true&&row.isSandbox===false&&row.country==='BR'&&['PERSONAL_BANK','BUSINESS_BANK'].includes(row.type)&&Number.isSafeInteger(row.id)&&row.id>0).map(row=>row.id as number))];
+     if(!connectorIds.length)return reply(503,{error:'Nenhum banco Open Finance está disponível nesta aplicação.'});
+     const created=await request('https://api.pluggy.ai/connect_token',{method:'POST',headers:{'X-API-KEY':apiKey,'Content-Type':'application/json'},body:JSON.stringify({options:{clientUserId:'nexo-'+a.attemptId,avoidDuplicates:true,products:readProducts}}),signal:AbortSignal.timeout(15000)});
+     if(!created.ok)return reply(502,{error:'A Pluggy não liberou a conexão.',upstreamStatus:created.status});
+     const result=await created.json() as {accessToken?:unknown};
+     if(typeof result.accessToken!=='string'||!result.accessToken||result.accessToken.length>16384)return reply(503,{error:'Token de consentimento inválido.'});
+     return reply(200,{connectToken:result.accessToken,attemptId:a.attemptId,expiresAt:a.expiresAt,connectorIds});
+    }
+    if(Object.keys(body).length!==2||!uuid(body.attemptId)||!uuid(body.itemId))return reply(400,{error:'Identificador de consentimento inválido.'});
+    const id=body.itemId.toLowerCase(),attempt=body.attemptId.toLowerCase();
+    const result=await request('https://api.pluggy.ai/items/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(15000)});
+    if(!result.ok)return reply(502,{error:'O provedor ainda não confirmou a conexão.',upstreamStatus:result.status});
+    const detail=await result.json() as {id?:unknown;clientUserId?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;connector?:{isOpenFinance?:unknown;isSandbox?:unknown;country?:unknown;type?:unknown}};
+    if(!uuid(detail.id)||detail.id.toLowerCase()!==id||detail.clientUserId!=='nexo-'+attempt||detail.connector?.isOpenFinance!==true||detail.connector.isSandbox!==false||detail.connector.country!=='BR'||!['PERSONAL_BANK','BUSINESS_BANK'].includes(String(detail.connector.type))||typeof detail.createdAt!=='string'||!Number.isFinite(Date.parse(detail.createdAt)))return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
+    if(detail.status!=='UPDATED'||detail.executionStatus!=='SUCCESS'||(detail.consentExpiresAt!=null&&(typeof detail.consentExpiresAt!=='string'||!(Date.parse(detail.consentExpiresAt)>now()))))return reply(409,{error:'Consentimento ainda não confirmado. Confira novamente sem criar outro vínculo.'});
+    // Stable evidence digest, not a claim from the browser.
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([c.owner,generation,attempt,id,detail.createdAt])));
+    const digest=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    const saved=await connectRpc(c,secret,'bank_connect_register',{p_owner:c.owner,p_generation:generation,p_attempt:attempt,p_item:id,p_created_at:detail.createdAt,p_digest:digest});
+    if(!saved.ok||await saved.json()!==true)return reply(409,{error:'O vínculo não foi registrado. Confira a autorização antes de tentar novamente.'});
+    return reply(200,{connected:true,itemId:id});
    }
    if(req.method==='POST'){
     if(resource!=='refresh'||!uuid(item)||!c.items.has(item.toLowerCase()))return reply(403,{error:'Atualização não autorizada.'});

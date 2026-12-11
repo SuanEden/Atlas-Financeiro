@@ -15,7 +15,10 @@ import {validatePlan,type FinancialPlan} from '../planning/model';
 export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:boolean; financialSchemaVersion?:number; recoveryFrozen?:boolean; stagedFactoryGeneration?:string|null; activeFactoryGeneration?:string }
 export interface FactoryGenerationStatus {generation:string|null;active:boolean;writesEnabled:boolean}
 export interface FactoryGenerationBinding {owner:string;generation:string}
+export interface BankConnectSession {connectToken:string;attemptId:string;expiresAt:string;connectorIds:number[]}
 export interface AuthPort {
+  beginBankConnect?():Promise<BankConnectSession>;
+  completeBankConnect?(attemptId:string,itemId:string):Promise<void>;
   seedInitial?(seed:unknown):Promise<unknown>;
   disconnectFactoryBanks?(owner:string):Promise<{disconnected:true;verified:number;total:number}>;
   readResetIntent?():Promise<ResetIntentStatus>;
@@ -249,6 +252,29 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
         throw new Error('Consulta bancária indisponível (HTTP '+response.status+(upstream?' / Pluggy '+upstream:'')+').');
       }
       return response.json();
+    },
+    async beginBankConnect(){
+      if(!generation)throw new Error('A conexão exige a geração ativa.');
+      await requireBoundOwner();
+      const session=await client.auth.getSession();const token=session.data.session?.access_token;
+      if(session.error||!token||session.data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
+      const query=new URLSearchParams({resource:'connect-start',generation});
+      const response=await fetch(bankEndpoint+'?'+query,{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({confirmation:'CONECTAR BANCO'}),cache:'no-store',signal:AbortSignal.timeout(60000)});
+      if(!response.ok)throw new Error('Não foi possível iniciar o consentimento (HTTP '+response.status+'). Confira a sessão e tente novamente.');
+      const data=await response.json() as BankConnectSession;
+      if(typeof data.connectToken!=='string'||!data.connectToken||typeof data.attemptId!=='string'||!/^[-0-9a-f]{36}$/i.test(data.attemptId)||typeof data.expiresAt!=='string'||!(Date.parse(data.expiresAt)>Date.now())||!Array.isArray(data.connectorIds)||!data.connectorIds.length||data.connectorIds.length>1000||data.connectorIds.some(id=>!Number.isSafeInteger(id)||id<=0))throw new Error('Sessão de consentimento inválida.');
+      return data;
+    },
+    async completeBankConnect(attemptId,itemId){
+      if(!generation)throw new Error('A conexão exige a geração ativa.');
+      await requireBoundOwner();
+      const session=await client.auth.getSession();const token=session.data.session?.access_token;
+      if(session.error||!token||session.data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
+      const query=new URLSearchParams({resource:'connect-complete',generation});
+      const response=await fetch(bankEndpoint+'?'+query,{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({attemptId,itemId}),cache:'no-store',signal:AbortSignal.timeout(40000)});
+      if(!response.ok)throw new Error('Vínculo não confirmado (HTTP '+response.status+'). Confira novamente sem iniciar outra conexão.');
+      const data=await response.json() as {connected?:unknown;itemId?:unknown};
+      if(data.connected!==true||data.itemId!==itemId.toLowerCase())throw new Error('Recibo bancário inválido.');
     },
     async disconnectFactoryBanks(owner){
       if(generation)throw new Error('Desconexão restrita à recuperação da base anterior.');

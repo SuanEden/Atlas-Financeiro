@@ -1,0 +1,49 @@
+import {useEffect,useRef,useState} from 'react';
+import type {BankConnectSession} from '../auth/supabase-adapter';
+type ConnectOptions={connectToken:string;includeSandbox:boolean;connectorIds:number[];products:string[];language:string;onSuccess:(value:{item?:{id?:string}})=>void;onError:()=>void;onClose:()=>void};
+type Widget={init():void;destroy?:()=>void};
+type Constructor=new(options:ConnectOptions)=>Widget;
+let sdk:Promise<Constructor>|undefined;
+function loadWidget():Promise<Constructor>{
+ const w=window as Window&{PluggyConnect?:Constructor};
+ if(w.PluggyConnect)return Promise.resolve(w.PluggyConnect);
+ if(!sdk)sdk=new Promise<Constructor>((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.pluggy.ai/pluggy-connect/v2.8.2/pluggy-connect.js';
+  script.async=true;script.referrerPolicy='no-referrer';
+  const timeout=window.setTimeout(()=>{script.remove();reject(new Error('O carregamento da Pluggy demorou demais.'));},20000);
+  script.onload=()=>{clearTimeout(timeout);if(w.PluggyConnect)resolve(w.PluggyConnect);else{script.remove();reject(new Error('Widget da Pluggy indisponível.'));}};
+  script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Não foi possível carregar o widget oficial.'));};
+  document.head.appendChild(script);
+ }).catch(error=>{sdk=undefined;throw error;});
+ return sdk;
+}
+export function BankConnectPanel({online,controller,onConnected}:{online:boolean;controller:{beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState<{attemptId:string;itemId:string}|null>(null);
+ const lock=useRef(false),live=useRef(false),widget=useRef<Widget|null>(null);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;widget.current?.destroy?.();widget.current=null;};},[]);
+ async function confirm(pair:{attemptId:string;itemId:string}){
+  setBusy(true);setError('');lock.current=true;
+  try{await controller.completeBankConnect(pair.attemptId,pair.itemId);if(live.current){setPending(null);setNotice('Banco conectado. Escolha a conta e confira as movimentações antes de importar.');onConnected();}}
+  catch(e){if(live.current){setPending(pair);setError(e instanceof Error?e.message:'Não foi possível confirmar o vínculo.');}}
+  finally{lock.current=false;if(live.current)setBusy(false);}
+ }
+ async function start(){
+  if(!online||lock.current||pending)return;
+  if(!window.confirm('Conectar um novo banco via Pluggy Open Finance? Você autorizará a leitura de contas, cartões e transações. Nenhum pagamento ou lançamento no NEXO Bank será criado por esta ação.'))return;
+  lock.current=true;setBusy(true);setError('');setNotice('');
+  try{
+   const Widget=await loadWidget();
+   if(!live.current)return;
+   const session=await controller.beginBankConnect();
+   if(!live.current)return;
+   let completing=false;
+   const end=()=>{if(completing)return;lock.current=false;if(live.current)setBusy(false);};
+   widget.current=new Widget({connectToken:session.connectToken,includeSandbox:false,connectorIds:session.connectorIds,products:['ACCOUNTS','TRANSACTIONS','CREDIT_CARDS'],language:'pt',
+    onSuccess:value=>{if(!live.current||completing)return;const itemId=value.item?.id;if(typeof itemId!=='string'||!/^[-0-9a-f]{36}$/i.test(itemId)){setError('A Pluggy não retornou um identificador válido.');end();return;}completing=true;const pair={attemptId:session.attemptId,itemId};setPending(pair);void confirm(pair);},
+    onError:()=>{if(live.current&&!completing)setError('A Pluggy não confirmou a conexão. Confira a autorização na instituição.');end();},onClose:end});
+   widget.current.init();
+  }catch(e){if(live.current){setError(e instanceof Error?e.message:'Não foi possível abrir o consentimento.');setBusy(false);}lock.current=false;}
+ }
+ return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Autorize uma instituição pelo Open Finance. A conexão não importa movimentações automaticamente.</p></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
+}
