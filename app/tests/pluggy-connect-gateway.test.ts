@@ -3,7 +3,7 @@ import {createPluggyHandler} from '../../supabase/functions/atlas-pluggy/handler
 const owner='11111111-1111-4111-8111-111111111111',old='22222222-2222-4222-8222-222222222222',fresh='33333333-3333-4333-8333-333333333333',generation='44444444-4444-4444-8444-444444444444',attempt='55555555-5555-4555-8555-555555555555';
 const env:Record<string,string>={ATLAS_PLUGGY_OWNER_ID:owner,ATLAS_PLUGGY_ITEM_IDS:old,SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_synthetic',PLUGGY_CLIENT_ID:'synthetic-client',PLUGGY_CLIENT_SECRET:'synthetic-secret',SUPABASE_SERVICE_ROLE_KEY:'synthetic-service'};
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}});
-function setup(opts:{wrongOwner?:boolean;wrongGeneration?:boolean;missingService?:boolean;wrongReference?:boolean;sandbox?:boolean;pending?:boolean;extraProduct?:boolean;registerDenied?:boolean}={}){
+function setup(opts:{wrongOwner?:boolean;wrongGeneration?:boolean;missingService?:boolean;wrongReference?:boolean;sandbox?:boolean;pending?:boolean;extraProduct?:boolean;registerDenied?:boolean;personalOnly?:boolean;noEligible?:boolean;listUnavailable?:boolean}={}){
  const calls:{url:URL;method:string;headers:Headers;body:unknown}[]=[];let grants:string[]=[];
  const fetcher=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=new URL(input instanceof Request?input.url:input.toString()),method=init?.method??'GET',headers=new Headers(init?.headers),body=init?.body?JSON.parse(String(init.body)):undefined;calls.push({url,method,headers,body});
@@ -14,9 +14,14 @@ function setup(opts:{wrongOwner?:boolean;wrongGeneration?:boolean;missingService
   if(url.pathname.endsWith('/bank_connect_register')){if(opts.registerDenied)return json({},403);grants=[body.p_item];return json(true);}
   if(url.hostname==='api.pluggy.ai'){
    if(url.pathname==='/auth')return json({apiKey:'synthetic-provider-key'});
-   if(url.pathname==='/connectors')return json({totalPages:1,results:[{id:601,country:'BR',type:'PERSONAL_BANK',isOpenFinance:true,isSandbox:false},{id:602,country:'BR',type:'PERSONAL_BANK',isOpenFinance:true,isSandbox:true},{id:603,country:'BR',type:'PERSONAL_BANK',isOpenFinance:false,isSandbox:false}]});
+   if(url.pathname==='/connectors'){
+    if(opts.listUnavailable)return json({},503);
+    if(opts.noEligible)return json({totalPages:0,results:[]});
+    if(opts.personalOnly)return json({totalPages:2,results:[{id:200,name:'MeuPluggy',country:'BR',type:'PERSONAL_BANK',isOpenFinance:false,isSandbox:false},{id:201,name:'Direct bank',country:'BR',type:'PERSONAL_BANK',isOpenFinance:false,isSandbox:false}]});
+    return json({totalPages:1,results:[{id:601,country:'BR',type:'PERSONAL_BANK',isOpenFinance:true,isSandbox:false},{id:602,country:'BR',type:'PERSONAL_BANK',isOpenFinance:true,isSandbox:true},{id:603,country:'BR',type:'PERSONAL_BANK',isOpenFinance:false,isSandbox:false}]});
+   }
    if(url.pathname==='/connect_token')return json({accessToken:'synthetic-connect-token'});
-   if(url.pathname==='/items/'+fresh)return json({id:fresh,clientUserId:opts.wrongReference?'foreign':'nexo-'+attempt,createdAt:'2026-12-11T15:01:00Z',status:opts.pending?'UPDATING':'UPDATED',executionStatus:'SUCCESS',products:opts.extraProduct?['ACCOUNTS','PAYMENT_DATA']:['ACCOUNTS','TRANSACTIONS'],connector:{isOpenFinance:true,isSandbox:!!opts.sandbox,country:'BR',type:'PERSONAL_BANK'}});
+   if(url.pathname==='/items/'+fresh)return json({id:fresh,clientUserId:opts.wrongReference?'foreign':'nexo-'+attempt,createdAt:'2026-12-11T15:01:00Z',status:opts.pending?'UPDATING':'UPDATED',executionStatus:'SUCCESS',products:opts.extraProduct?['ACCOUNTS','PAYMENT_DATA']:['ACCOUNTS','TRANSACTIONS'],connector:{id:opts.personalOnly?200:601,name:opts.personalOnly?'MeuPluggy':'Banco OF',isOpenFinance:!opts.personalOnly,isSandbox:!!opts.sandbox,country:'BR',type:'PERSONAL_BANK'}});
    if(url.pathname==='/items/'+old)return json({},404);
   }
   throw new Error('Unexpected request '+url.pathname);
@@ -71,6 +76,22 @@ describe('novo consentimento bancário',()=>{
   expect((registration.body as {p_digest:string}).p_digest).toMatch(/^[a-f0-9]{64}$/);
   expect(await (await s.call('connections')).json()).toEqual({results:[{id:fresh,name:'Conexão 1'}]});
   expect(s.calls.some(c=>c.method==='DELETE'||c.method==='PATCH'||c.url.pathname==='/v2/transactions')).toBe(false);
+ });
+ it('permite MeuPluggy de uso pessoal e não confunde outros conectores diretos',async()=>{
+  const s=setup({personalOnly:true});
+  const response=await s.call('connect-start',{confirmation:'CONECTAR BANCO'});
+  expect(response.status).toBe(200);expect(await response.json()).toMatchObject({connectorIds:[200]});
+  const query=s.calls.find(c=>c.url.pathname==='/connectors')!.url.searchParams;
+  expect(query.has('isOpenFinance')).toBe(false);expect(query.get('sandbox')).toBe('false');
+  expect((await s.call('connect-complete',{attemptId:attempt,itemId:fresh})).status).toBe(200);
+ });
+ it('distingue ausência de conectores de indisponibilidade do provedor',async()=>{
+  const none=setup({noEligible:true}),missing=setup({listUnavailable:true});
+  const a=await none.call('connect-start',{confirmation:'CONECTAR BANCO'});
+  expect(a.status).toBe(503);expect(await a.json()).toMatchObject({code:'BANK_CONNECT_NO_ELIGIBLE'});
+  const b=await missing.call('connect-start',{confirmation:'CONECTAR BANCO'});
+  expect(b.status).toBe(502);expect(await b.json()).toMatchObject({code:'BANK_CONNECT_CONNECTORS'});
+  expect([...none.calls,...missing.calls].some(c=>c.url.pathname==='/connect_token')).toBe(false);
  });
  it('bloqueia confirmação sem referência, sandbox, produto extra ou sucesso do provedor',async()=>{
   for(const opts of [{wrongReference:true},{sandbox:true},{pending:true},{extraProduct:true}]){

@@ -71,6 +71,19 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
   return request(new URL('/rest/v1/rpc/'+name,c.url),{method:'POST',headers:{Authorization:'Bearer '+secret,apikey:secret,'Content-Type':'application/json','Content-Profile':'api','Accept-Profile':'api'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  }
  const readProducts=['ACCOUNTS','TRANSACTIONS','CREDIT_CARDS'];
+ type ConnectConnector={id?:unknown;name?:unknown;country?:unknown;type?:unknown;isOpenFinance?:unknown;isSandbox?:unknown};
+ // MeuPluggy is the documented personal-use connector, not a regulated
+ // connector itself. It mirrors the owner's separately authorized banks.
+ function supportedConnector(value:unknown):value is ConnectConnector&{id:number}{
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const row=value as ConnectConnector;
+  if(typeof row.id!=='number'||!Number.isSafeInteger(row.id)||row.id<=0||row.country!=='BR'||row.isSandbox!==false)return false;
+  return (row.isOpenFinance===true&&['PERSONAL_BANK','BUSINESS_BANK'].includes(String(row.type)))||
+   (row.id===200&&typeof row.name==='string'&&/^meu\s*pluggy$/i.test(row.name.trim())&&row.type==='PERSONAL_BANK'&&row.isOpenFinance===false);
+ }
+ function connectDiagnostic(stage:string,detail:Record<string,unknown>={}){
+  console.warn('atlas-pluggy: connect unavailable',JSON.stringify({stage,...detail}));
+ }
  async function authorized(c:Config,token:string){
   const r=await request(new URL('/auth/v1/user',c.url),{headers:{Authorization:'Bearer '+token,apikey:c.publishable},signal:AbortSignal.timeout(10000)});
   if(!r.ok)return null;
@@ -186,25 +199,40 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
      }
      const a=await attempt.json() as {attemptId?:unknown;expiresAt?:unknown};
      if(!uuid(a.attemptId)||typeof a.expiresAt!=='string'||!Number.isFinite(Date.parse(a.expiresAt)))return reply(503,{error:'Sessão de consentimento inválida.'});
-     const apiKey=await key(c);
-     const list=await request('https://api.pluggy.ai/connectors?isOpenFinance=true&sandbox=false&countries=BR',{headers:{'X-API-KEY':apiKey},signal:AbortSignal.timeout(15000)});
-     if(!list.ok)return reply(502,{error:'Não foi possível consultar bancos disponíveis.',upstreamStatus:list.status});
-     const available=await list.json() as {results?:unknown;totalPages?:unknown};
-     if(!Array.isArray(available.results)||available.results.length>1000||available.totalPages!==1)return reply(503,{error:'Lista de instituições não confirmada.'});
-     const connectorIds=[...new Set(available.results.filter(row=>row&&row.isOpenFinance===true&&row.isSandbox===false&&row.country==='BR'&&['PERSONAL_BANK','BUSINESS_BANK'].includes(row.type)&&Number.isSafeInteger(row.id)&&row.id>0).map(row=>row.id as number))];
-     if(!connectorIds.length)return reply(503,{error:'Nenhum banco Open Finance está disponível nesta aplicação.'});
-     const created=await request('https://api.pluggy.ai/connect_token',{method:'POST',headers:{'X-API-KEY':apiKey,'Content-Type':'application/json'},body:JSON.stringify({options:{clientUserId:'nexo-'+a.attemptId,avoidDuplicates:true,products:readProducts}}),signal:AbortSignal.timeout(15000)});
-     if(!created.ok)return reply(502,{error:'A Pluggy não liberou a conexão.',upstreamStatus:created.status});
-     const result=await created.json() as {accessToken?:unknown};
-     if(typeof result.accessToken!=='string'||!result.accessToken||result.accessToken.length>16384)return reply(503,{error:'Token de consentimento inválido.'});
+     let apiKey:string;
+     try{apiKey=await key(c);}catch{connectDiagnostic('provider_auth');return reply(503,{error:'Autenticação da aplicação Pluggy indisponível.',code:'BANK_CONNECT_PROVIDER_AUTH'});}
+     // The account may have only MeuPluggy enabled. Do not filter it out at the
+     // provider. Validate each connector locally, without trusting pagination metadata.
+     let available:{results?:unknown;totalPages?:unknown};
+     try{
+      const list=await request('https://api.pluggy.ai/connectors?sandbox=false',{headers:{'X-API-KEY':apiKey},signal:AbortSignal.timeout(15000)});
+      if(!list.ok){connectDiagnostic('connector_list_http',{status:list.status});return reply(502,{error:'Não foi possível consultar instituições disponíveis.',code:'BANK_CONNECT_CONNECTORS',upstreamStatus:list.status});}
+      available=await list.json() as typeof available;
+     }catch{connectDiagnostic('connector_list_transport');return reply(503,{error:'Lista de instituições indisponível.',code:'BANK_CONNECT_CONNECTORS'});}
+     if(!available||!Array.isArray(available.results)||available.results.length>1000){
+      connectDiagnostic('connector_list_schema');return reply(503,{error:'Lista de instituições não confirmada.',code:'BANK_CONNECT_CONNECTORS'});
+     }
+     const connectorIds=[...new Set(available.results.filter(supportedConnector).map(row=>row.id))];
+     if(!connectorIds.length){
+      connectDiagnostic('no_eligible_connector',{returned:available.results.length,eligible:0});
+      return reply(503,{error:'Nenhum conector MeuPluggy ou Open Finance habilitado nesta aplicação.',code:'BANK_CONNECT_NO_ELIGIBLE'});
+     }
+     let result:{accessToken?:unknown};
+     try{
+      const created=await request('https://api.pluggy.ai/connect_token',{method:'POST',headers:{'X-API-KEY':apiKey,'Content-Type':'application/json'},body:JSON.stringify({options:{clientUserId:'nexo-'+a.attemptId,avoidDuplicates:true,products:readProducts}}),signal:AbortSignal.timeout(15000)});
+      if(!created.ok){connectDiagnostic('connect_token_http',{status:created.status});return reply(502,{error:'A Pluggy não liberou a conexão.',code:'BANK_CONNECT_TOKEN',upstreamStatus:created.status});}
+      result=await created.json() as typeof result;
+     }catch{connectDiagnostic('connect_token_transport');return reply(503,{error:'Token de consentimento indisponível.',code:'BANK_CONNECT_TOKEN'});}
+     if(!result||typeof result.accessToken!=='string'||!result.accessToken||result.accessToken.length>16384){connectDiagnostic('connect_token_schema');return reply(503,{error:'Token de consentimento inválido.',code:'BANK_CONNECT_TOKEN'});}
+     console.info('atlas-pluggy: connect ready',JSON.stringify({eligible:connectorIds.length,meuPluggy:connectorIds.includes(200)}));
      return reply(200,{connectToken:result.accessToken,attemptId:a.attemptId,expiresAt:a.expiresAt,connectorIds});
     }
     if(Object.keys(body).length!==2||!uuid(body.attemptId)||!uuid(body.itemId))return reply(400,{error:'Identificador de consentimento inválido.'});
     const id=body.itemId.toLowerCase(),attempt=body.attemptId.toLowerCase();
     const result=await request('https://api.pluggy.ai/items/'+encodeURIComponent(id),{headers:{'X-API-KEY':await key(c)},signal:AbortSignal.timeout(15000)});
     if(!result.ok)return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
-    const detail=await result.json() as {id?:unknown;clientUserId?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;products?:unknown;connector?:{isOpenFinance?:unknown;isSandbox?:unknown;country?:unknown;type?:unknown}};
-    if(!uuid(detail.id)||detail.id.toLowerCase()!==id||detail.clientUserId!=='nexo-'+attempt||detail.connector?.isOpenFinance!==true||detail.connector.isSandbox!==false||detail.connector.country!=='BR'||!['PERSONAL_BANK','BUSINESS_BANK'].includes(String(detail.connector.type))||typeof detail.createdAt!=='string'||!Number.isFinite(Date.parse(detail.createdAt)))return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
+    const detail=await result.json() as {id?:unknown;clientUserId?:unknown;createdAt?:unknown;status?:unknown;executionStatus?:unknown;consentExpiresAt?:unknown;products?:unknown;connector?:ConnectConnector};
+    if(!uuid(detail.id)||detail.id.toLowerCase()!==id||detail.clientUserId!=='nexo-'+attempt||!supportedConnector(detail.connector)||typeof detail.createdAt!=='string'||!Number.isFinite(Date.parse(detail.createdAt)))return reply(403,{error:'O consentimento não corresponde a esta conexão.'});
     if(!Array.isArray(detail.products)||!detail.products.includes('ACCOUNTS')||detail.products.some(product=>typeof product!=='string'||!readProducts.includes(product)))return reply(403,{error:'Escopo de leitura não confirmado pelo provedor.'});
     if(detail.status!=='UPDATED'||detail.executionStatus!=='SUCCESS'||(detail.consentExpiresAt!=null&&(typeof detail.consentExpiresAt!=='string'||!(Date.parse(detail.consentExpiresAt)>now()))))return reply(409,{error:'Consentimento ainda não confirmado. Confira novamente sem criar outro vínculo.'});
     // Stable evidence digest, not a claim from the browser.

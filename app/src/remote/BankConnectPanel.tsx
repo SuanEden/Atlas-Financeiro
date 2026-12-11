@@ -30,7 +30,7 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
  }
  async function start(){
   if(!online||lock.current||pending)return;
-  if(!window.confirm('Conectar um novo banco via Pluggy Open Finance? Você autorizará a leitura de contas, cartões e transações. Nenhum pagamento ou lançamento no NEXO Bank será criado por esta ação.'))return;
+  if(!window.confirm('Conectar um novo banco via Pluggy? Para uso pessoal, autorize seus bancos no Meu Pluggy e selecione MeuPluggy. Você autorizará a leitura de contas, cartões e transações. Nenhum pagamento ou lançamento no NEXO Bank será criado por esta ação.'))return;
   lock.current=true;setBusy(true);setError('');setNotice('');const epoch=++run.current;
   try{
    const Widget=await loadWidget();
@@ -45,5 +45,5 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
    widget.current.init();
   }catch(e){if(live.current){setError(e instanceof Error?e.message:'Não foi possível abrir o consentimento.');setBusy(false);}lock.current=false;}
  }
- return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Autorize uma instituição pelo Open Finance. A conexão não importa movimentações automaticamente.</p></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
+ return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Conecte pelo MeuPluggy (uso pessoal) ou por um banco Open Finance habilitado. A conexão não importa movimentações automaticamente.</p><a className="text-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Gerenciar autorizações no Meu Pluggy</a></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
 }

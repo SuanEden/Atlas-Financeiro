@@ -265,6 +265,10 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
        if(code==='BANK_CONNECT_CONTEXT')throw new Error('A geração atual não autorizou o consentimento bancário (HTTP 403).');
        if(code==='BANK_CONNECT_REGISTRY')throw new Error('O servidor não conseguiu registrar a sessão de consentimento (HTTP '+response.status+').');
        if(code==='BANK_CONNECT_RATE_LIMIT')throw new Error('Aguarde um minuto antes de iniciar outra sessão de consentimento.');
+       if(code==='BANK_CONNECT_NO_ELIGIBLE')throw new Error('Nenhum conector MeuPluggy ou Open Finance está habilitado nesta aplicação. Confira Customização → Conectores no Dashboard da Pluggy.');
+       if(code==='BANK_CONNECT_CONNECTORS')throw new Error('A Pluggy não retornou uma lista válida de instituições. Nenhum vínculo foi criado.');
+       if(code==='BANK_CONNECT_PROVIDER_AUTH')throw new Error('O servidor não conseguiu autenticar a aplicação na Pluggy. Nenhum vínculo foi criado.');
+       if(code==='BANK_CONNECT_TOKEN')throw new Error('A Pluggy não emitiu o token de consentimento (HTTP '+response.status+'). Nenhum vínculo foi criado.');
        throw new Error('Não foi possível iniciar o consentimento (HTTP '+response.status+'). O vínculo não foi criado.');
       }
       const data=await response.json() as BankConnectSession;
