@@ -22,7 +22,7 @@ function setup(opts:{wrongOwner?:boolean;wrongGeneration?:boolean;missingService
   throw new Error('Unexpected request '+url.pathname);
  });
  const handler=createPluggyHandler({env:n=>opts.missingService&&n==='SUPABASE_SERVICE_ROLE_KEY'?undefined:env[n],fetch:fetcher as typeof fetch,now:()=>Date.parse('2026-12-11T15:02:00Z')});
- const call=(resource:string,body?:unknown,gen=generation,origin='https://suaneden.github.io')=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?resource='+resource+'&generation='+gen,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer synthetic-owner-token',Origin:origin,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+ const call=(resource:string,body?:unknown,gen=generation,origin:string|null='https://suaneden.github.io')=>handler(new Request('https://synthetic.supabase.co/functions/v1/atlas-pluggy?resource='+resource+'&generation='+gen,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer synthetic-owner-token',...(origin===null?{}:{Origin:origin}),'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}));
  return {call,calls};
 }
 describe('novo consentimento bancário',()=>{
@@ -45,6 +45,12 @@ describe('novo consentimento bancário',()=>{
   const s=setup();expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,'https://atlas-financeiro-nine.vercel.app')).status).toBe(403);
   expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO',itemId:old})).status).toBe(400);
   expect(s.calls.some(c=>c.url.hostname==='api.pluggy.ai')).toBe(false);
+ });
+ it('aceita JWT e geração verificados quando o proxy omite Origin, mas nunca aceita origem externa explícita',async()=>{
+  const s=setup();expect((await s.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,null)).status).toBe(200);
+  const wrong=setup({wrongOwner:true});expect((await wrong.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,null)).status).toBe(403);
+  const foreign=setup();expect((await foreign.call('connect-start',{confirmation:'CONECTAR BANCO'},generation,'https://other.invalid')).status).toBe(403);
+  expect(foreign.calls).toHaveLength(0);
  });
  it('registra apenas o Item novo conferido e o torna consultável sem adicionar secrets',async()=>{
   const s=setup();expect(await (await s.call('connections')).json()).toEqual({results:[]});

@@ -159,11 +159,17 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
    }
    if(resource==='connect-start'||resource==='connect-complete'){
     if(req.method!=='POST')return reply(405,{error:'Método não permitido.'});
-    if(from!==origin||!generation||!access.frozen||!access.bankDisabled||access.factoryResetPending)return reply(403,{error:'Nova conexão exige a geração ativa no NEXO Bank.'});
+    // Origin is a browser CORS signal, not an identity credential. A proxy may
+    // omit it. Only the verified owner JWT and active-generation grant authorize
+    // the action; an explicitly different origin remains forbidden.
+    if((from!==null&&from!==origin)||!generation||!access.frozen||!access.bankDisabled||access.factoryResetPending){
+     console.warn('atlas-pluggy: connect denied',JSON.stringify({stage:'origin_or_generation',originMissing:from===null,originMatches:from===origin}));
+     return reply(403,{error:'Nova conexão exige a geração ativa no NEXO Bank.',code:'BANK_CONNECT_CONTEXT'});
+    }
     // Check the credential before issuing a Connect Token; no elevated key is
     // included in any reply, callback, client state or provider request.
     const secret=env('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-    if(!secret)return reply(503,{error:'Registro seguro de novas conexões indisponível.'});
+    if(!secret)return reply(503,{error:'Registro seguro de novas conexões indisponível.',code:'BANK_CONNECT_REGISTRY'});
     if(req.headers.get('Content-Type')?.split(';')[0]?.trim()!=='application/json')return reply(400,{error:'Solicitação inválida.'});
     const raw=await req.text();if(raw.length>512)return reply(400,{error:'Solicitação inválida.'});
     let body:Record<string,unknown>;try{body=JSON.parse(raw);}catch{return reply(400,{error:'Solicitação inválida.'});}
@@ -172,7 +178,11 @@ export function createPluggyHandler({env,fetch:request=fetch,now=Date.now}:Optio
      if(Object.keys(body).length!==1||body.confirmation!=='CONECTAR BANCO')return reply(400,{error:'Confirme a nova conexão.'});
      if(c.items.size>=50)return reply(409,{error:'Limite de conexões atingido.'});
      const attempt=await connectRpc(c,secret,'bank_connect_begin',{p_owner:c.owner,p_generation:generation});
-     if(!attempt.ok)return reply(attempt.status===400?429:403,{error:'Nova sessão de consentimento indisponível. Aguarde antes de tentar novamente.'});
+     if(!attempt.ok){
+      let dbCode='UNKNOWN';try{const data=await attempt.json() as {code?:unknown};if(typeof data.code==='string'&&/^[A-Z0-9]{5,10}$/.test(data.code))dbCode=data.code;}catch{}
+      console.warn('atlas-pluggy: connect denied',JSON.stringify({stage:'begin_rpc',status:attempt.status,code:dbCode}));
+      return reply(attempt.status===400?429:503,{error:'Nova sessão de consentimento indisponível.',code:attempt.status===400?'BANK_CONNECT_RATE_LIMIT':'BANK_CONNECT_REGISTRY'});
+     }
      const a=await attempt.json() as {attemptId?:unknown;expiresAt?:unknown};
      if(!uuid(a.attemptId)||typeof a.expiresAt!=='string'||!Number.isFinite(Date.parse(a.expiresAt)))return reply(503,{error:'Sessão de consentimento inválida.'});
      const apiKey=await key(c);

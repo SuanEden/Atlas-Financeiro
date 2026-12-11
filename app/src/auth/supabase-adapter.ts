@@ -260,7 +260,13 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
       if(session.error||!token||session.data.session?.user.id!==boundOwner)throw new SyncFailure('login_required','FACTORY_OWNER_CHANGED');
       const query=new URLSearchParams({resource:'connect-start',generation});
       const response=await fetch(bankEndpoint+'?'+query,{method:'POST',headers:{...bankHeaders(token),'Content-Type':'application/json'},body:JSON.stringify({confirmation:'CONECTAR BANCO'}),cache:'no-store',signal:AbortSignal.timeout(60000)});
-      if(!response.ok)throw new Error('Não foi possível iniciar o consentimento (HTTP '+response.status+'). Confira a sessão e tente novamente.');
+      if(!response.ok){
+       let code:unknown;try{code=(await response.json() as {code?:unknown}).code;}catch{}
+       if(code==='BANK_CONNECT_CONTEXT')throw new Error('Abra o NEXO Bank oficial e confira a geração ativa (HTTP 403).');
+       if(code==='BANK_CONNECT_REGISTRY')throw new Error('O servidor não conseguiu registrar a sessão de consentimento (HTTP '+response.status+').');
+       if(code==='BANK_CONNECT_RATE_LIMIT')throw new Error('Aguarde um minuto antes de iniciar outra sessão de consentimento.');
+       throw new Error('Não foi possível iniciar o consentimento (HTTP '+response.status+'). O vínculo não foi criado.');
+      }
       const data=await response.json() as BankConnectSession;
       if(typeof data.connectToken!=='string'||!data.connectToken||typeof data.attemptId!=='string'||!/^[-0-9a-f]{36}$/i.test(data.attemptId)||typeof data.expiresAt!=='string'||!(Date.parse(data.expiresAt)>Date.now())||!Array.isArray(data.connectorIds)||!data.connectorIds.length||data.connectorIds.length>1000||data.connectorIds.some(id=>!Number.isSafeInteger(id)||id<=0))throw new Error('Sessão de consentimento inválida.');
       return data;
