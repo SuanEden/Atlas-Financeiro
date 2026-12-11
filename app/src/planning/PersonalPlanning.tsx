@@ -1,3 +1,4 @@
+import {InvestmentPlanSimulator} from './InvestmentPlanSimulator';
 import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -15,7 +16,7 @@ import {sharedLedgerEvents,sharedLedgerCheck,equalParticipantShares} from './sha
 import {NetWorthPanel} from './NetWorthPanel';
 import { searchExpenseEvents, NECESSITY_PAGE_SIZE } from './event-needs';
 
-export type PersonalPlanningTab='goals'|'recurrences'|'shared'|'obligations'|'rules'|'accounts'|'necessities';
+export type PersonalPlanningTab='investments'|'goals'|'recurrences'|'shared'|'obligations'|'rules'|'accounts'|'necessities';
 type Editor=(change:(plan:FinancialPlan)=>FinancialPlan)=>Promise<void>;
 const money=(cents:number|null|undefined)=>cents==null?'Não informado':formatBRL(BigInt(cents));
 const cents=(value:string,optional=false):number|null=>{
@@ -213,6 +214,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">
       {tabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} className={tab===item.id?'is-active':''} key={item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}
     </div>:null}
+    {tab==='investments'?<><InvestmentPlanSimulator plan={plan}/><Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/></>:null}
     {tab==='goals'?<Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='recurrences'?<Recurrences plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='shared'?<Shared plan={plan} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}

@@ -475,3 +475,10 @@
  .app-shell[data-theme] .history-actions .nexo-action-quiet{justify-self:end}
 }
 @media(prefers-reduced-motion:reduce){.app-shell[data-theme] .history-row{transition:none}}
+
+.nexo-view-content:not(:empty){display:grid;gap:var(--atlas-space-4);min-width:0}
+.nexo-view-content:empty{display:none}
+.app-shell[data-theme] .nexo-investment-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nexo-investment-planning{border:1px solid var(--line);border-radius:var(--atlas-radius-card);padding:var(--atlas-panel-padding);background:var(--surface);display:grid;gap:var(--atlas-space-3);min-width:0}
+.nexo-investment-planning .forecast-grid{margin:0}
+@media(max-width:760px){.app-shell[data-theme] .nexo-investment-tabs button{min-width:0;white-space:normal}}

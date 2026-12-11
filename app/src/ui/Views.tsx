@@ -418,13 +418,14 @@ function MovementHistoryArticle({
   </article>;
 }
 
-export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,importPanel,removedRows=[],removalError,onRemoveArchived,onUndoRemoval}:{
+export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete,onRestore,canManage=true,integration=false,investmentsOnly=false,today,ownerId,serverId,assetSync,planningCloud,importPanel,removedRows=[],removalError,onRemoveArchived,onUndoRemoval}:{
   removedRows?:RemovedAccount[];removalError?:string;onRemoveArchived?:(ids:string[])=>void;onUndoRemoval?:()=>void;
-  importPanel?:ReactNode;investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
+  importPanel?:ReactNode;investmentsOnly?:boolean;today?:string;ownerId?:string;serverId?:string;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;state:LocalFinancialState;onAdd:()=>void;onReconcile:(account:LocalFinancialState['accounts'][number])=>void;onTransfer:()=>void;
   onEdit?:(account:LocalFinancialState['accounts'][number])=>void;onDelete?:(account:LocalFinancialState['accounts'][number])=>void;
   onRestore?:(account:LocalFinancialState['accounts'][number])=>void;canManage?:boolean;integration?:boolean;
 }) {
   const [showArchived,setShowArchived]=useState(false);
+  const [investmentTab,setInvestmentTab]=useState<'portfolio'|'planning'>('portfolio');
   const baseAccounts=investmentsOnly?state.accounts.filter(account=>account.kind==='investment'):state.accounts;
   const allAccounts=baseAccounts.filter(a=>!isRemovedAccount(state,a.userId,a.id,removedRows));
   const archivedAccounts=allAccounts.filter(a=>!isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
@@ -432,7 +433,10 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const removedCount=baseAccounts.length-allAccounts.length;
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
-    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe suas contas de investimento.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+    {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
+    {investmentsOnly?<div id="investment-content" role="tabpanel" aria-labelledby={'investment-tab-'+investmentTab} className="nexo-view-content">{investmentTab==='planning'&&ownerId&&today?<PersonalPlanning ownerId={ownerId} serverId={serverId??'local'} accounts={state.accounts} categories={state.categories} ledger={state} section="investments" {...(planningCloud?{cloud:planningCloud}:{})}/>:null}</div>:null}
+    {(!investmentsOnly||investmentTab==='portfolio')&&<>
     {importPanel}
     {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
     {removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} conta(s) excluída(s) da lista neste dispositivo</summary><p className="form-note">Histórico preservado. As contas continuam arquivadas na nuvem; esta preferência não sincroniza.</p><button type="button" className="button button--secondary" disabled={!!removalError} onClick={()=>{if(window.confirm('Voltar a mostrar todas as contas excluídas da lista neste dispositivo, sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}
@@ -456,6 +460,7 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
       </article>;
     })}</div>}
     {state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],row.userId,'account',row.id)).length>1?<button className="button button--secondary reserve-action" onClick={onTransfer}><ArrowLeftRight size={18}/>Transferir ou separar reserva</button>:null}
+    </>}
   </div>;
 }
 
@@ -609,18 +614,18 @@ function monthLabel(today: string): string {
 export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
-export type PlanningSection='overview'|'budget'|'goals'|'cards'|'debt'|'recurrences'|'shared'|'forecast'|'rules'|'necessities'|'accounts';
+export type PlanningSection='overview'|'budget'|'goals'|'investments'|'cards'|'debt'|'recurrences'|'shared'|'forecast'|'rules'|'necessities'|'accounts';
 export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel,planningCloud,initialSection='overview',openBackup=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;planningCloud?:PlanningCloudPort;initialSection?:PlanningSection;openBackup?:boolean}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const groups=[
     {id:'overview',label:'Visão geral',Icon:LayoutDashboard,sections:[{id:'overview',label:'Resumo financeiro'}]},
-    {id:'organization',label:'Organização',Icon:PieChart,sections:[{id:'budget',label:'Orçamentos'},{id:'goals',label:'Metas e reservas'},{id:'rules',label:'Classificação'},{id:'necessities',label:'Necessidade das despesas'},{id:'accounts',label:'Preferências de conta'}]},
+    {id:'organization',label:'Organização',Icon:PieChart,sections:[{id:'budget',label:'Orçamentos'},{id:'goals',label:'Metas e reservas'},{id:'investments',label:'Investimentos'},{id:'rules',label:'Classificação'},{id:'necessities',label:'Necessidade das despesas'},{id:'accounts',label:'Preferências de conta'}]},
     {id:'commitments',label:'Compromissos',Icon:CalendarDays,sections:[{id:'recurrences',label:'Recorrências'},{id:'shared',label:'Despesas compartilhadas'},{id:'forecast',label:'Previsões e compromissos'}]},
     {id:'credit',label:'Crédito',Icon:CreditCard,sections:[{id:'cards',label:'Cartões'},{id:'debt',label:'Dívidas'}]},
   ] as const;
   const [tab,setTab]=useState<PlanningSection>(initialSection);
   const group=groups.find(g=>g.sections.some(s=>s.id===tab))??groups[0];
-  const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
+  const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='investments'||tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
   function selectGroup(id:string){const next=groups.find(g=>g.id===id);if(next)setTab(next.sections[0].id);}
   const forecast=calculateFinancialForecast(state,month,6);
   const obligations=forecast.items.filter(item=>item.obligation);
