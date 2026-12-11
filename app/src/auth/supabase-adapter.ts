@@ -16,6 +16,7 @@ export interface AuthIdentity { userId:string; expiresAt:number; writesEnabled:b
 export interface FactoryGenerationStatus {generation:string|null;active:boolean;writesEnabled:boolean}
 export interface FactoryGenerationBinding {owner:string;generation:string}
 export interface AuthPort {
+  seedInitial?(seed:unknown):Promise<unknown>;
   disconnectFactoryBanks?(owner:string):Promise<{disconnected:true;verified:number;total:number}>;
   readResetIntent?():Promise<ResetIntentStatus>;
   requestResetIntent?(evidence:ResetIntentEvidence,confirmation:string):Promise<ResetIntentStatus>;
@@ -115,6 +116,11 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     return rpc<T>(endpoint,{...args,p_generation:generation});
   };
   const auth:AuthPort={
+    async seedInitial(seed){
+      if(!generation)throw new Error('A configuração inicial exige a nova geração ativa.');
+      await requireBoundOwner();
+      return rpc<unknown>('i4_seed_initial',{p_generation:generation,p_seed:seed,p_confirmation:'APLICAR CONFIGURACAO INICIAL'});
+    },
     async readResetIntent(){if(generation)throw new Error('Nova restauração ainda indisponível.');return validateResetIntentStatus(await rpc<unknown>('factory_reset_intent_status'));},
     async requestResetIntent(evidence,confirmation){if(generation)throw new Error('Nova restauração ainda indisponível.');return validateResetIntentStatus(await rpc<unknown>('factory_reset_request_intent',{p_request_id:evidence.requestId,p_backup_digest:evidence.backupDigest,p_expected_revision:evidence.revision,p_confirmation:confirmation}));},
     async cancelResetIntent(requestId){if(generation)throw new Error('Nova restauração ainda indisponível.');return validateResetIntentStatus(await rpc<unknown>('factory_reset_cancel_intent',{p_request_id:requestId}));},

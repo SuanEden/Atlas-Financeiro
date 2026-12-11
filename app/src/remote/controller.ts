@@ -1,3 +1,8 @@
+import {buildCleanSeed} from '../application/clean-seed';
+import {inspectCleanInitialization} from '../application/clean-initialization';
+import {readPlanning,setPlanningCloudEnabled,syncPlanningCloud,planningScope} from '../planning/store';
+import {emptyPlan} from '../planning/model';
+import {samePlanContent} from '../planning/cloud-model';
 import {collectBackupPackage} from '../application/complete-backup';
 import {exportSyncBackup} from '../sync/export-backup';
 import {validateResetBackup,type ResetIntentEvidence} from './factory-reset-intent';
@@ -278,6 +283,35 @@ export class RemoteController {
       if(!current())throw new Error('A sessão mudou durante a conferência.');
       return {...checkpoint,auxiliaryScope:auxiliaries.scope};
     }finally{this.#recovering=false;}
+  }
+  async applyInitialConfiguration(raw:string):Promise<string>{
+    if(!this.factoryBinding||!this.auth.seedInitial||!this.planningCloud||this.#recovering||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canTransmit)throw new Error('Entre na nova geração ativa para aplicar a configuração.');
+    const preview=await inspectCleanInitialization(raw);
+    const s=this.policy.snapshot,store=this.#store;
+    if(!store||store.userId!==s.userId||s.userId!==this.factoryBinding.owner)throw new Error('A sessão mudou.');
+    const current=()=>!this.#disposed&&this.#store===store&&this.policy.snapshot.epoch===s.epoch&&this.policy.snapshot.userId===s.userId&&this.policy.snapshot.onlineVerified&&this.policy.snapshot.canTransmit;
+    await buildCleanSeed(raw,s.userId);
+    if(!current()||await this.sync()!=='synced'||!current())throw new Error('Conclua a sincronização antes de configurar.');
+    const scope=planningScope(this.serverId);
+    if(!scope)throw new Error('Escopo da geração ausente.');
+    const init=JSON.parse(raw).initialization as Record<string,unknown>;
+    const seed=Object.fromEntries(['accounts','categories','goals','recurrences','draftRecurrences'].map(key=>[key,init[key]]));
+    this.#recovering=true;
+    try{
+      const before=await store.read();
+      if(!current()||before.meta.binding!=='active'||before.meta.cursor!=='1'||before.pending.some(p=>p.status!=='resolved')||Object.values(before.projection).some(rows=>Array.isArray(rows)&&rows.length))throw new Error('A configuração exige uma geração vazia, sem operações pendentes.');
+      if(!samePlanContent(await readPlanning(s.userId,scope),emptyPlan(s.userId)))throw new Error('Já existe planejamento local. Nenhum cadastro foi alterado.');
+      if(!current())throw new Error('A sessão mudou.');
+      const reply=await this.auth.seedInitial(seed) as Record<string,unknown>;
+      if(!reply||reply.accounts!==preview.accounts||reply.categories!==preview.categories||reply.goals!==preview.goals||reply.recurrences!==preview.activeRecurrences+preview.draftRecurrences||reply.events!==0||reply.revision!==String(1+preview.accounts+preview.categories))throw new Error('Resposta não confirmada. Atualize a base antes de tentar novamente.');
+    }finally{this.#recovering=false;}
+    if(!current()||await this.sync()!=='synced'||!current())return 'Configuração confirmada no servidor. Atualize a página para receber os cadastros. Não importe novamente.';
+    try{
+      await setPlanningCloudEnabled(s.userId,true,scope);
+      await syncPlanningCloud(s.userId,this.planningCloud,scope);
+      if(!current())return 'Configuração confirmada. Entre novamente para receber o planejamento.';
+    }catch{return 'Cadastros e planejamento salvos no servidor. Na aba Planejamento, confira a sincronização com a nuvem. Não importe novamente.';}
+    return 'Configuração aplicada: '+preview.accounts+' contas, '+preview.categories+' categorias, '+preview.goals+' metas e '+(preview.activeRecurrences+preview.draftRecurrences)+' recorrências. Nenhum lançamento criado. Os limites continuam provisórios até escolher o mês.';
   }
   private resetIntentSession(){
     const s=this.policy.snapshot,store=this.#store;

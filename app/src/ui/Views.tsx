@@ -495,7 +495,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   </div>;
 }
 
-export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, factoryResetPanel, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; factoryResetPanel?:ReactNode; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
+export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, factoryResetPanel, seedConfiguration, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; factoryResetPanel?:ReactNode; seedConfiguration?:(raw:string)=>Promise<string>; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
   async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem(pluggyMappingKey(userId,serverId));return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
@@ -547,7 +547,7 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
         <p>{testMode?'Você está no ambiente de teste.':'Utilize uma base local independente. Seus dados reais não serão alterados.'}</p>
         <a className="button button--secondary" href={`${import.meta.env.BASE_URL}${testMode?'?cloud=1':'?test=1'}`}>{testMode?'Voltar ao NEXO Bank real':'Abrir modo de teste'}</a>
       </DataAction>
-      <DataAction id="initialization" icon={<RefreshCcw size={22}/>} title="Reinicialização e configuração inicial" description="Conferir manifesto antes de iniciar uma nova base"><CleanInitializationPanel disabled={busy} owner={userId}/></DataAction>
+      <DataAction id="initialization" icon={<RefreshCcw size={22}/>} title="Configuração inicial" description="Carregar contas, categorias e planejamento sem recuperar o histórico"><CleanInitializationPanel disabled={busy} owner={userId} {...(seedConfiguration?{onApply:seedConfiguration}:{})}/></DataAction>
       {factoryResetPanel?<DataAction id="factory-reset" icon={<Trash2 size={22}/>} title="Restaurar padrão de fábrica" description="Backup protegido e solicitação de exclusão integral">{factoryResetPanel}</DataAction>:null}
       <DataAction id="session" icon={<ShieldCheck size={22}/>} title="Gerenciar sessão" description="Acesso e segurança">
         {sessionManagement??<p>Este ambiente usa armazenamento local. A autenticação remota não está ativa.</p>}
