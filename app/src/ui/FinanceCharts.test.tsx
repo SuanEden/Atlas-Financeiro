@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
+import type { ChartContribution } from './FinanceCharts';
 import type { LocalFinancialState } from '../domain';
 import { syntheticDataset } from '../persistence/synthetic-fixture.test-helper';
 import { FinanceCharts, buildChartRows, defaultCharts, findFreeChartPosition, normalizeChartConfig } from './FinanceCharts';
@@ -201,4 +202,24 @@ describe('configuração personalizável e cálculo dos gráficos', () => {
     expect(buildChartRows(data, '2026-11', config)[0]?.income).toBe(9500n);
     expect(buildChartRows(data, '2026-11', { ...config, source: 'realized' })[0]?.income).toBe(0n);
   });
+});
+
+it('reconcilia cada ponto com as contribuições exatas, inclusive agrupamento Outros',()=>{
+  const data=state();
+  for(let i=0;i<11;i++){
+    const categoryId='drill-cat-'+i,eventId='drill-event-'+i;
+    data.categories.push({id:categoryId,userId:owner,name:'Detalhe '+i,kind:'both'});
+    data.events.push({id:eventId,userId:owner,kind:'expense',source:'manual',status:'confirmed',certainty:'confirmed',amountCents:BigInt(i+1)*100n,accountId:data.accounts[0]!.id,categoryId,description:'Despesa '+i,competenceDate:'2026-10-28'});
+    data.settlements.push({id:'drill-settlement-'+i,userId:owner,eventId,amountCents:BigInt(i+1)*100n,settlementDate:'2026-10-28',paymentDate:'2026-10-28'});
+  }
+  const contributions=new Map<number,ChartContribution[]>();
+  for(const dimension of ['month','category','account'] as const){
+    const rows=buildChartRows(data,'2026-10',{...defaultCharts()[0]!,dimension,months:1},contributions);
+    rows.forEach((row,index)=>{
+      const entries=contributions.get(index)??[];
+      expect(entries.filter(e=>e.kind==='expense').reduce((sum,e)=>sum+e.amount,0n)).toBe(row.expense);
+      expect(entries.filter(e=>e.kind==='income').reduce((sum,e)=>sum+e.amount,0n)).toBe(row.income);
+    });
+    if(dimension==='category')expect(rows.at(-1)?.label).toBe('Outros');
+  }
 });
