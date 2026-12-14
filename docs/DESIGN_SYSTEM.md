@@ -20,3 +20,5 @@ Manter cores semânticas e cartões/gráficos personalizados. Não introduzir co
 - Planejamento, simulação e registros reais permanecem separados. Reutilize as metas e sincronização canônicas em investimentos e planejamento, sem inventar saldos, rentabilidade ou aportes realizados.
 
 - Carregamento compacto: fundo externo totalmente transparente, sem cortina preta, gradiente ou desfoque; somente o cartão da lamparina possui superfície própria. Preserve o conteúdo já autorizado por trás quando disponível, sem revelar dados antes da autenticação nem permitir operações durante bloqueios.
+
+- Na abertura inicial, o cartão compacto transparente deve ficar sobre a estrutura pública e inerte do NEXO (navegação, cabeçalho e placeholders sem valores), respeitando o tema. Depois de autenticar, use a estrutura real; não renderize nem cacheie dados financeiros para simular o fundo antes da verificação. Teste a presença visual do fundo e sua remoção quando a interface real estiver pronta.

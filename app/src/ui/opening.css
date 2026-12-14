@@ -66,3 +66,65 @@ html[data-atlas-opening-theme="light"] .atlas-opening:not(.atlas-opening--overla
 .atlas-opening--overlay{position:fixed;inset:0;z-index:1000;min-height:0;overflow:auto;pointer-events:auto}
 .atlas-opening--overlay .atlas-opening-inner{background:var(--surface,var(--nexo-surface-1));border-color:var(--line,var(--nexo-border-soft));color:var(--ink,var(--nexo-text))}
 html[data-atlas-opening-theme="light"] .atlas-opening--overlay p{color:var(--muted,var(--nexo-text-secondary))}
+
+/* A transparent curtain needs a rendered surface behind it. Until the private
+   workspace is authorized, this inert, public shell supplies its structure.
+   It disappears automatically as React mounts the real application. */
+.atlas-startup-shell{
+ --startup-bg:var(--nexo-bg,#0e0e10);--startup-panel:var(--nexo-surface-2,#1b1b1f);
+ --startup-chrome:var(--nexo-surface-1,#151518);--startup-ink:var(--nexo-text,#f5f7fa);
+ --startup-muted:var(--nexo-text-muted,#9aa0a6);--startup-line:var(--nexo-border-soft,#3a3a42);
+ --startup-accent:var(--nexo-primary,#a6ff00);--startup-selection:var(--nexo-selection,#283a16);
+ --startup-sidebar-width:258px;display:none;position:fixed;inset:0;z-index:0;overflow:hidden;
+ grid-template-columns:var(--startup-sidebar-width) minmax(0,1fr);background:var(--startup-bg);
+ color:var(--startup-ink);font:14px/1.45 var(--atlas-font,Inter,system-ui,sans-serif);pointer-events:none;
+}
+html[data-atlas-opening-theme="light"] .atlas-startup-shell{
+ --startup-bg:#f4f5ed;--startup-panel:#fff;--startup-chrome:#f8faf4;--startup-ink:#18352c;
+ --startup-muted:#526659;--startup-line:#d7e0d2;--startup-accent:#176b46;--startup-selection:#e6f1da;
+}
+#root:has(.atlas-opening:not(.atlas-opening--overlay):not(.atlas-opening--inline)):not(:has(.app-shell)) + .atlas-startup-shell{display:grid}
+.atlas-startup-sidebar{background:var(--startup-chrome);border-right:1px solid var(--startup-line);padding:24px 16px}
+.atlas-startup-brand,.atlas-startup-mobile-brand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:750;margin-bottom:30px}
+.atlas-startup-brand img,.atlas-startup-mobile-brand img{width:34px;height:34px;object-fit:contain}
+.atlas-startup-sidebar>small,.atlas-startup-topbar small{font-size:10px;letter-spacing:.09em;color:var(--startup-muted);font-weight:700}
+.atlas-startup-nav{display:grid;gap:5px;margin-top:12px}
+.atlas-startup-nav>span{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:46px;border-radius:var(--atlas-radius-control,12px);color:var(--startup-muted)}
+.atlas-startup-nav>span.atlas-startup-active{color:var(--startup-accent);background:var(--startup-selection)}
+.atlas-startup-workspace{min-width:0;min-height:100svh}
+.atlas-startup-topbar{height:72px;background:var(--startup-chrome);border-bottom:1px solid var(--startup-line);display:flex;align-items:center;gap:16px;padding:0 clamp(20px,3vw,40px)}
+.atlas-startup-topbar>div:not(.atlas-startup-mobile-brand){display:grid;gap:3px}
+.atlas-startup-topbar small{color:var(--startup-accent)}
+.atlas-startup-version{margin-left:auto;border:1px solid var(--startup-line);border-radius:20px;padding:6px 10px;font-size:10px;color:var(--startup-muted)}
+.atlas-startup-mobile-brand,.atlas-startup-bottom{display:none}
+/* Shared placeholders for the startup shell and the authorized workspace's
+   first read. These are deliberately blank, not zero-valued financial data. */
+.atlas-loading-placeholder{
+ --loading-panel:var(--surface,var(--startup-panel,var(--nexo-surface-2)));--loading-line:var(--line,var(--startup-line,var(--nexo-border-soft)));
+ --loading-ink:var(--ink,var(--startup-ink,var(--nexo-text)));--loading-muted:var(--muted,var(--startup-muted,var(--nexo-text-muted)));
+ display:grid;gap:18px;min-width:0;width:min(1360px,100%);padding:clamp(20px,3vw,40px);color:var(--loading-ink);box-sizing:border-box;
+}
+.atlas-loading-title{display:grid;gap:12px;margin:6px 0 12px}
+.atlas-loading-title strong{font-size:clamp(1.7rem,3vw,2.35rem);letter-spacing:-.045em}
+.atlas-loading-title>span,.atlas-loading-placeholder i{display:block;background:color-mix(in srgb,var(--loading-muted) 16%,transparent);border-radius:7px}
+.atlas-loading-title>span{height:10px;width:min(230px,70%)}
+.atlas-loading-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.atlas-loading-metrics>div,.atlas-loading-columns>div{min-width:0;background:var(--loading-panel);border:1px solid var(--loading-line);border-radius:var(--atlas-radius-card,16px);padding:18px}
+.atlas-loading-placeholder small{display:block;color:var(--loading-muted);font-size:12px}
+.atlas-loading-metrics i{width:65%;height:22px;margin-top:14px}
+.atlas-loading-columns{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+.atlas-loading-columns>div{min-height:220px}
+.atlas-loading-chart{height:150px;display:flex;align-items:end;gap:12px;padding:18px 8px 0}
+.atlas-loading-chart i{flex:1;height:var(--bar-height);min-width:0;border-radius:6px 6px 0 0}
+.atlas-loading-line{display:flex;justify-content:space-between;gap:12px;padding:17px 0;border-bottom:1px solid var(--loading-line)}
+.atlas-loading-line i{height:10px;width:44%}.atlas-loading-line i+i{width:24%}
+@media(max-width:760px){
+ .atlas-startup-shell{grid-template-columns:minmax(0,1fr)}
+ .atlas-startup-sidebar{display:none}.atlas-startup-topbar{height:65px;padding:0 16px}
+ .atlas-startup-mobile-brand{display:flex;margin:0;font-size:14px}.atlas-startup-mobile-brand img{width:26px;height:26px}
+ .atlas-startup-topbar>div:not(.atlas-startup-mobile-brand){display:none}
+ .atlas-startup-bottom{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:9px 6px max(9px,env(safe-area-inset-bottom));background:var(--startup-chrome);border-top:1px solid var(--startup-line)}
+ .atlas-startup-bottom span{display:grid;justify-items:center;gap:4px;font-size:10px;color:var(--startup-muted)}
+ .atlas-loading-placeholder{padding:20px 16px;gap:12px}.atlas-loading-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .atlas-loading-metrics>div,.atlas-loading-columns>div{padding:13px}.atlas-loading-columns{grid-template-columns:1fr}
+}

@@ -367,7 +367,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
         <AutomaticBackupPanel key={(serverId??'local')+':'+userId} owner={userId} server={serverId??'local'} visible={page==='backup'&&!loading} disabled={loading||busy||syncing||!!modal||refreshing} finance={async()=>exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),JSON.parse(localStorage.getItem(pluggyMappingKey(userId,serverId))??'{}'))} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
       </section>
 
-      <nav className="bottom-nav" aria-label="Navegação móvel">
+      <nav className="bottom-nav" aria-label="Navegação móvel" inert={loading||undefined}>
         <MobileNavButton active={page === 'dashboard'} label="Início" Icon={Home} onClick={() => setPage('dashboard')} />
         <MobileNavButton active={page === 'movements'} label="Extrato" Icon={ListRestart} onClick={() => {setReviewExpenses(false);setPage('movements');}} />
         <button className="bottom-add" onClick={openTransaction} disabled={state.accounts.length === 0} aria-label="Novo lançamento"><Plus size={27} /><span>Adicionar</span></button>
