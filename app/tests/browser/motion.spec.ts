@@ -19,7 +19,7 @@ test('motion compartilhado respeita tema, movimento reduzido e a abertura compac
  await page.getByRole('button',{name:'Usar tema escuro'}).click();
  await expect(shell).toHaveAttribute('data-theme','dark');
  await expect(page.locator('html')).not.toHaveAttribute('data-nexo-theme-transition','true');
- await expect(shell).toHaveCSS('--accent','#a6ff00');
+ expect(await shell.evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim().toLowerCase())).toBe('#a6ff00');
  await expect(page.locator('.atlas-opening')).toHaveCount(0);
  await page.emulateMedia({reducedMotion:'reduce'});
  await expect(workspace).toHaveCSS('animation-name','none');
