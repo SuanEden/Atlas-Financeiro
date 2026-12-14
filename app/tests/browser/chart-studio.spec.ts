@@ -223,3 +223,36 @@ test('calendário permite escolher dias separados e persiste após recarga',asyn
   await page.getByRole('dialog').getByRole('button',{name:'Hoje'}).click();
   await expect(page.getByRole('dialog').locator('.chart-calendar-month')).toHaveCount(2);
 });
+
+
+test('porcentagem do gráfico abre somente o recorte selecionado',async({page},testInfo)=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+  await page.getByLabel('Nome da conta').fill('Conta de investigação');
+  await page.getByPlaceholder('R$ 0,00').fill('100,00');
+  await page.getByRole('button',{name:'Criar conta'}).click();
+  if(testInfo.project.name==='mobile-edge')await page.getByRole('button',{name:'Mais',exact:true}).click();
+  await page.getByRole('button',{name:'Categorias',exact:true}).click();
+  for(const name of ['Mercado específico','Transporte específico']){
+    await page.getByRole('button',{name:'Nova categoria'}).click();
+    await page.getByLabel('Nome').fill(name);
+    await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
+  }
+  for(const [category,description,amount] of [['Mercado específico','Compra exclusiva','20,00'],['Transporte específico','Viagem exclusiva','30,00']] as const){
+    await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('Valor em reais').fill(amount);
+    await dialog.getByRole('combobox').nth(1).selectOption({label:category});
+    await dialog.getByLabel(/Descrição/).fill(description);
+    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+  }
+  await page.getByRole('navigation',{name:testInfo.project.name==='mobile-edge'?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
+  await page.getByRole('button',{name:'Detalhar porcentagem de Mercado específico',exact:true}).click();
+  const detail=page.getByRole('dialog');
+  await expect(detail.getByRole('heading',{name:/Detalhamento · Mercado específico/})).toBeVisible();
+  await expect(detail.getByText('Compra exclusiva',{exact:true})).toBeVisible();
+  await expect(detail.getByText('Viagem exclusiva',{exact:true})).toHaveCount(0);
+  await expect(detail.locator('.chart-inspection-total strong')).toHaveText('R$ 20,00');
+  await detail.getByRole('button',{name:'Fechar',exact:true}).click();
+  await expect(detail).toHaveCount(0);
+});
