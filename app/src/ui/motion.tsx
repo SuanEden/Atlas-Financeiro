@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {flushSync} from 'react-dom';
 import {formatBRL} from '../domain';
 
@@ -39,10 +39,11 @@ export function AnimatedMetric({value}:{value:Metric}){
  const kind=typeof value;
  const current=useRef<{kind:string;n:bigint|null}>({kind,n:target});
  const [animated,setAnimated]=useState<{kind:string;target:bigint;n:bigint}|null>(null);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const from=current.current.kind===kind?current.current.n:null;
   current.current={kind,n:target};
   if(target===null||from===null||from===target||reduced()){setAnimated(null);return;}
+  setAnimated({kind,target,n:from});
   let frame=0;const start=performance.now();
   const media=matchMedia('(prefers-reduced-motion: reduce)');
   const stop=()=>{cancelAnimationFrame(frame);current.current={kind,n:target};setAnimated(null);};
