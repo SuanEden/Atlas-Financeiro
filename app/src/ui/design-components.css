@@ -548,3 +548,26 @@
 .chart-inspection-list small{display:block;color:var(--muted);margin-top:4px}
 @media(max-width:780px){.chart-value-action,.chart-series-toggle,.chart-zoom-controls .button{min-height:44px}.chart-inspection-list>div{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.chart-value-action,.chart-series-toggle{transition:background .16s,border-color .16s}}
+
+
+/* Contextual chart inspection, shared across chart types. */
+.chart-percent-action{font:inherit;color:inherit;background:transparent;border:0;padding:4px 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:5px}
+.chart-inspection-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chart-inspection-kpis>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.chart-inspection-kpis small,.chart-distribution-name small,.chart-timeline small,.chart-timeline-detail{color:var(--muted);font-size:.8rem}
+.chart-inspection section>h3{margin:0 0 5px;font-size:1rem}
+.chart-distribution-group{margin-top:10px}
+.chart-distribution-button{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;text-align:left;width:100%;min-height:44px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.chart-distribution-button[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.chart-distribution-name{display:grid;gap:3px}
+.chart-distribution-track{grid-column:1/-1;height:5px;border-radius:8px;background:var(--line);overflow:hidden}
+.chart-distribution-track i{display:block;height:100%;border-radius:inherit}
+.chart-timeline{list-style:none;margin:12px 0;padding:0 0 0 14px;border-left:1px solid var(--line)}
+.chart-timeline li{position:relative;padding:4px 0 10px 8px}
+.chart-timeline li::before{content:'';position:absolute;left:-19px;top:20px;width:9px;height:9px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.chart-timeline summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;padding:10px;border-radius:10px;background:var(--surface);overflow-wrap:anywhere}
+.chart-timeline summary>span{display:grid;gap:4px;min-width:0}
+.chart-timeline-detail{display:grid;gap:5px;padding:12px;border:1px solid var(--line);border-radius:10px}
+.chart-percent-action:focus-visible,.chart-distribution-button:focus-visible,.chart-timeline summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:480px){.chart-inspection-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-inspection-kpis>div:last-child{grid-column:1/-1}.chart-percent-action{min-height:44px}.chart-timeline summary{flex-wrap:wrap}}
+@media(prefers-reduced-motion:no-preference){.chart-distribution-button{transition:background .18s,border-color .18s}.chart-timeline details[open] .chart-timeline-detail{animation:nexo-reveal-content .24s ease-out}}
