@@ -45,8 +45,10 @@ jobs:
       - run: npm run test
       - run: npm run typecheck && npx vite build --base=/Atlas-Financeiro/ && node scripts/verify-pluggy-items.mjs
       - run: grep -q '/Atlas-Financeiro/assets/' dist/index.html
-      - name: Validate browser title contains current commit
-        run: grep -Eq "<title>NEXO Bank \\| v[0-9]+\\.[0-9]+\\.[0-9]+ · ${GITHUB_SHA:0:7}</title>" dist/index.html
+      - name: Validate clean browser title and current release metadata
+        run: |
+          grep -Fq '<title>NEXO Bank</title>' dist/index.html
+          grep -Fq "name=\"atlas-release-commit\" content=\"${GITHUB_SHA:0:7}\"" dist/index.html
       - name: Publish fresh release entry outside legacy navigation cache
         run: |
           cp dist/index.html dist/atualizado.html
@@ -71,7 +73,8 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error --max-time 15 "${SITE_URL%/}/release.txt?v=$GITHUB_SHA" | grep -Fxq "$GITHUB_SHA"; then
-              curl --fail --silent --show-error --max-time 20 "${SITE_URL%/}/atualizado.html?v=$GITHUB_SHA" | grep -Fq "· ${GITHUB_SHA:0:7}</title>" && exit 0
+              html="$(curl --fail --silent --show-error --max-time 20 "${SITE_URL%/}/atualizado.html?v=$GITHUB_SHA")" || continue
+              if grep -Fq '<title>NEXO Bank</title>' <<< "$html" && grep -Fq "name=\"atlas-release-commit\" content=\"${GITHUB_SHA:0:7}\"" <<< "$html"; then exit 0; fi
             fi
             sleep 5
           done

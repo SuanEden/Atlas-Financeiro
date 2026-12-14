@@ -65,9 +65,12 @@ const buildChannel = buildBranch === 'main' ? 'PRODUÇÃO' : buildBranch === 'lo
 export default defineConfig({
   root: appRoot,
   plugins: [protectPrivateDocuments(), react(), {
-    name: 'atlas-versioned-browser-title',
-    transformIndexHtml(html) {
-      return html.replace('<title>NEXO Bank</title>', `<title>NEXO Bank | v${packageInfo.version} · ${buildCommit}</title>`);
+    name: 'atlas-release-metadata',
+    transformIndexHtml() {
+      return [
+        { tag: 'meta', attrs: { name: 'atlas-release-commit', content: buildCommit }, injectTo: 'head' },
+        { tag: 'meta', attrs: { name: 'atlas-release-version', content: packageInfo.version }, injectTo: 'head' },
+      ];
     },
   }, offlineShell()],
   define: {

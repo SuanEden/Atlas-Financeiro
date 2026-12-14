@@ -40,3 +40,10 @@ test('atualização sem rede preserva a página e apresenta aviso',async({page})
  expect(page.url()).toBe(previous);
  await expect(version).toBeEnabled();
 });
+
+test('título da aba sem versão, controle de atualização preservado',async({page})=>{
+ await page.goto('/');
+ await expect(page).toHaveTitle('NEXO Bank');
+ await expect(page.locator('meta[name="atlas-release-version"]')).toHaveAttribute('content',/^\d+\.\d+\.\d+$/);
+ await expect(page.getByRole('button',{name:'Atualizar versão do NEXO Bank',exact:true})).toBeVisible();
+});

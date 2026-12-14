@@ -87,3 +87,43 @@
  .app-shell[data-theme] progress::-webkit-progress-value{animation:none!important;transition:none!important}
  .app-shell[data-theme] progress::-moz-progress-bar{animation:none!important;transition:none!important}
 }
+
+/* Motion refinement: stronger finite feedback across navigation, panels and
+   lists, without altering the compact loading overlay, theme or drag geometry. */
+@keyframes nexo-nav-arrive{from{opacity:.55;scale:.87}to{opacity:1;scale:1}}
+@keyframes nexo-nav-indicator{from{opacity:.2;scale:1 .25}to{opacity:1;scale:1 1}}
+@keyframes nexo-selection-glow{from{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 65%,transparent)}to{box-shadow:inset 0 0 0 1px var(--line)}}
+@keyframes nexo-record-arrive{from{opacity:.55;translate:0 6px}to{opacity:1;translate:0 0}}
+@keyframes nexo-icon-confirm{0%{scale:.86;opacity:.7}65%{scale:1.06;opacity:1}100%{scale:1;opacity:1}}
+@keyframes nexo-orbit-intro{from{opacity:.25;scale:.9}to{opacity:1;scale:1}}
+@keyframes nexo-hero-symbol-intro{from{opacity:.2;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes nexo-reveal-content{from{opacity:.5;translate:0 -4px}to{opacity:1;translate:0 0}}
+@keyframes nexo-chart-point{from{opacity:0;scale:.45}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:no-preference){
+ .app-shell[data-theme] .workspace{background-image:radial-gradient(ellipse at 24% 12%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 55%),radial-gradient(ellipse at 85% 85%,color-mix(in srgb,var(--accent) 5%,transparent),transparent 60%)}
+ .app-shell[data-theme] .sidebar nav button.is-active::before{transform-origin:center;animation:nexo-nav-indicator 330ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] :is(.sidebar nav button.is-active,.bottom-nav > button.is-active) > svg{animation:nexo-nav-arrive 300ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] :is(.planning-tabs button[aria-selected=true],.planning-secondary-tabs button[aria-selected=true],.sidebar-cloud-link.is-active){animation:nexo-selection-glow 420ms ease-out}
+ .app-shell[data-theme] :is(.planning-tabs button[aria-selected=true],.planning-secondary-tabs button[aria-selected=true]) > svg{animation:nexo-nav-arrive 300ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] :is(.dashboard-workspace,.page-content,.cloud-hub) :is(.section-heading,.insight-heading){animation:nexo-enter 360ms var(--nexo-motion-ease) backwards}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(-n+6){animation:nexo-record-arrive 380ms var(--nexo-motion-ease) backwards}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(2){animation-delay:35ms}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(3){animation-delay:70ms}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(4){animation-delay:105ms}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(5){animation-delay:140ms}
+ .app-shell[data-theme] :is(.history-row,.account-card,.planning-record,.category-list>article,.bank-import-match,.more-menu>button):nth-child(6){animation-delay:175ms}
+ .app-shell[data-theme] .balance-hero-orbit{animation:nexo-orbit-intro 700ms var(--nexo-motion-ease) backwards}
+ .app-shell[data-theme] .balance-hero-orbit--two{animation-delay:100ms}
+ .app-shell[data-theme] .balance-hero-symbol{animation:nexo-hero-symbol-intro 680ms var(--nexo-motion-ease) backwards}
+ .app-shell[data-theme] :is(.category-library,.dashboard-alerts,.planning-data-details,.chart-data-details)[open]>:not(summary){animation:nexo-reveal-content 260ms var(--nexo-motion-ease) backwards}
+ .app-shell[data-theme] .category-library>summary>svg{transition:transform 220ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] .finance-chart-svg circle{transform-box:fill-box;transform-origin:center;animation:nexo-chart-point 420ms var(--nexo-motion-ease) backwards;animation-delay:180ms}
+ .app-shell[data-theme] :is(.button,.entity-action,.icon-button,.balance-hero-action):active:not(:disabled)>svg{animation:nexo-icon-confirm 220ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] :is(.button,.entity-action,.icon-button,.balance-hero-action,.bottom-nav>button):not(:disabled):focus-visible{transition:outline-offset 160ms,box-shadow 160ms;outline-offset:3px}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .app-shell[data-theme] :is(.sidebar nav button,.sidebar-tool-link,.sidebar-cloud-link,.more-menu>button) svg{transition:translate 200ms var(--nexo-motion-ease)}
+ .app-shell[data-theme] :is(.sidebar nav button,.sidebar-tool-link,.sidebar-cloud-link,.more-menu>button):hover svg:first-child{translate:0 -2px}
+ .app-shell[data-theme] :is(.history-actions,.row-actions) button:not(:disabled):hover svg{scale:1.1}
+ .app-shell[data-theme] :is(.history-actions,.row-actions) button svg{transition:scale 160ms var(--nexo-motion-ease)}
+}

@@ -42,3 +42,22 @@ test('os cartões mantêm dados reais, foco e alinhamento no movimento reduzido'
  await account.getByRole('button',{name:'Editar'}).focus();
  await expect(account.getByRole('button',{name:'Editar'})).toBeFocused();
 });
+
+test('transições de navegação e seleção usam a camada compartilhada',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/');
+ const nav=page.getByRole('navigation',{name:'Navegação principal'});
+ await nav.getByRole('button',{name:'Contas',exact:true}).click();
+ const icon=nav.getByRole('button',{name:'Contas',exact:true}).locator('svg');
+ await expect(icon).toHaveCSS('animation-name','nexo-nav-arrive');
+ await expect(nav.getByRole('button',{name:'Contas',exact:true})).toHaveAttribute('aria-current','page');
+ await nav.getByRole('button',{name:'Investimentos',exact:true}).click();
+ await page.getByRole('tab',{name:'Planejamento de investimentos',exact:true}).click();
+ const selected=page.getByRole('tab',{name:'Planejamento de investimentos',exact:true});
+ await expect(selected).toHaveAttribute('aria-selected','true');
+ await expect(selected).toHaveCSS('animation-name','nexo-selection-glow');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(selected).toHaveCSS('animation-name','none');
+ await expect(page).toHaveTitle('NEXO Bank');
+});
