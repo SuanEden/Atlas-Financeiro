@@ -16,7 +16,7 @@ test('dashboard local renderiza, alterna tema e mantém o primeiro uso vazio', a
 
   await page.goto('/');
   await expect(page).toHaveURL(new URL('/', testInfo.project.use.baseURL!).href);
-  await expect(page).toHaveTitle(/^NEXO Bank \| v\d+\.\d+\.\d+ · (?:local|[a-f0-9]{7})$/);
+  await expect(page).toHaveTitle('NEXO Bank');
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   await expect(page.locator('svg.balance-hero-symbol')).toHaveCount(1);
   await expect(page.locator('svg.balance-hero-symbol path')).toHaveAttribute('fill','currentColor');

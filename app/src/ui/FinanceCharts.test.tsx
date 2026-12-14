@@ -137,6 +137,8 @@ describe('gráficos do dashboard financeiro', () => {
     expect(html).toContain('Compromissos e receitas previstos');
     expect(html).toContain('Despesas pagas por categoria');
     expect(html).toContain('Ainda não há valores para este gráfico.');
+    expect(html).toContain('Os compromissos e receitas previstos no período selecionado aparecerão aqui.');
+    expect(html).toContain('chart-empty-icon');
     expect(html).not.toContain('NaN');
   });
 
@@ -155,6 +157,7 @@ describe('gráficos do dashboard financeiro', () => {
     const html = renderToStaticMarkup(createElement(FinanceCharts, {state:data,month:'2026-10'}));
     expect(html).toContain('R$ 12,99');
     expect(html).toContain('Categoria de teste');
+    expect(html).toContain('chart-category-share');
   });
 });
 
