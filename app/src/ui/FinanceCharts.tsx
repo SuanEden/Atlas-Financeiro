@@ -242,17 +242,21 @@ const sizeLabel: Record<ChartSize, string> = { compact: 'Compacto', half: 'Médi
 function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: ChartConfig; onInspect?: (point:ChartPoint)=>void }) {
   const [hidden,setHidden]=useState<string[]>([]);
   const [hovered,setHovered]=useState<string>('');
+  const [zoom,setZoom]=useState(0);
+  const [zoomStart,setZoomStart]=useState(0);
   const circular = config.type === 'donut' || config.type === 'pie';
   const allSeries = config.measure === 'both'
     ? [{ key: 'income' as const, name: 'Entradas', color: 'var(--positive)' }, { key: 'expense' as const, name: 'Saídas', color: 'var(--negative)' }]
     : [{ key: config.measure, name: measureLabel[config.measure], color: config.measure === 'income' ? 'var(--positive)' : config.measure === 'expense' ? 'var(--negative)' : '#5487cc' }];
   const series=allSeries.filter(s=>!hidden.includes(s.key));
   const getValue = (row: ChartRow, key: 'income' | 'expense' | 'net') => key === 'net' ? row.income - row.expense : row[key];
-  const data = rows.map((row) => ({ ...row, net: row.income - row.expense }));
+  const fullData = rows.map((row,index) => ({ ...row,index,net:row.income-row.expense }));
+  const start=Math.min(zoomStart,Math.max(0,rows.length-zoom));
+  const data=!circular&&zoom>0?fullData.slice(start,start+zoom):fullData;
   const anyData = data.some((row) => allSeries.some((s) => getValue(row, s.key) !== 0n));
   if (!anyData) return <div className="finance-chart-empty"><span className="chart-empty-icon" aria-hidden="true"><BarChart3 size={26}/></span><strong>Ainda não há valores para este gráfico.</strong><small>{config.source === 'forecast' ? 'Os compromissos e receitas previstos no período selecionado aparecerão aqui.' : 'Os valores realizados no período e filtros selecionados aparecerão aqui.'}</small></div>;
   if (circular) {
-    const positive = data.map((row,index) => ({ index,label: row.label, value: getValue(row, config.measure === 'income' ? 'income' : 'expense') })).filter((row) => row.value > 0n);
+    const positive = data.map((row) => ({ index:row.index,label: row.label, value: getValue(row, config.measure === 'income' ? 'income' : 'expense') })).filter((row) => row.value > 0n);
     const total = positive.reduce((sum, row) => sum + row.value, 0n);
     if (total <= 0n) return <div className="finance-chart-empty">Nenhum valor positivo disponível para a distribuição.</div>;
     let offset = 0;
@@ -282,6 +286,7 @@ function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: Ch
   const x = (index: number) => 54 + step * (index + 0.5);
   const path = (key: 'income' | 'expense' | 'net') => data.map((row, index) => (index === 0 ? 'M ' : ' L ') + x(index).toFixed(2) + ' ' + y(money(getValue(row, key))).toFixed(2)).join('');
   return <>
+    {onInspect&&rows.length>3?<div className="chart-zoom-controls"><label>Zoom<select value={zoom} onChange={e=>{setZoom(Number(e.target.value));setZoomStart(0);}}><option value={0}>Todo o período</option>{[3,6,12].filter(n=>n<rows.length).map(n=><option key={n} value={n}>{n} pontos</option>)}</select></label>{zoom>0?<><button type="button" className="button button--secondary" disabled={start===0} onClick={()=>setZoomStart(Math.max(0,start-zoom))}>Anterior</button><button type="button" className="button button--secondary" disabled={start+zoom>=rows.length} onClick={()=>setZoomStart(Math.min(rows.length-zoom,start+zoom))}>Próximo</button></>:null}</div>:null}
     <svg viewBox="0 0 530 258" role={onInspect?"group":"img"} aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3, 4].map((tick) => {
         const value = lower + (upper - lower) * (4 - tick) / 4;
@@ -292,11 +297,11 @@ function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: Ch
         const value = money(getValue(row, s.key));
         const width = Math.min(34, step / (series.length + 0.6));
         const barX = x(index) - (series.length * width) / 2 + seriesIndex * width;
-        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGRectElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={value === 0 ? 0 : Math.abs(y(value) - zero)} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
+        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index:row.index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGRectElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index:row.index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={value === 0 ? 0 : Math.abs(y(value) - zero)} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
       })}</g> : <g key={s.key}>
         {config.type === 'area' ? <path className="nexo-motion-area" d={path(s.key) + ' L ' + x(data.length - 1) + ' ' + zero + ' L ' + x(0) + ' ' + zero + ' Z'} fill={s.color} opacity=".14" /> : null}
         <path className="nexo-motion-line" pathLength={1} d={path(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {data.map((row, index) => <circle key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGCircleElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} cx={x(index)} cy={y(money(getValue(row, s.key)))} r={onInspect?6:4} fill={s.color} stroke="var(--surface)" strokeWidth="1.5"><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></circle>)}
+        {data.map((row, index) => <circle key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index:row.index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGCircleElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index:row.index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} cx={x(index)} cy={y(money(getValue(row, s.key)))} r={onInspect?6:4} fill={s.color} stroke="var(--surface)" strokeWidth="1.5"><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></circle>)}
       </g>)}
       {data.map((row, index) => <text key={index} x={x(index)} y="240" fontSize={data.length > 8 ? '9' : '12'} textAnchor="middle" fill="currentColor">{row.label.length > (data.length > 8 ? 6 : 11) ? row.label.slice(0, data.length > 8 ? 5 : 10) + '…' : row.label}</text>)}
     </svg>
@@ -328,14 +333,14 @@ function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancial
   const dates=[...new Set(entries.map(e=>e.date))].sort();
   const csv=()=>{
     const escape=(value:string)=>'"'+(/^[=+@\-\t\r]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
-    const lines=[['Data','Descrição','Conta','Categoria','Tipo','Valor em centavos'].join(';'),...visible.map(e=>[e.date,e.description,e.account,e.category,e.kind,String(signed(e))].map(escape).join(';'))];
+    const lines=[['Data','Descrição','Conta','Categoria','Tipo','Valor em centavos'].join(';'),...visible.map(e=>[e.date,e.description,e.account,e.category,e.kind].map(escape).concat(String(signed(e))).join(';'))];
     const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='nexo-detalhamento.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   const previous=chart.dimension==='month'&&point.index>0?rows[point.index-1]:undefined;
   const value=(r:ChartRow)=>point.metric==='net'?r.income-r.expense:r[point.metric];
   return <DialogFrame title="Detalhamento financeiro" wide onClose={onClose}>
     <div className="chart-inspection"><p className="section-kicker">{chart.source==='realized'?'Realizado':'Previsto'} · {row?.label??'Período'} · {measureLabel[point.metric]}</p>
-      <div className="chart-inspection-total"><small>Total do recorte</small><strong>{formatBRL(total)}</strong><span>{visible.length} registros</span></div>
+      <div className="chart-inspection-total"><small>Total do recorte</small><strong>{formatBRL(total)}</strong><span>{visible.length} registros{visible.length?' · média '+formatBRL(total/BigInt(visible.length)):''}</span></div>
       {previous&&row?<p>Período anterior ({previous.label}): {formatBRL(value(previous))} · Diferença: {formatBRL(value(row)-value(previous))}</p>:null}
       <label>Pesquisar lançamentos<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Descrição, conta ou categoria"/></label>
       <label>Data<select value={day} onChange={e=>setDay(e.target.value)}><option value="">Todas as datas</option>{dates.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
@@ -628,7 +633,7 @@ export function FinanceCharts({ state, month, ownerId = 'local' }: { state: Loca
       {!freeBoard&&(dragId || resizingId) ? <div className="chart-guides-hint" role="status">{resizingId ? 'Bolinhas: espaço disponível para ampliar o gráfico' : 'Bolinhas: área livre para reposicionar o gráfico'}</div> : null}
     </div>}
     <div className="chart-studio-footer"><span>As configurações dos gráficos ficam salvas neste navegador, separadas dos lançamentos financeiros.</span>{charts.length > 0 ? <button className="text-button" type="button" onClick={() => { if (window.confirm('Restaurar os três gráficos sugeridos e substituir o layout atual?')) setCharts(defaultCharts()); }}><RotateCcw size={14} />Restaurar padrão</button> : null}</div>
-    {expanded&&!inspection?<DialogFrame title={expanded.title} wide onClose={()=>setExpanded(null)}><div className="chart-expanded"><ChartVisual rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>setInspection({chart:expanded,point})}/><ChartDetails rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>setInspection({chart:expanded,point})}/></div></DialogFrame>:null}
+    {expanded&&!inspection?<DialogFrame title={expanded.title} wide onClose={()=>setExpanded(null)}><div className="chart-expanded"><ChartVisual rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>{setExpanded(null);setInspection({chart:expanded,point});}}/><ChartDetails rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>{setExpanded(null);setInspection({chart:expanded,point});}}/></div></DialogFrame>:null}
     {inspection?<ChartInspection state={state} month={month} chart={inspection.chart} point={inspection.point} onClose={()=>setInspection(null)}/>:null}
     {editing ? <ChartEditor key={editing.id} initial={editing} state={state} month={month} onSave={save} onCancel={() => setEditing(null)} /> : null}
   </section>;
