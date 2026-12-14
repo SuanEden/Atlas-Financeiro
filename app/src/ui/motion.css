@@ -127,3 +127,14 @@
  .app-shell[data-theme] :is(.history-actions,.row-actions) button:not(:disabled):hover svg{scale:1.1}
  .app-shell[data-theme] :is(.history-actions,.row-actions) button svg{transition:scale 160ms var(--nexo-motion-ease)}
 }
+
+
+/* Slow orbital lights around the existing NEXO mark; no layout or data changes. */
+.balance-hero-orbit::after{content:'';position:absolute;top:-3px;left:50%;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);opacity:.8}
+@keyframes nexo-orbit-dynamic{from{rotate:0deg}to{rotate:360deg}}
+@media(prefers-reduced-motion:no-preference){
+ .app-shell[data-theme] .balance-hero-orbit--one{animation:nexo-orbit-intro 700ms var(--nexo-motion-ease) backwards,nexo-orbit-dynamic 14s linear infinite}
+ .app-shell[data-theme] .balance-hero-orbit--two{animation:nexo-orbit-intro 700ms var(--nexo-motion-ease) backwards,nexo-orbit-dynamic 22s linear infinite reverse;animation-delay:100ms,0ms}
+ .balance-hero:hover .balance-hero-symbol{filter:brightness(1.18);transition:filter .3s ease}
+}
+@media(prefers-reduced-motion:reduce){.app-shell[data-theme] .balance-hero-orbit{animation:none!important}}

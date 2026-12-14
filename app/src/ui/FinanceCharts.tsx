@@ -272,7 +272,7 @@ function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: Ch
       <div className={'finance-donut' + (config.type === 'pie' ? ' chart-pie-solid' : '')} style={{ background: gradient }} role={onInspect?'group':'img'} onClick={onInspect?event=>{const rect=event.currentTarget.getBoundingClientRect();const x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;const radius=Math.hypot(x,y)/(rect.width/2);if(radius>1||(config.type==='donut'&&radius<.74))return;const percent=(Math.atan2(x,-y)*180/Math.PI+360)%360/3.6;const part=parts.find(p=>percent>=p.from&&percent<p.to)??parts.at(-1);if(part)onInspect({index:part.index,metric});}:undefined} aria-label={parts.map((part) => part.label + ': ' + formatBRL(part.value)).join('; ')}>
         {config.type === 'donut' ? <div><small>Total</small><strong><AnimatedMetric value={total}/></strong></div> : null}
       </div>
-      <div className="finance-category-legend">{parts.map((part) => <div key={part.index}><i style={{ background: part.color }} /><span>{part.label}<small className="chart-category-share">{new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1}).format(Number(part.value * 10000n / total) / 10000)}</small></span><strong>{onInspect?<button type="button" className="chart-value-action" aria-label={part.label+': '+formatBRL(part.value)} onClick={()=>onInspect({index:part.index,metric})}>{formatBRL(part.value)}</button>:formatBRL(part.value)}</strong></div>)}</div>
+      <div className="finance-category-legend">{parts.map((part) => <div key={part.index}><i style={{ background: part.color }} /><span>{part.label}<small className="chart-category-share">{onInspect?<button type="button" className="chart-percent-action" aria-label={'Detalhar porcentagem de '+part.label} onClick={()=>onInspect({index:part.index,metric})}>{new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(Number(part.value*10000n/total)/10000)}</button>:new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1}).format(Number(part.value * 10000n / total) / 10000)}</small></span><strong>{onInspect?<button type="button" className="chart-value-action" aria-label={part.label+': '+formatBRL(part.value)} onClick={()=>onInspect({index:part.index,metric})}>{formatBRL(part.value)}</button>:formatBRL(part.value)}</strong></div>)}</div>
     </div>;
   }
   const values = data.flatMap((row) => series.map((s) => money(getValue(row, s.key))));
@@ -322,6 +322,7 @@ function ChartDetails({ rows, config,onInspect }: { rows: ChartRow[]; config: Ch
 
 function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancialState;month:string;chart:ChartConfig;point:ChartPoint;onClose:()=>void}){
   const [day,setDay]=useState('');
+  const [openGroup,setOpenGroup]=useState<string|null>(null);
   const [search,setSearch]=useState('');
   const contributions=new Map<number,ChartContribution[]>();
   const rows=buildChartRows(state,month,chart,contributions);
@@ -330,6 +331,12 @@ function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancial
   const signed=(e:ChartContribution)=>point.metric==='net'&&e.kind==='expense'?-e.amount:e.amount;
   const visible=entries.filter(e=>(!day||e.date===day)&&[e.description,e.account,e.category].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
   const total=visible.reduce((sum,e)=>sum+signed(e),0n);
+  const groups=new Map<string,ChartContribution[]>();
+  for(const e of visible){const key=chart.dimension==='category'?e.account:e.category;const list=groups.get(key)??[];list.push(e);groups.set(key,list);}
+  const distribution=[...groups].map(([name,records])=>({name,records,value:records.reduce((sum,e)=>sum+signed(e),0n)})).sort((a,b)=>a.value>b.value?-1:a.value<b.value?1:a.name.localeCompare(b.name,'pt-BR'));
+  const percentAllowed=total>0n&&visible.every(e=>signed(e)>=0n);
+  const percent=(v:bigint)=>new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(Number(v*10000n/total)/10000);
+  const timeline=(records:ChartContribution[])=><ol className="chart-timeline">{[...records].sort((a,b)=>b.date.localeCompare(a.date)).map((e,i)=><li key={i}><details><summary><span><small>{e.date}</small><strong>{e.description}</strong><small>{e.category}</small></span><strong>{formatBRL(signed(e))}</strong></summary><div className="chart-timeline-detail"><span>Conta: {e.account}</span><span>Categoria: {e.category}</span><span>{chart.source==='realized'?'Realizado':'Previsto'}</span>{percentAllowed?<span>Participação no recorte: {percent(signed(e))}</span>:null}</div></details></li>)}</ol>;
   const dates=[...new Set(entries.map(e=>e.date))].sort();
   const csv=()=>{
     const escape=(value:string)=>'"'+(/^[=+@\-\t\r]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
@@ -338,14 +345,16 @@ function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancial
   };
   const previous=chart.dimension==='month'&&point.index>0?rows[point.index-1]:undefined;
   const value=(r:ChartRow)=>point.metric==='net'?r.income-r.expense:r[point.metric];
-  return <DialogFrame title="Detalhamento financeiro" wide onClose={onClose}>
+  return <DialogFrame title={'Detalhamento · '+(row?.label??'Período')+' · '+measureLabel[point.metric]} wide onClose={onClose}>
     <div className="chart-inspection"><p className="section-kicker">{chart.source==='realized'?'Realizado':'Previsto'} · {row?.label??'Período'} · {measureLabel[point.metric]}</p>
-      <div className="chart-inspection-total"><small>Total do recorte</small><strong>{formatBRL(total)}</strong><span>{visible.length} registros{visible.length?' · média '+formatBRL(total/BigInt(visible.length)):''}</span></div>
+      <div className="chart-inspection-total"><small>Total do recorte</small><strong>{formatBRL(total)}</strong><span>{chart.source==='realized'?'Realizado':'Previsto'}</span></div>
+      <div className="chart-inspection-kpis"><div><small>Registros</small><strong>{visible.length}</strong></div><div><small>Média</small><strong>{visible.length?formatBRL(total/BigInt(visible.length)):'—'}</strong></div><div><small>Maior contribuição</small><strong>{visible.length?formatBRL(visible.reduce((max,e)=>signed(e)>max?signed(e):max,signed(visible[0]!))):'—'}</strong></div></div>
       {previous&&row?<p>Período anterior ({previous.label}): {formatBRL(value(previous))} · Diferença: {formatBRL(value(row)-value(previous))}</p>:null}
       <label>Pesquisar lançamentos<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Descrição, conta ou categoria"/></label>
       <label>Data<select value={day} onChange={e=>setDay(e.target.value)}><option value="">Todas as datas</option>{dates.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
       <button className="button button--secondary" type="button" onClick={csv} disabled={!visible.length}>Exportar CSV</button>
-      <div className="chart-inspection-list">{visible.map((e,i)=><div key={i}><div><strong>{e.description}</strong><small>{e.date} · {e.account} · {e.category}</small></div><strong>{formatBRL(signed(e))}</strong></div>)}</div>
+      <section aria-label="Distribuição do recorte"><h3>{chart.dimension==='category'?'Por conta':'Por categoria'}</h3><small>{percentAllowed?'Percentuais sobre o total do recorte filtrado.':'Contribuições assinadas; percentual indisponível para este recorte.'}</small>
+      {distribution.length===1?timeline(distribution[0]!.records):distribution.map((group,index)=><div className="chart-distribution-group" key={group.name}><button type="button" className="chart-distribution-button" aria-expanded={openGroup===group.name} onClick={()=>setOpenGroup(openGroup===group.name?null:group.name)}><span className="chart-distribution-name"><strong>{group.name}</strong><small>{formatBRL(group.value)}</small></span><strong>{percentAllowed?percent(group.value):formatBRL(group.value)}</strong><span aria-hidden="true">{openGroup===group.name?'−':'+'}</span>{percentAllowed?<span className="chart-distribution-track"><i style={{width:Math.min(100,Number(group.value*10000n/total)/100)+'%',background:palette[index%palette.length]}}/></span>:null}</button>{openGroup===group.name?timeline(group.records):null}</div>)}</section>
       {!visible.length?<p>Nenhum registro neste recorte.</p>:null}
       <p className="chart-point-hint">Valores provenientes dos mesmos registros e filtros do gráfico. Estornos mantêm seu sinal; previsões não são valores realizados.</p>
     </div>
