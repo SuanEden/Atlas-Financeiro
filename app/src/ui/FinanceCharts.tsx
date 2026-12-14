@@ -154,7 +154,11 @@ export function findFreeChartPosition(rects:readonly BoardRect[], id:string, des
   throw new Error('Não há espaço livre suficiente no painel.');
 }
 
-export function buildChartRows(state: LocalFinancialState, month: string, config: ChartConfig): ChartRow[] {
+export type ChartContribution = { date:string; description:string; account:string; category:string; kind:'income'|'expense'; amount:bigint };
+export type ChartPoint = { index:number; metric:'income'|'expense'|'net' };
+export function buildChartRows(state: LocalFinancialState, month: string, config: ChartConfig, contributions?: Map<number, ChartContribution[]>): ChartRow[] {
+  contributions?.clear();
+  const entries = new Map<ChartRow, ChartContribution[]>();
   const explicitDays = Array.isArray(config.selectedDates) && config.selectedDates.length > 0
     ? [...new Set(config.selectedDates.filter(validDate))].sort() : [];
   if (config.selectedDates !== undefined && explicitDays.length === 0) return [];
@@ -193,6 +197,7 @@ export function buildChartRows(state: LocalFinancialState, month: string, config
     if (kind === 'income') row.income += amount;
     else row.expense += amount;
     totals.set(key, row);
+    if(contributions){const list=entries.get(row)??[];list.push({date,description:event.description,account:accountNames.get(event.accountId)??'Conta removida',category:categoryNames.get(event.categoryId??'')??'Sem categoria',kind,amount});entries.set(row,list);}
   };
   if (config.source === 'realized') {
     // Exactly the same cash basis as calculateCashTotals: effective settlements, not planned events.
@@ -212,7 +217,8 @@ export function buildChartRows(state: LocalFinancialState, month: string, config
     }
   }
   const rows = [...totals.values()];
-  if (config.dimension === 'month') return rows;
+  const finish=(result:ChartRow[])=>{if(contributions)result.forEach((row,index)=>contributions.set(index,entries.get(row)??[]));return result;};
+  if (config.dimension === 'month') return finish(rows);
   const selected = (row: ChartRow): bigint => config.measure === 'income' ? row.income
     : config.measure === 'expense' ? row.expense
     : config.measure === 'net' ? row.income - row.expense : row.income + row.expense;
@@ -222,9 +228,10 @@ export function buildChartRows(state: LocalFinancialState, month: string, config
     return av === bv ? a.label.localeCompare(b.label, 'pt-BR') : av > bv ? -1 : 1;
   });
   const nonzero = rows.filter((row) => row.income !== 0n || row.expense !== 0n);
-  if (nonzero.length <= 9) return nonzero;
+  if (nonzero.length <= 9) return finish(nonzero);
   const rest = nonzero.slice(8).reduce((sum, row) => ({ label: 'Outros', income: sum.income + row.income, expense: sum.expense + row.expense }), { label: 'Outros', income: 0n, expense: 0n });
-  return [...nonzero.slice(0, 8), rest];
+  if(contributions)entries.set(rest,nonzero.slice(8).flatMap(row=>entries.get(row)??[]));
+  return finish([...nonzero.slice(0, 8), rest]);
 }
 
 const measureLabel: Record<ChartMeasure, string> = { income: 'Entradas', expense: 'Saídas', both: 'Entradas e saídas', net: 'Resultado líquido' };
@@ -232,32 +239,36 @@ const dimensionLabel: Record<ChartDimension, string> = { month: 'Mês', category
 const typeLabel: Record<ChartType, string> = { bar: 'Barras', line: 'Linhas', area: 'Área', donut: 'Rosca', pie: 'Pizza' };
 const sizeLabel: Record<ChartSize, string> = { compact: 'Compacto', half: 'Médio', wide: 'Largo' };
 
-function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }) {
+function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: ChartConfig; onInspect?: (point:ChartPoint)=>void }) {
+  const [hidden,setHidden]=useState<string[]>([]);
+  const [hovered,setHovered]=useState<string>('');
   const circular = config.type === 'donut' || config.type === 'pie';
-  const series = config.measure === 'both'
+  const allSeries = config.measure === 'both'
     ? [{ key: 'income' as const, name: 'Entradas', color: 'var(--positive)' }, { key: 'expense' as const, name: 'Saídas', color: 'var(--negative)' }]
     : [{ key: config.measure, name: measureLabel[config.measure], color: config.measure === 'income' ? 'var(--positive)' : config.measure === 'expense' ? 'var(--negative)' : '#5487cc' }];
+  const series=allSeries.filter(s=>!hidden.includes(s.key));
   const getValue = (row: ChartRow, key: 'income' | 'expense' | 'net') => key === 'net' ? row.income - row.expense : row[key];
   const data = rows.map((row) => ({ ...row, net: row.income - row.expense }));
-  const anyData = data.some((row) => series.some((s) => getValue(row, s.key) !== 0n));
+  const anyData = data.some((row) => allSeries.some((s) => getValue(row, s.key) !== 0n));
   if (!anyData) return <div className="finance-chart-empty"><span className="chart-empty-icon" aria-hidden="true"><BarChart3 size={26}/></span><strong>Ainda não há valores para este gráfico.</strong><small>{config.source === 'forecast' ? 'Os compromissos e receitas previstos no período selecionado aparecerão aqui.' : 'Os valores realizados no período e filtros selecionados aparecerão aqui.'}</small></div>;
   if (circular) {
-    const positive = data.map((row) => ({ label: row.label, value: getValue(row, config.measure === 'income' ? 'income' : 'expense') })).filter((row) => row.value > 0n);
+    const positive = data.map((row,index) => ({ index,label: row.label, value: getValue(row, config.measure === 'income' ? 'income' : 'expense') })).filter((row) => row.value > 0n);
     const total = positive.reduce((sum, row) => sum + row.value, 0n);
     if (total <= 0n) return <div className="finance-chart-empty">Nenhum valor positivo disponível para a distribuição.</div>;
     let offset = 0;
     const parts = positive.map((row, index) => {
-      const portion = Number(row.value * 10000n / total) / 100;
+      const portion = Number(row.value) / Number(total) * 100;
       const from = offset;
       offset += portion;
       return { ...row, color: palette[index % palette.length]!, from, to: offset };
     });
+    const metric=config.measure==='income'?'income':'expense';
     const gradient = 'conic-gradient(' + parts.map((part) => part.color + ' ' + part.from + '% ' + part.to + '%').join(', ') + ')';
     return <div className="chart-pie-layout">
-      <div className={'finance-donut' + (config.type === 'pie' ? ' chart-pie-solid' : '')} style={{ background: gradient }} role="img" aria-label={parts.map((part) => part.label + ': ' + formatBRL(part.value)).join('; ')}>
+      <div className={'finance-donut' + (config.type === 'pie' ? ' chart-pie-solid' : '')} style={{ background: gradient }} role={onInspect?'group':'img'} onClick={onInspect?event=>{const rect=event.currentTarget.getBoundingClientRect();const x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;const radius=Math.hypot(x,y)/(rect.width/2);if(radius>1||(config.type==='donut'&&radius<.74))return;const percent=(Math.atan2(x,-y)*180/Math.PI+360)%360/3.6;const part=parts.find(p=>percent>=p.from&&percent<p.to)??parts.at(-1);if(part)onInspect({index:part.index,metric});}:undefined} aria-label={parts.map((part) => part.label + ': ' + formatBRL(part.value)).join('; ')}>
         {config.type === 'donut' ? <div><small>Total</small><strong><AnimatedMetric value={total}/></strong></div> : null}
       </div>
-      <div className="finance-category-legend">{parts.map((part) => <div key={part.label}><i style={{ background: part.color }} /><span>{part.label}<small className="chart-category-share">{new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1}).format(Number(part.value * 10000n / total) / 10000)}</small></span><strong>{formatBRL(part.value)}</strong></div>)}</div>
+      <div className="finance-category-legend">{parts.map((part) => <div key={part.index}><i style={{ background: part.color }} /><span>{part.label}<small className="chart-category-share">{new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1}).format(Number(part.value * 10000n / total) / 10000)}</small></span><strong>{onInspect?<button type="button" className="chart-value-action" aria-label={part.label+': '+formatBRL(part.value)} onClick={()=>onInspect({index:part.index,metric})}>{formatBRL(part.value)}</button>:formatBRL(part.value)}</strong></div>)}</div>
     </div>;
   }
   const values = data.flatMap((row) => series.map((s) => money(getValue(row, s.key))));
@@ -271,7 +282,7 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
   const x = (index: number) => 54 + step * (index + 0.5);
   const path = (key: 'income' | 'expense' | 'net') => data.map((row, index) => (index === 0 ? 'M ' : ' L ') + x(index).toFixed(2) + ' ' + y(money(getValue(row, key))).toFixed(2)).join('');
   return <>
-    <svg viewBox="0 0 530 258" role="img" aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
+    <svg viewBox="0 0 530 258" role={onInspect?"group":"img"} aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3, 4].map((tick) => {
         const value = lower + (upper - lower) * (4 - tick) / 4;
         return <g key={tick}><line x1="52" x2="508" y1={y(value)} y2={y(value)} stroke="currentColor" opacity=".12" /><text x="45" y={y(value) + 4} fontSize="11" textAnchor="end" fill="currentColor" opacity=".9">{new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}</text></g>;
@@ -281,24 +292,59 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
         const value = money(getValue(row, s.key));
         const width = Math.min(34, step / (series.length + 0.6));
         const barX = x(index) - (series.length * width) / 2 + seriesIndex * width;
-        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={value === 0 ? 0 : Math.abs(y(value) - zero)} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
+        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGRectElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={value === 0 ? 0 : Math.abs(y(value) - zero)} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
       })}</g> : <g key={s.key}>
         {config.type === 'area' ? <path className="nexo-motion-area" d={path(s.key) + ' L ' + x(data.length - 1) + ' ' + zero + ' L ' + x(0) + ' ' + zero + ' Z'} fill={s.color} opacity=".14" /> : null}
         <path className="nexo-motion-line" pathLength={1} d={path(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {data.map((row, index) => <circle key={index} cx={x(index)} cy={y(money(getValue(row, s.key)))} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="1.5"><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></circle>)}
+        {data.map((row, index) => <circle key={index} {...(onInspect?{role:'button',tabIndex:0,'aria-label':row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key)),onClick:()=>onInspect({index,metric:s.key}),onKeyDown:(event:ReactKeyboardEvent<SVGCircleElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onInspect({index,metric:s.key});}},onMouseEnter:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onMouseLeave:()=>setHovered(''),onFocus:()=>setHovered(row.label+' · '+s.name+': '+formatBRL(getValue(row,s.key))),onBlur:()=>setHovered('')}: {})} cx={x(index)} cy={y(money(getValue(row, s.key)))} r={onInspect?6:4} fill={s.color} stroke="var(--surface)" strokeWidth="1.5"><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></circle>)}
       </g>)}
       {data.map((row, index) => <text key={index} x={x(index)} y="240" fontSize={data.length > 8 ? '9' : '12'} textAnchor="middle" fill="currentColor">{row.label.length > (data.length > 8 ? 6 : 11) ? row.label.slice(0, data.length > 8 ? 5 : 10) + '…' : row.label}</text>)}
     </svg>
-    <div className="finance-chart-legend">{series.map((s) => <span key={s.key}><i className="finance-dot" style={{ background: s.color }} />{s.name}</span>)}</div>
+    <div className="finance-chart-legend">{allSeries.map(s=>onInspect&&allSeries.length>1?<button key={s.key} type="button" className="chart-series-toggle" aria-pressed={!hidden.includes(s.key)} onClick={()=>setHidden(prev=>prev.includes(s.key)?prev.filter(k=>k!==s.key):prev.length<allSeries.length-1?[...prev,s.key]:prev)}><i className="finance-dot" style={{background:s.color}}/>{s.name}</button>:<span key={s.key}><i className="finance-dot" style={{background:s.color}}/>{s.name}</span>)}</div>
+    {onInspect?<small className="chart-point-hint" aria-live="polite">{hovered||'Toque ou clique em um valor para investigar.'}</small>:null}
   </>;
 }
 
-function ChartDetails({ rows, config }: { rows: ChartRow[]; config: ChartConfig }) {
+function ChartDetails({ rows, config,onInspect }: { rows: ChartRow[]; config: ChartConfig;onInspect?: (point:ChartPoint)=>void }) {
+  const cell=(index:number,metric:ChartPoint['metric'],value:bigint)=>onInspect?<button type="button" className="chart-value-action" aria-label={rows[index]!.label+' · '+measureLabel[metric]+': '+formatBRL(value)} onClick={()=>onInspect({index,metric})}>{formatBRL(value)}</button>:formatBRL(value);
   return <details className="chart-data-details"><summary>Ver valores detalhados</summary>
     <div className="chart-data-scroll"><table><thead><tr><th scope="col">{dimensionLabel[config.dimension]}</th>{config.measure === 'both' ? <><th scope="col">Entradas</th><th scope="col">Saídas</th></> : <th scope="col">{measureLabel[config.measure]}</th>}</tr></thead>
-      <tbody>{rows.map((row) => <tr key={row.label}><th scope="row">{row.label}</th>{config.measure === 'both' ? <><td>{formatBRL(row.income)}</td><td>{formatBRL(row.expense)}</td></> : <td>{formatBRL(config.measure === 'net' ? row.income - row.expense : row[config.measure])}</td>}</tr>)}</tbody>
+      <tbody>{rows.map((row,index) => <tr key={index}><th scope="row">{row.label}</th>{config.measure === 'both' ? <><td>{cell(index,"income",row.income)}</td><td>{cell(index,"expense",row.expense)}</td></> : <td>{cell(index,config.measure,config.measure === 'net' ? row.income - row.expense : row[config.measure])}</td>}</tr>)}</tbody>
     </table></div>
   </details>;
+}
+
+
+function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancialState;month:string;chart:ChartConfig;point:ChartPoint;onClose:()=>void}){
+  const [day,setDay]=useState('');
+  const [search,setSearch]=useState('');
+  const contributions=new Map<number,ChartContribution[]>();
+  const rows=buildChartRows(state,month,chart,contributions);
+  const row=rows[point.index];
+  const entries=(contributions.get(point.index)??[]).filter(e=>point.metric==='net'||e.kind===point.metric);
+  const signed=(e:ChartContribution)=>point.metric==='net'&&e.kind==='expense'?-e.amount:e.amount;
+  const visible=entries.filter(e=>(!day||e.date===day)&&[e.description,e.account,e.category].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
+  const total=visible.reduce((sum,e)=>sum+signed(e),0n);
+  const dates=[...new Set(entries.map(e=>e.date))].sort();
+  const csv=()=>{
+    const escape=(value:string)=>'"'+(/^[=+@\-\t\r]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+    const lines=[['Data','Descrição','Conta','Categoria','Tipo','Valor em centavos'].join(';'),...visible.map(e=>[e.date,e.description,e.account,e.category,e.kind,String(signed(e))].map(escape).join(';'))];
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='nexo-detalhamento.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  const previous=chart.dimension==='month'&&point.index>0?rows[point.index-1]:undefined;
+  const value=(r:ChartRow)=>point.metric==='net'?r.income-r.expense:r[point.metric];
+  return <DialogFrame title="Detalhamento financeiro" wide onClose={onClose}>
+    <div className="chart-inspection"><p className="section-kicker">{chart.source==='realized'?'Realizado':'Previsto'} · {row?.label??'Período'} · {measureLabel[point.metric]}</p>
+      <div className="chart-inspection-total"><small>Total do recorte</small><strong>{formatBRL(total)}</strong><span>{visible.length} registros</span></div>
+      {previous&&row?<p>Período anterior ({previous.label}): {formatBRL(value(previous))} · Diferença: {formatBRL(value(row)-value(previous))}</p>:null}
+      <label>Pesquisar lançamentos<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Descrição, conta ou categoria"/></label>
+      <label>Data<select value={day} onChange={e=>setDay(e.target.value)}><option value="">Todas as datas</option>{dates.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
+      <button className="button button--secondary" type="button" onClick={csv} disabled={!visible.length}>Exportar CSV</button>
+      <div className="chart-inspection-list">{visible.map((e,i)=><div key={i}><div><strong>{e.description}</strong><small>{e.date} · {e.account} · {e.category}</small></div><strong>{formatBRL(signed(e))}</strong></div>)}</div>
+      {!visible.length?<p>Nenhum registro neste recorte.</p>:null}
+      <p className="chart-point-hint">Valores provenientes dos mesmos registros e filtros do gráfico. Estornos mantêm seu sinal; previsões não são valores realizados.</p>
+    </div>
+  </DialogFrame>;
 }
 
 type FilterOption = { id: string; name: string };
@@ -388,6 +434,8 @@ function ChartEditor({ initial, state, month, onSave, onCancel }: { initial: Cha
 export function FinanceCharts({ state, month, ownerId = 'local' }: { state: LocalFinancialState; month: string; ownerId?: string }) {
   const storageKey = 'atlas-financeiro:charts:v1:' + ownerId;
   const [charts, setCharts] = useState<ChartConfig[]>(() => readChartLayout(ownerId));
+  const [inspection,setInspection]=useState<{chart:ChartConfig;point:ChartPoint}|null>(null);
+  const [expanded,setExpanded]=useState<ChartConfig|null>(null);
   const [editing, setEditing] = useState<ChartConfig | null>(null);
   const [organizing, setOrganizing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -560,6 +608,7 @@ export function FinanceCharts({ state, month, ownerId = 'local' }: { state: Loca
         const y=dragPreview?.id===chart.id?dragPreview.y:chart.gridY??0;
         return <article key={chart.id} data-chart-id={chart.id} style={placed?{gridColumn:`${Math.min(BOARD_COLUMNS-columnsFor(chart,minimumColumns),x)+1} / span ${columnsFor(chart,minimumColumns)}`,gridRow:`${y+1} / span ${rowsFor(chart)}`,minHeight:chart.heightPx??380}:{gridColumn:`span ${visibleColumns}`,...(chart.heightPx?{minHeight:chart.heightPx}:{})}} className={'finance-chart-card chart-studio-card chart-studio-card--' + chart.size + (dragId === chart.id ? ' chart-studio-card--dragging' : '')} onDragOver={!freeBoard&&organizing ? (event) => event.preventDefault() : undefined} onDrop={!freeBoard&&organizing ? (event) => { event.preventDefault(); event.stopPropagation(); if (dragId) move(dragId, index); setDragId(null); } : undefined}>
           <div className={"chart-card-heading" + (organizing && freeBoard ? " chart-card-heading--movable" : "")} onPointerDown={organizing && freeBoard ? (event) => { if ((event.target as HTMLElement).closest("button")) return; moveStart(event, chart); } : undefined} onPointerMove={organizing && freeBoard ? movePointer : undefined} onPointerUp={organizing && freeBoard ? moveEnd : undefined} onPointerCancel={organizing && freeBoard ? moveEnd : undefined}><div className="chart-card-title"><h3>{chart.title}</h3><p>{chart.source === 'realized' ? 'Realizado' : 'Previsto'} · {chart.months === 1 ? '1 mês' : chart.months + ' meses'} · por {dimensionLabel[chart.dimension].toLocaleLowerCase('pt-BR')}</p></div><div className="chart-card-actions">
+            {!organizing?<button type="button" aria-label={'Ampliar '+chart.title} title="Ampliar gráfico" onClick={()=>setExpanded(chart)}><Maximize2 size={17}/></button>:null}
             {organizing ? <><button type="button" className="chart-drag-handle" draggable={!freeBoard} onPointerDown={(event)=>moveStart(event,chart)} onKeyDown={(event)=>positionByKeyboard(event,chart.id)} onDragStart={!freeBoard?(event)=>{setDragId(chart.id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',chart.id);}:undefined} onDragEnd={!freeBoard?()=>setDragId(null):undefined} title="Arrastar gráfico para qualquer posição livre" aria-label={'Posicionar '+chart.title}><GripVertical size={18}/></button><button type="button" onClick={()=>freeBoard?shiftChart(chart.id,-5,0):move(chart.id,index-1)} disabled={!freeBoard&&index===0} title="Mover cinco bolinhas para esquerda" aria-label={'Mover '+chart.title+' para antes'}><ArrowLeft size={17}/><ArrowUp className="chart-move-mobile" size={17}/></button><button type="button" onClick={()=>freeBoard?shiftChart(chart.id,5,0):move(chart.id,index+1)} disabled={!freeBoard&&index===charts.length-1} title="Mover cinco bolinhas para direita" aria-label={'Mover '+chart.title+' para depois'}><ArrowRight size={17}/><ArrowDown className="chart-move-mobile" size={17}/></button></> : null}
             {organizing ? <><button type="button" className="chart-size-toggle" onClick={() => setSizeMenu(sizeMenu === chart.id ? null : chart.id)} aria-label={'Tamanho de ' + chart.title} aria-expanded={sizeMenu === chart.id} title="Alterar tamanho"><Maximize2 size={16} /><span>Tamanho</span></button>
             <button type="button" onClick={() => setEditing(chart)} aria-label={'Editar ' + chart.title} title="Editar gráfico"><Pencil size={17} /></button>
@@ -571,14 +620,16 @@ export function FinanceCharts({ state, month, ownerId = 'local' }: { state: Loca
             {requestedColumns < minimumColumns ? <span className="chart-size-limit">A largura mínima é ajustada automaticamente para não cortar o gráfico.</span> : null}
             <button type="button" className="chart-size-close" onClick={() => setSizeMenu(null)} aria-label="Fechar opções de tamanho">Concluir</button>
           </div> : null}
-          <div className="chart-visual-frame"><ChartVisual rows={rows} config={chart} /></div>
-          <ChartDetails rows={rows} config={chart} />
+          <div className="chart-visual-frame"><ChartVisual rows={rows} config={chart} {...(!organizing?{onInspect:(point:ChartPoint)=>setInspection({chart,point})}:{})}/></div>
+          <ChartDetails rows={rows} config={chart} {...(!organizing?{onInspect:(point:ChartPoint)=>setInspection({chart,point})}:{})}/>
           {organizing ? <button type="button" className="chart-resize-handle" aria-label={'Arraste para redimensionar ' + chart.title} title="Arraste para ajustar largura e altura" onPointerDown={(event) => resizeStart(event, chart)} onPointerMove={resizeMove} onPointerUp={resizeEnd} onPointerCancel={resizeEnd}><Maximize2 size={16} /></button> : null}
         </article>;
       })}
       {!freeBoard&&(dragId || resizingId) ? <div className="chart-guides-hint" role="status">{resizingId ? 'Bolinhas: espaço disponível para ampliar o gráfico' : 'Bolinhas: área livre para reposicionar o gráfico'}</div> : null}
     </div>}
     <div className="chart-studio-footer"><span>As configurações dos gráficos ficam salvas neste navegador, separadas dos lançamentos financeiros.</span>{charts.length > 0 ? <button className="text-button" type="button" onClick={() => { if (window.confirm('Restaurar os três gráficos sugeridos e substituir o layout atual?')) setCharts(defaultCharts()); }}><RotateCcw size={14} />Restaurar padrão</button> : null}</div>
+    {expanded&&!inspection?<DialogFrame title={expanded.title} wide onClose={()=>setExpanded(null)}><div className="chart-expanded"><ChartVisual rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>setInspection({chart:expanded,point})}/><ChartDetails rows={buildChartRows(state,month,expanded)} config={expanded} onInspect={point=>setInspection({chart:expanded,point})}/></div></DialogFrame>:null}
+    {inspection?<ChartInspection state={state} month={month} chart={inspection.chart} point={inspection.point} onClose={()=>setInspection(null)}/>:null}
     {editing ? <ChartEditor key={editing.id} initial={editing} state={state} month={month} onSave={save} onCancel={() => setEditing(null)} /> : null}
   </section>;
 }
