@@ -240,7 +240,7 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
   const getValue = (row: ChartRow, key: 'income' | 'expense' | 'net') => key === 'net' ? row.income - row.expense : row[key];
   const data = rows.map((row) => ({ ...row, net: row.income - row.expense }));
   const anyData = data.some((row) => series.some((s) => getValue(row, s.key) !== 0n));
-  if (!anyData) return <div className="finance-chart-empty">Ainda não há valores para este gráfico.</div>;
+  if (!anyData) return <div className="finance-chart-empty"><span className="chart-empty-icon" aria-hidden="true"><BarChart3 size={26}/></span><strong>Ainda não há valores para este gráfico.</strong><small>{config.source === 'forecast' ? 'Os compromissos e receitas previstos no período selecionado aparecerão aqui.' : 'Os valores realizados no período e filtros selecionados aparecerão aqui.'}</small></div>;
   if (circular) {
     const positive = data.map((row) => ({ label: row.label, value: getValue(row, config.measure === 'income' ? 'income' : 'expense') })).filter((row) => row.value > 0n);
     const total = positive.reduce((sum, row) => sum + row.value, 0n);
@@ -257,7 +257,7 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
       <div className={'finance-donut' + (config.type === 'pie' ? ' chart-pie-solid' : '')} style={{ background: gradient }} role="img" aria-label={parts.map((part) => part.label + ': ' + formatBRL(part.value)).join('; ')}>
         {config.type === 'donut' ? <div><small>Total</small><strong><AnimatedMetric value={total}/></strong></div> : null}
       </div>
-      <div className="finance-category-legend">{parts.map((part) => <div key={part.label}><i style={{ background: part.color }} /><span>{part.label}</span><strong>{formatBRL(part.value)}</strong></div>)}</div>
+      <div className="finance-category-legend">{parts.map((part) => <div key={part.label}><i style={{ background: part.color }} /><span>{part.label}<small className="chart-category-share">{new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:1}).format(Number(part.value * 10000n / total) / 10000)}</small></span><strong>{formatBRL(part.value)}</strong></div>)}</div>
     </div>;
   }
   const values = data.flatMap((row) => series.map((s) => money(getValue(row, s.key))));
@@ -274,14 +274,14 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
     <svg viewBox="0 0 530 258" role="img" aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3, 4].map((tick) => {
         const value = lower + (upper - lower) * (4 - tick) / 4;
-        return <g key={tick}><line x1="52" x2="508" y1={y(value)} y2={y(value)} stroke="currentColor" opacity=".12" /><text x="45" y={y(value) + 4} fontSize="10" textAnchor="end" fill="currentColor" opacity=".75">{new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}</text></g>;
+        return <g key={tick}><line x1="52" x2="508" y1={y(value)} y2={y(value)} stroke="currentColor" opacity=".12" /><text x="45" y={y(value) + 4} fontSize="11" textAnchor="end" fill="currentColor" opacity=".9">{new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}</text></g>;
       })}
       {min < 0 ? <line x1="52" x2="508" y1={zero} y2={zero} stroke="currentColor" opacity=".45" strokeDasharray="4 3" /> : null}
       {series.map((s, seriesIndex) => config.type === 'bar' ? <g key={s.key}>{data.map((row, index) => {
         const value = money(getValue(row, s.key));
         const width = Math.min(34, step / (series.length + 0.6));
         const barX = x(index) - (series.length * width) / 2 + seriesIndex * width;
-        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={Math.max(0.5, Math.abs(y(value) - zero))} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
+        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={value === 0 ? 0 : Math.abs(y(value) - zero)} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
       })}</g> : <g key={s.key}>
         {config.type === 'area' ? <path className="nexo-motion-area" d={path(s.key) + ' L ' + x(data.length - 1) + ' ' + zero + ' L ' + x(0) + ' ' + zero + ' Z'} fill={s.color} opacity=".14" /> : null}
         <path className="nexo-motion-line" pathLength={1} d={path(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
