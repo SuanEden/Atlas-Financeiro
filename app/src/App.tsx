@@ -1,3 +1,4 @@
+import {animateThemeChange,trackCardLight,useRecordHighlights} from './ui/motion';
 import {pluggyMappingKey} from './application/pluggy-mapping-key';
 import {liabilityPosition} from './domain/liabilities';
 import {IntelligencePanel,InvoiceLinkDialog,useInvoiceRecords} from './ui/IntelligencePanel';
@@ -90,6 +91,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
 
 export function FinancialWorkspace({finance,sessionControls,sessionManagement,factoryResetPanel,seedConfiguration,budgetSync,liabilitySync,assetSync,planningCloud,readCleanupProtection,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,testMode=false}:{finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;factoryResetPanel?:ReactNode;seedConfiguration?:(raw:string)=>Promise<string>;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;readCleanupProtection?:()=>Promise<CleanupProtection>;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
+  useRecordHighlights('finance:'+userId+':'+(serverId??'local'),loading,[...state.accounts,...state.categories,...state.events]);
   const classificationScope=(serverId??'local')+':'+userId;
   const [classification,setClassification]=useState<{scope:string;rows:CategoryOverride[];error:string}>({scope:'',rows:[],error:''});
   useEffect(()=>{const refresh=()=>{try{setClassification({scope:classificationScope,rows:readOverrides(localStorage,classificationScope),error:''});}catch{setClassification({scope:classificationScope,rows:[],error:'Não foi possível ler as classificações locais.'});}};refresh();window.addEventListener('storage',refresh);window.addEventListener(overridesChanged,refresh);return()=>{window.removeEventListener('storage',refresh);window.removeEventListener(overridesChanged,refresh);};},[classificationScope]);
@@ -125,11 +127,12 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   }
   const refreshProps={onRefresh:()=>void refreshVersion(),refreshing,refreshDisabled:refreshBlocked||refreshing};
 
-  function toggleTheme() {
-    setDark((current) => {
-      const next = !current;
-      localStorage.setItem('atlas-financeiro:theme:v2', next ? 'dark' : 'light');
-      return next;
+  function toggleTheme(event:React.MouseEvent<HTMLButtonElement>) {
+    const next=!dark;
+    animateThemeChange(event.currentTarget,()=>{
+      localStorage.setItem('atlas-financeiro:theme:v2',next?'dark':'light');
+      document.documentElement.dataset.atlasOpeningTheme=next?'dark':'light';
+      setDark(next);
     });
   }
 
@@ -307,7 +310,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   const openTransaction = () => setModal({ type: 'transaction' });
 
   return (
-    <main className="app-shell" data-theme={dark ? 'dark' : 'light'}>
+    <main className="app-shell" data-theme={dark ? 'dark' : 'light'} onPointerMove={trackCardLight}>
       <aside className="sidebar" inert={loading||undefined}>
         <Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} />
         <div className="sidebar-section-label">ESPAÇO FINANCEIRO</div>
@@ -321,7 +324,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
       </aside>
 
       <section className="workspace">
-        <header className="topbar" inert={loading||undefined}><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<button type="button" className="build-version" aria-label="Atualizar versão do NEXO Bank" aria-busy={refreshing} disabled={refreshProps.refreshDisabled} title={`Atualizar aplicativo · Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`} onClick={refreshProps.onRefresh}>{refreshing?<span>Atualizando…</span>:<><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</>}</button>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
+        <header className="topbar" inert={loading||undefined}><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<button type="button" className="build-version" aria-label="Atualizar versão do NEXO Bank" aria-busy={refreshing} disabled={refreshProps.refreshDisabled} title={`Atualizar aplicativo · Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`} onClick={refreshProps.onRefresh}>{refreshing?<span>Atualizando…</span>:<><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version} · {__ATLAS_BUILD_INFO__.commit}</>}</button>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button nexo-theme-toggle" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
 
         {refreshError?<div className="error-banner" role="alert"><span>{refreshError}</span><button type="button" onClick={()=>setRefreshError('')}>Fechar</button></div>:null}
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
@@ -337,7 +340,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
               <button type="button" onClick={()=>setPage('investments')}><span className="more-menu-icon"><TrendingUp size={20}/></span><span><strong>Investimentos</strong><small>Contas e saldos de investimento</small></span><ChevronRight size={20}/></button>
               <button type="button" onClick={()=>{setPlanningEntry({section:'overview',backup:false});setPage('planning');}}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Planejamento</strong><small>Projeções e obrigações futuras</small></span><ChevronRight size={20}/></button>
               <NexoTasksLink placement="menu" />
-              <button type="button" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
+              <button type="button" className="nexo-theme-toggle" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
             {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={displayState} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
             {page === 'dashboard' ? <Dashboard intelligence={intelligence} integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={displayState} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}

@@ -1,3 +1,4 @@
+import {AnimatedMetric} from './motion';
 import { NexoSelect } from './NexoSelect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, GripVertical, Maximize2, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
@@ -254,7 +255,7 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
     const gradient = 'conic-gradient(' + parts.map((part) => part.color + ' ' + part.from + '% ' + part.to + '%').join(', ') + ')';
     return <div className="chart-pie-layout">
       <div className={'finance-donut' + (config.type === 'pie' ? ' chart-pie-solid' : '')} style={{ background: gradient }} role="img" aria-label={parts.map((part) => part.label + ': ' + formatBRL(part.value)).join('; ')}>
-        {config.type === 'donut' ? <div><small>Total</small><strong>{formatBRL(total)}</strong></div> : null}
+        {config.type === 'donut' ? <div><small>Total</small><strong><AnimatedMetric value={total}/></strong></div> : null}
       </div>
       <div className="finance-category-legend">{parts.map((part) => <div key={part.label}><i style={{ background: part.color }} /><span>{part.label}</span><strong>{formatBRL(part.value)}</strong></div>)}</div>
     </div>;
@@ -280,10 +281,10 @@ function ChartVisual({ rows, config }: { rows: ChartRow[]; config: ChartConfig }
         const value = money(getValue(row, s.key));
         const width = Math.min(34, step / (series.length + 0.6));
         const barX = x(index) - (series.length * width) / 2 + seriesIndex * width;
-        return <rect key={index} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={Math.max(0.5, Math.abs(y(value) - zero))} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
+        return <rect className={'nexo-motion-bar'+(value<0?' nexo-motion-bar--negative':'')} key={index} x={barX} y={Math.min(y(value), zero)} width={Math.max(2, width - 3)} height={Math.max(0.5, Math.abs(y(value) - zero))} rx="3" fill={s.color}><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></rect>;
       })}</g> : <g key={s.key}>
-        {config.type === 'area' ? <path d={path(s.key) + ' L ' + x(data.length - 1) + ' ' + zero + ' L ' + x(0) + ' ' + zero + ' Z'} fill={s.color} opacity=".14" /> : null}
-        <path d={path(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        {config.type === 'area' ? <path className="nexo-motion-area" d={path(s.key) + ' L ' + x(data.length - 1) + ' ' + zero + ' L ' + x(0) + ' ' + zero + ' Z'} fill={s.color} opacity=".14" /> : null}
+        <path className="nexo-motion-line" pathLength={1} d={path(s.key)} fill="none" stroke={s.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {data.map((row, index) => <circle key={index} cx={x(index)} cy={y(money(getValue(row, s.key)))} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="1.5"><title>{row.label}: {formatBRL(getValue(row, s.key))}</title></circle>)}
       </g>)}
       {data.map((row, index) => <text key={index} x={x(index)} y="240" fontSize={data.length > 8 ? '9' : '12'} textAnchor="middle" fill="currentColor">{row.label.length > (data.length > 8 ? 6 : 11) ? row.label.slice(0, data.length > 8 ? 5 : 10) + '…' : row.label}</text>)}

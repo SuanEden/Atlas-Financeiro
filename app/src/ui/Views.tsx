@@ -1,3 +1,4 @@
+import {AnimatedMetric} from './motion';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
 import {CleanInitializationPanel} from './CleanInitializationPanel';
 import {invoiceDescription} from '../application/keyword-rules';
@@ -147,7 +148,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
           <span className="balance-hero-kicker"><span className="balance-hero-dot" />Seu dinheiro disponível</span>
-          <h2 id="balance-hero-title">{freeComplete ? formatBRL(available) : 'Saldo a conciliar'}</h2>
+          <h2 id="balance-hero-title">{freeComplete ? <AnimatedMetric value={available}/> : 'Saldo a conciliar'}</h2>
           <p>{freeComplete ? 'Soma das contas livres com saldo conciliado.' : 'Concilie suas contas para visualizar o valor disponível.'}</p>
           <div className="balance-hero-actions"><button className="balance-hero-action" type="button" onClick={() => onNavigate('accounts')}><WalletCards size={17}/>Ver contas</button><button className="balance-hero-action balance-hero-action--soft" type="button" onClick={() => onNavigate('movements')}><ArrowLeftRight size={17}/>Ver extrato</button></div>
         </div>
@@ -384,7 +385,7 @@ function MovementHistoryArticle({
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = `movement-history-${event.id}`;
-  return <article className={`history-row${cancelled ? ' history-row--superseded' : ''}`}>
+  return <article data-nexo-record={event.id} className={`history-row${cancelled ? ' history-row--superseded' : ''}`}>
     <MovementRow event={event} state={state} detailed hideStatus={returnedCents > 0n} historyControl={history.length > 0 ? (
       <button
         type="button"
@@ -446,10 +447,10 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
     {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
-      return <article className={'account-card'+(archived?' account-card--archived':'')} key={account.id}>
+      return <article data-nexo-record={account.id} className={'account-card'+(archived?' account-card--archived':'')} key={account.id}>
         <div className="account-card__top"><span className="account-icon"><WalletCards size={20}/></span>{archived?<span className="availability availability--restricted">Arquivada</span>:<span className={`availability availability--${account.availability}`}>{availabilityLabels[account.availability]}</span>}</div>
         <h2>{account.name}</h2><p>{accountKindLabels[account.kind]}</p>
-        <strong>{confirmed?formatBRL(calculateAccountBalance(state,account.id)):estimated?`Estimado: ${formatBRL(openingAmount)}`:'A conciliar'}</strong>
+        <strong>{confirmed?<AnimatedMetric value={calculateAccountBalance(state,account.id)}/>:estimated?`Estimado: ${formatBRL(openingAmount)}`:'A conciliar'}</strong>
         <p>{confirmed?`Saldo confirmado em ${formatFinancialDate(opening?.referenceDate??'0001-01-01')}`:estimated?'Saldo informado como estimativa':'Saldo inicial ainda não informado'}</p>
         {!archived&&!confirmed?<button className="text-button" onClick={()=>onReconcile(account)}>{estimated?'Confirmar saldo':'Conciliar saldo'}</button>:null}
         <div className="entity-card-actions">
@@ -489,7 +490,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
     {visibleCategories.length>0?<label className="category-search">Buscar categoria<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da categoria"/></label>:null}
     {visibleCategories.length===0?<EmptyPanel icon={<FolderOpen/>} title="Nenhuma categoria criada" description="Categorias são opcionais e ficam somente neste dispositivo." action="Criar categoria" onAction={onAdd}/>:<div className="category-list">{visibleCategories.filter(c=>!search.trim()||[c.name,parents.get(c.parentId??'')??''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'))).map(category=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],category.userId,'category',category.id);
-      return <article key={category.id} className={archived?'category-row--archived':''}>
+      return <article data-nexo-record={category.id} key={category.id} className={archived?'category-row--archived':''}>
         <span className={`category-dot category-dot--${category.kind}`}/>
         <div><h2>{category.name}</h2><p>{category.kind==='income'?'Receita':category.kind==='expense'?'Despesa':'Receita e despesa'}{category.parentId===undefined?'':` · dentro de ${parents.get(category.parentId)??'categoria'}`}{archived?' · Arquivada':''}</p></div>
         <div className="entity-card-actions">
@@ -575,7 +576,7 @@ function PageHeading({ title, subtitle, action }: { title: string; subtitle?: st
 }
 
 function MoneyStat({ label, value }: { label: string; value: bigint | string }) {
-  return <div><span>{label}</span><strong>{typeof value === 'bigint' ? formatBRL(value) : value}</strong></div>;
+  return <div><span>{label}</span><strong><AnimatedMetric value={value}/></strong></div>;
 }
 
 function EmptyPanel({ icon, title, description, action, onAction, disabled = false }: { icon: React.ReactNode; title: string; description: string; action: string; onAction: () => void; disabled?: boolean }) {
@@ -597,7 +598,7 @@ function MovementRow({ event, state, detailed = false, hideStatus = false, histo
     ? (refunded === event.amountCents ? 'Estornada integralmente' : 'Estornada parcialmente')
     : eventStatusLabel(event, category);
   const Icon = event.kind === 'income' ? ArrowDownLeft : event.kind === 'expense' ? ArrowUpRight : ArrowLeftRight;
-  return <div className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{refund?'Estorno bancário':eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? (event.kind==='expense'?' · Sem categoria':'') : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span>{hideStatus ? null : <span className={`status-text status-text--${event.status}`}>{status}</span>}</div>;
+  return <div data-nexo-record={detailed?undefined:event.id} className="movement-row"><span className={`movement-icon movement-icon--${event.kind}`}><Icon size={18} /></span><span className="movement-main"><span className="movement-name-line"><strong>{event.description}</strong>{historyControl}</span><small>{refund?'Estorno bancário':eventLabel(event)} · {account?.name ?? 'Conta'}{category === undefined ? (event.kind==='expense'?' · Sem categoria':'') : ` · ${category.name}`}{detailed ? ` · ${formatFinancialDate(event.competenceDate)}${event.dueDate === undefined || event.certainty !== 'confirmed' ? '' : ` · Vence ${formatFinancialDate(event.dueDate)}`}` : ''}</small></span><span className={`movement-amount movement-amount--${event.kind}`}>{eventAmountSign(event)}{formatBRL(event.amountCents)}</span>{hideStatus ? null : <span className={`status-text status-text--${event.status}`}>{status}</span>}</div>;
 }
 
 function accountBalanceLabel(state: LocalFinancialState, accountId: string): string {

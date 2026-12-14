@@ -1,3 +1,4 @@
+import {AnimatedMetric} from './motion';
 import {NexoMonthField} from './NexoMonthField';
 import {calendarReminders} from '../application/calendar-reminders';
 import {percentLabel} from '../domain/management-kpis';
@@ -9,7 +10,7 @@ import {LiabilityStore} from '../application/liability-store';
 import {goalProgress,type LiabilityRecord,type Goal} from '../domain/liabilities';
 import {formatFinancialDate} from './financial-view';
 const monthLabel=(m:string)=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z'));
-const stat=(label:string,value:bigint|string|null)=><div><span>{label}</span><strong>{typeof value==='bigint'?formatBRL(value):value??'A conciliar'}</strong></div>;
+const stat=(label:string,value:bigint|string|null)=><div><span>{label}</span><strong><AnimatedMetric value={value??'A conciliar'}/></strong></div>;
 function useCommitments(ownerId:string,serverId:string){
  const store=useMemo(()=>new LiabilityStore(ownerId,serverId),[ownerId,serverId]);
  const [records,setRecords]=useState<LiabilityRecord[]|null>(null),[error,setError]=useState(false);
@@ -56,7 +57,7 @@ export function InvestmentInsights({state,today}:{state:LocalFinancialState;toda
  const [month,setMonth]=useState(today.slice(0,7));
  const view=investmentOverview(state,today,month);
  return <section className="flow-section investment-insights" aria-label="Patrimônio e aportes"><div className="section-heading insight-heading"><div><p className="section-kicker">Patrimônio registrado</p><h2>Visão consolidada dos investimentos</h2></div><NexoMonthField label="Movimentações do mês" value={month} onChange={setMonth}/></div>
- <div className="nexo-investment-hero"><span>Patrimônio atual conciliado</span><strong>{view.totalCents===null?"A conciliar":formatBRL(view.totalCents)}</strong><small>Saldo registrado · não inclui cotações declaradas</small></div><div className="forecast-grid nexo-investment-metrics">{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
+ <div className="nexo-investment-hero"><span>Patrimônio atual conciliado</span><strong><AnimatedMetric value={view.totalCents??"A conciliar"}/></strong><small>Saldo registrado · não inclui cotações declaradas</small></div><div className="forecast-grid nexo-investment-metrics">{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
  <p className="form-note">Aportes e resgates são transferências líquidas entre investimentos e demais contas. Ajustes não representam rentabilidade comprovada. As posições por ativo são controladas separadamente abaixo.</p>
  {view.totalCents!==null&&view.totalCents>0n&&view.rows.every(r=>r.balance>=0n)?<div className="investment-allocation">{view.rows.map(r=><div key={r.id}><div className="liability-toolbar"><span>{r.name}</span><b>{formatBRL(r.balance)}</b></div><progress max={10000} value={Number(r.balance*10000n/view.totalCents!)} aria-label={'Participação de '+r.name}/></div>)}</div>:null}
  </section>;
