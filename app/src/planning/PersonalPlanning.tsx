@@ -2,7 +2,7 @@ import {useRecordHighlights} from '../ui/motion';
 import {InvestmentPlanSimulator} from './InvestmentPlanSimulator';
 import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Account, Category, LocalFinancialState } from '../domain';
 import { calculateAccountBalance, hasReconciledOpeningBalance, formatBRL, parseBRL } from '../domain';
 import {
@@ -229,6 +229,11 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
   </section>;
 }
 
+function PlanningRecordGroups<T>({items,hasValue,render,emptyLabel}:{items:T[];hasValue:(item:T)=>boolean;render:(item:T)=>ReactNode;emptyLabel:string}){
+  const populated=items.filter(hasValue),remaining=items.filter(item=>!hasValue(item));
+  return <div className="planning-records">{populated.map(render)}{remaining.length>0?<details className="planning-edit" open={populated.length===0||undefined}><summary>{emptyLabel} · {remaining.length}</summary><div className="planning-records">{remaining.map(render)}</div></details>:null}</div>;
+}
+
 function Goals({plan,accounts,ledger,change,busy,onFailure}:{plan:FinancialPlan;accounts:Account[];ledger:LocalFinancialState;change:Editor;busy:boolean;onFailure:(reason:unknown)=>void}){
   const [name,setName]=useState('');
   const [target,setTarget]=useState('');
@@ -277,13 +282,13 @@ function Goals({plan,accounts,ledger,change,busy,onFailure}:{plan:FinancialPlan;
       <label>Prioridade<NexoSelect aria-label="Prioridade da nova meta" value={priority} onChange={e=>setPriority(e.target.value as Goal['priority'])}><option value="unset">A definir</option><option value="high">Alta</option><option value="medium">Média</option><option value="low">Baixa</option></NexoSelect></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void addGoal().catch(onFailure)}>Adicionar meta</button></details>
-    <div className="planning-records">{plan.goals.map(goal=>{
+    <PlanningRecordGroups items={plan.goals} hasValue={goal=>(goal.targetCents!==null&&goal.targetCents!==0)||goal.allocations.length>0} emptyLabel="Metas sem valor ou reserva" render={goal=>{
       const allocated=sumGoalAllocations(goal);
       return <article data-nexo-record={goal.id} className="planning-record" key={goal.id}><div><strong>{goal.name}</strong><p>Reserva vinculada: {goal.allocations.length===0?'Sem registros':money(allocated)} · Alvo: {money(goal.targetCents)} · {goal.deadline??'Sem prazo'}</p><small>{goal.allocations.length} registro(s) de reserva · prioridade {priorityLabel[goal.priority]}</small>{goal.targetCents!==null&&goal.targetCents>0&&<div className="planning-history"><progress aria-label={'Progresso das reservas '+goal.name} max={100} value={Math.min(100,allocated/goal.targetCents*100)}/><small>{Math.min(100,allocated/goal.targetCents*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}% do objetivo em reservas vinculadas</small>{same(goal.name,'Reserva de emergência')&&goal.targetCents===300000?<div aria-label="Marcos da reserva de emergência">{[50000,150000,300000].map(m=><small key={m}>{allocated>=m?'✓ ':''}{money(m)} · {allocated>=m?'Atingido':'A atingir'}</small>)}</div>:null}</div>}<div className="planning-history">{goal.allocations.map(a=><div key={a.id}><small>{a.on}: {money(a.cents)} · {accounts.find(account=>account.id===a.accountId)?.name??'Conta não encontrada'} {a.canceledAt?'· Cancelada em '+a.canceledAt:''}</small>{!a.canceledAt?<button type="button" className="text-button" disabled={busy} onClick={()=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,allocations:updateItem(g.allocations,a.id,old=>({...old,canceledAt:new Date().toISOString().slice(0,10)}))}))})).catch(onFailure)}>Cancelar reserva</button>:null}</div>)}</div></div>
         <label>Estado<NexoSelect aria-label={'Estado '+goal.name} value={goal.status} disabled={busy} onChange={e=>void change(prev=>({...prev,goals:updateItem(prev.goals,goal.id,g=>({...g,status:e.target.value as Goal['status']}))})).catch(onFailure)}><option value="active">Ativa</option><option value="paused">Pausada</option><option value="completed">Concluída</option></NexoSelect></label>
         <GoalEditor key={goalEditVersion(goal)} goal={goal} change={change} busy={busy} onFailure={onFailure}/>
     </article>;
-    })}</div>
+    }}/>
     {plan.goals.some(g=>g.status==='active')?<div className="planning-contribution"><h3>Reservar valor para uma meta</h3><div className="planning-grid">
       <label>Meta<NexoSelect value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Selecione</option>{plan.goals.filter(g=>g.status==='active').map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</NexoSelect></label>
       <label>Conta livre conciliada<NexoSelect variant="account" value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="">Selecione</option>{free.map(a=><option data-nexo-kind={a.kind} value={a.id} key={a.id}>{a.name} · disponível para novas reservas: {money(Math.max(0,Number(calculateAccountBalance(ledger,a.id))-reservedForAccount(plan,a.id)))}</option>)}</NexoSelect></label>
@@ -353,9 +358,9 @@ function Recurrences({months,plan,categories,change,busy,onFailure}:{months:numb
       {direction==='expense'?<label className="planning-check"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/>Despesa compartilhada</label>:null}
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Salvar rascunho</button>
-    <div className="planning-records">{plan.recurrences.map(item=><article data-nexo-record={item.id} key={item.id} className="planning-record nexo-recurrence-record"><div><div className="nexo-recurrence-heading"><strong>{item.name}</strong><span className="nexo-analysis-tag">{item.status==='active'?'Confirmada':item.status==='paused'?'Pausada':'Rascunho'}</span></div><p>{money(item.cents)} · {frequencyLabel[item.frequency]} · {item.dueDay?'dia '+item.dueDay:'vencimento desconhecido'} {item.shared?'· Compartilhada':''}</p><small>{item.direction==='income'?'Receita':item.necessity?'Despesa · '+necessityLabel[item.necessity]:'Despesa · necessidade a definir'} · somente planejamento</small>{item.status==='active'&&item.direction==='expense'&&item.frequency==='monthly'&&item.cents!==null?<details className="nexo-recurrence-detail"><summary>Detalhar estimativa</summary><p>{months} meses completos: <strong>{formatBRL(BigInt(item.cents)*BigInt(months))}</strong></p><small>Estimativa sem criar lançamento ou assumir pagamento.</small></details>:null}</div>
+    <PlanningRecordGroups items={plan.recurrences} hasValue={item=>item.cents!==null&&item.cents!==0} emptyLabel="Recorrências sem valor registrado" render={item=><article data-nexo-record={item.id} key={item.id} className="planning-record nexo-recurrence-record"><div><div className="nexo-recurrence-heading"><strong>{item.name}</strong><span className="nexo-analysis-tag">{item.status==='active'?'Confirmada':item.status==='paused'?'Pausada':'Rascunho'}</span></div><p>{money(item.cents)} · {frequencyLabel[item.frequency]} · {item.dueDay?'dia '+item.dueDay:'vencimento desconhecido'} {item.shared?'· Compartilhada':''}</p><small>{item.direction==='income'?'Receita':item.necessity?'Despesa · '+necessityLabel[item.necessity]:'Despesa · necessidade a definir'} · somente planejamento</small>{item.status==='active'&&item.direction==='expense'&&item.frequency==='monthly'&&item.cents!==null?<details className="nexo-recurrence-detail"><summary>Detalhar estimativa</summary><p>{months} meses completos: <strong>{formatBRL(BigInt(item.cents)*BigInt(months))}</strong></p><small>Estimativa sem criar lançamento ou assumir pagamento.</small></details>:null}</div>
       <label>Estado<NexoSelect disabled={busy} value={item.status} onChange={e=>{const status=e.currentTarget.value as PlannedRecurrence['status'];void change(prev=>({...prev,recurrences:updateItem(prev.recurrences,item.id,row=>({...row,status}))})).catch(onFailure);}}><option value="draft">Rascunho</option><option value="active" disabled={item.cents===null}>Confirmada para planejar</option><option value="paused">Pausada</option></NexoSelect></label>
-    </article>)}</div>
+    </article>}/>
   </section>;
 }
 
@@ -386,7 +391,7 @@ function Obligations({plan,change,busy,onFailure}:{plan:FinancialPlan;change:Edi
       <label>Observações<input value={notes} maxLength={1000} onChange={e=>setNotes(e.target.value)}/></label>
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Registrar referência</button>
-    <div className="planning-records">{plan.obligations.map(item=><article data-nexo-record={item.id} className="planning-record" key={item.id}><div><strong>{item.name}</strong><p>{money(item.cents)} · {item.dueDate??'Sem vencimento'} · {item.status==='historical'?'Histórico':item.status==='planned'?'Planejamento':'Pendente de confirmação'}</p><small>{item.notes}</small></div><label>Situação<NexoSelect value={item.status} disabled={busy} onChange={e=>void change(prev=>({...prev,obligations:updateItem(prev.obligations,item.id,row=>({...row,status:e.target.value as PlannedObligation['status']}))})).catch(onFailure)}><option value="needs_confirmation">Confirmar</option><option value="historical">Histórico</option><option value="planned">Planejado</option></NexoSelect></label></article>)}</div>
+    <PlanningRecordGroups items={plan.obligations} hasValue={item=>item.cents!==null&&item.cents!==0} emptyLabel="Obrigações sem valor registrado" render={item=><article data-nexo-record={item.id} className="planning-record" key={item.id}><div><strong>{item.name}</strong><p>{money(item.cents)} · {item.dueDate??'Sem vencimento'} · {item.status==='historical'?'Histórico':item.status==='planned'?'Planejamento':'Pendente de confirmação'}</p><small>{item.notes}</small></div><label>Situação<NexoSelect value={item.status} disabled={busy} onChange={e=>void change(prev=>({...prev,obligations:updateItem(prev.obligations,item.id,row=>({...row,status:e.target.value as PlannedObligation['status']}))})).catch(onFailure)}><option value="needs_confirmation">Confirmar</option><option value="historical">Histórico</option><option value="planned">Planejado</option></NexoSelect></label></article>}/>
   </section>;
 }
 

@@ -13,10 +13,10 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await expect(period.getByRole('combobox', { name: 'Mês inicial do planejamento — ano', exact: true })).toBeVisible();
   const projection=view.getByRole('region',{name:'Projeção mensal de caixa'});
   await expect(projection).toBeVisible();
-  await projection.getByLabel('Horizonte').selectOption('3');
+  await view.getByLabel('Horizonte',{exact:true}).selectOption('3');
   await expect(projection.locator('tbody tr')).toHaveCount(3);
   await expect(view.locator('.nexo-analysis-hero')).toContainText('3 meses');
-  await projection.getByLabel('Horizonte').selectOption('12');
+  await view.getByLabel('Horizonte',{exact:true}).selectOption('12');
   await expect(projection.locator('tbody tr')).toHaveCount(12);
   await expect(view.locator('.nexo-analysis-hero')).toContainText('12 meses');
   await expect(view.getByRole('region',{name:'Relatório financeiro mensal'})).toBeVisible();
@@ -28,6 +28,7 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
     await view.getByRole('tab',{name:tab,exact:true}).click();
     await expect(view.locator('.planning-tab-panel').getByRole('heading',{name:heading,exact:true})).toBeVisible();
     await expect(view.getByRole('tab',{name:tab,exact:true})).toHaveAttribute('aria-selected','true');
+    if(tab==='Dívidas'||tab==='Cartões'){await expect(view.getByLabel('Horizonte',{exact:true})).toHaveValue('12');await expect(view.getByText('Em aberto nos 12 meses selecionados',{exact:true})).toBeVisible();}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
   await view.getByRole('tab',{name:'Visão geral',exact:true}).click();

@@ -18,7 +18,7 @@ function useCommitments(ownerId:string,serverId:string){
  useEffect(()=>{setRecords(null);setError(false);const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError(true)});return()=>{sub.unsubscribe();};},[store]);
  return {records,error};
 }
-export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months,onMonthsChange}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number;onMonthsChange:(months:number)=>void}){
+export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number}){
  const [incomeReduction,setIncomeReduction]=useState(0),[expenseIncrease,setExpenseIncrease]=useState(0);
  const {records,error}=useCommitments(ownerId,serverId);
  const result=monthlyCashProjection(state,today,months,{incomeReduction,expenseIncrease});
@@ -29,7 +29,7 @@ export function PlanningInsights({state,today,ownerId,serverId='local',onMovemen
  const alert=financialAlerts(state,records??[],today);
  async function downloadReminders(){try{const ics=await calendarReminders(alert.items,today,serverId+':'+ownerId);const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='atlas-vencimentos.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setReminderStatus('Arquivo gerado. Importe-o em seu calendário e confira as notificações.');}catch{setReminderStatus('Não foi possível exportar os lembretes.');}}
  return <div className="financial-insights">
- <section className="flow-section" aria-label="Projeção mensal de caixa"><div className="section-heading insight-heading"><div><p className="section-kicker">Simulação · caixa livre</p><h2>Projeção de saldo futuro</h2></div><label>Horizonte<select value={months} onChange={e=>onMonthsChange(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></select></label></div>
+ <section className="flow-section" aria-label="Projeção mensal de caixa"><div className="section-heading insight-heading"><div><p className="section-kicker">Simulação · caixa livre</p><h2>Projeção de saldo futuro</h2></div></div>
  <p className="form-note">Mesmo horizonte do resumo de planejamento. Esta simulação parte dos saldos livres conciliados de hoje, não do mês inicial selecionado para compromissos. Não inclui investimentos, reservas, valores brutos de referência nem compromissos manuais que possam duplicar o caixa. A simulação não grava dados.</p>
  <div className="insight-controls"><label>Redução das receitas previstas: {incomeReduction}%<input type="range" min={0} max={50} step={5} value={incomeReduction} onChange={e=>setIncomeReduction(Number(e.target.value))}/></label><label>Aumento das despesas previstas: {expenseIncrease}%<input type="range" min={0} max={50} step={5} value={expenseIncrease} onChange={e=>setExpenseIncrease(Number(e.target.value))}/></label><button className="button button--secondary" type="button" onClick={()=>{setIncomeReduction(0);setExpenseIncrease(0);}}>Restaurar cenário</button></div>
  <div className="forecast-grid">{stat('Saldo livre atual',result.initialCents)}{stat('Saldo final estimado',result.rows.at(-1)?.balanceCents??null)}{stat('Cenário sem alterações',base.rows.at(-1)?.balanceCents??null)}{stat('Despesas vencidas no caixa',result.overdueCents)}</div>

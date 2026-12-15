@@ -15,7 +15,7 @@ import {LiabilityStore} from '../application/liability-store';
 import {formatFinancialDate} from './financial-view';
 import {DialogFrame} from './Forms';
 
-export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvailable=false,connectedCardsPanel,connectedDebtPanel}:{state:LocalFinancialState;today:string;month:string;ownerId:string;serverId?:string;mode:'debt'|'cards';syncAvailable?:boolean;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode}){
+export function LiabilityPanel({state,today,month,months=6,ownerId,serverId,mode,syncAvailable=false,connectedCardsPanel,connectedDebtPanel}:{state:LocalFinancialState;today:string;month:string;months?:number;ownerId:string;serverId?:string;mode:'debt'|'cards';syncAvailable?:boolean;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode}){
  const store=useMemo(()=>new LiabilityStore(ownerId,serverId??'local'),[ownerId,serverId]);
  const [records,setRecords]=useState<LiabilityRecord[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [kind,setKind]=useState<'debt'|'card'|'purchase'>(mode==='debt'?'debt':'card');
@@ -41,7 +41,7 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
  const selectedGroup=visibleRecords.find(r=>r.id===groupId);
  const selectedOutstanding=visibleDues.filter(d=>d.groupId===groupId).reduce((sum,d)=>sum+d.remainingCents,0n);
  const advanceable=visibleDues.filter(d=>d.groupId===groupId&&d.date>today&&d.remainingCents>0n).reduce((sum,d)=>sum+d.remainingCents,0n);
- const horizon=visibleDues.filter(d=>d.date.slice(0,7)>=month&&d.date.slice(0,7)<=addMonths(month,5));
+ const horizon=visibleDues.filter(d=>d.date.slice(0,7)>=month&&d.date.slice(0,7)<=addMonths(month,months-1));
  const horizonTotal=horizon.reduce((s,d)=>s+d.remainingCents,0n);
  const remaining=(id:string)=>position.dues.filter(d=>d.groupId===id).reduce((s,d)=>s+d.remainingCents,0n);
  function selectCard(id:string,date=purchaseDate){setCardId(id);const card=cards.find(c=>c.id===id);if(card&&date)try{setFirstDue(firstCardDue(card,date));}catch{/* Date field will validate on submit. */}}
@@ -73,7 +73,7 @@ export function LiabilityPanel({state,today,month,ownerId,serverId,mode,syncAvai
  {mode==='cards'?records.filter(r=>r.kind==='purchase').map(r=><p className="form-note" key={r.id}>{r.name} · {formatFinancialDate(r.date)} · {formatBRL(BigInt(r.amountCents))} · {r.installments} parcela(s)</p>):null}
  </section>
 </div>
- <div className="forecast-grid" style={mode==='cards'?{marginTop:16}:undefined}><div><span>{mode==='debt'?'Total de compromissos manuais':'Saldo em aberto cadastrado'}</span><strong>{formatBRL(total)}</strong></div><div><span>Vencidos</span><strong>{formatBRL(overdue)}</strong></div><div><span>Em aberto nos 6 meses selecionados</span><strong>{formatBRL(horizonTotal)}</strong></div></div>
+ <div className="forecast-grid" style={mode==='cards'?{marginTop:16}:undefined}><div><span>{mode==='debt'?'Total de compromissos manuais':'Saldo em aberto cadastrado'}</span><strong>{formatBRL(total)}</strong></div><div><span>Vencidos</span><strong>{formatBRL(overdue)}</strong></div><div><span>Em aberto nos {months} meses selecionados</span><strong>{formatBRL(horizonTotal)}</strong></div></div>
  {mode==='debt'?connectedDebtPanel:null}
  {position.invalid.length>0?<p role="alert" className="warning-copy">{position.invalid.length} vínculo(s) ou acordo(s) precisam de revisão. Registros incompatíveis não reduzem o saldo.</p>:null}
  {selectedCard?<DialogFrame wide title={'Gerenciar '+selectedCard.name} onClose={()=>setManagedCard(null)}><div className="atlas-card-settings"><div className="atlas-card-settings-preview" style={cardThemeStyle(selectedCard.name,themes[selectedCard.id])}><CreditCard size={26}/><strong>{selectedCard.name}</strong><small>Cartão manual</small><span>Limite disponível estimado</span><b>{formatBRL(BigInt(selectedCard.limitCents)-remaining(selectedCard.id))}</b></div><div className="budget-values"><span>Limite <b>{formatBRL(BigInt(selectedCard.limitCents))}</b></span><span>Fechamento / vencimento <b>{selectedCard.closingDay} / {selectedCard.dueDay}</b></span></div><ManualCardSettings key={selectedCard.id} card={selectedCard} archived={!!settingsFor(selectedCard.id)?.archived} onSave={value=>void saveCardSettings(value)}/><h3>Identidade visual</h3><CardPalette value={themes[selectedCard.id]??''} onChange={value=>choose(selectedCard.id,value)}/>{appearanceError?<p role="alert">{appearanceError}</p>:null}<p className="form-note">A aparência é uma preferência deste navegador. Nome, limite, fechamento, vencimento e arquivamento entram no histórico versionado e podem sincronizar quando a nuvem estiver autorizada.</p><footer className="dialog-actions"><button type="button" className="button button--primary" onClick={()=>setManagedCard(null)}>Concluir</button></footer></div></DialogFrame>:null}
