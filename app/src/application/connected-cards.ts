@@ -34,3 +34,12 @@ export function connectedCards(payload:unknown,bank:string,itemId:string):{cards
  }
  return {cards:[...cards.values()],partial};
 }
+
+/** Bank reports are informational. Unknown and credit balances are not debt. */
+export function summarizeReportedCardBalances(cards:readonly ConnectedCard[],partial=false){
+ const unique=new Map(cards.map(card=>[card.id,card]));
+ const reported=[...unique.values()].filter(card=>card.balanceCents!==null);
+ const positiveCents=reported.reduce((n,card)=>n+(card.balanceCents!>0n?card.balanceCents!:0n),0n);
+ const creditCents=reported.reduce((n,card)=>n+(card.balanceCents!<0n?-card.balanceCents!:0n),0n);
+ return {positiveCents,creditCents,unknownCount:unique.size-reported.length,complete:!partial&&unique.size===cards.length&&reported.length===unique.size};
+}

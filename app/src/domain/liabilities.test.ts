@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {firstCardDue,liabilityDues,liabilityPosition,appendAllocation,validateLiabilities,type Card,type Purchase,type Debt} from './liabilities';
+import {firstCardDue,liabilityDues,liabilityPosition,commitmentPosition,appendAllocation,validateLiabilities,type Card,type Purchase,type Debt} from './liabilities';
 import type {FinancialDataset} from './models';
 const id=()=>crypto.randomUUID();
 const card:Card={id:id(),kind:'card',name:'Cartão sintético',limitCents:'100000',closingDay:25,dueDay:5};
@@ -42,4 +42,16 @@ it('suggests only unambiguous settled invoice payments and never writes an alloc
  expect(data.events).toHaveLength(1);
  data.events[0]!.description='PIX supermercado';
  expect(suggestInvoicePayments(records,data,'2027-01-05',userId)).toEqual([]);
+});
+
+it('consolida o registro manual uma vez e não soma um compromisso de caixa potencialmente duplicado',()=>{
+ const userId=id(),accountId=id();
+ const data:FinancialDataset={accounts:[],categories:[],events:[{id:id(),userId,accountId,kind:'expense',source:'manual',status:'planned',certainty:'confirmed',amountCents:3000n,description:'Fatura possivelmente duplicada',competenceDate:'2027-01-05',dueDate:'2027-01-05'}],settlements:[],postings:[]};
+ const p=commitmentPosition([card,purchase(),debt],data,'2026-12-15','2027-01',1);
+ expect(p.manual.selectedCents).toBe(6334n);
+ expect(p.cards.selectedCents).toBe(3334n);
+ expect(p.debts.selectedCents).toBe(3000n);
+ expect(p.cashCents).toBe(3000n);
+ expect(p.combinedCents).toBeNull();
+ expect(commitmentPosition([debt],{...data,events:[]},'2026-12-15','2027-01').combinedCents).toBe(3000n);
 });

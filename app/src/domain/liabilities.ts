@@ -1,6 +1,7 @@
 import {assertEntityId,assertIsoDate} from './validation';
 import {assertEntryAmount,splitInstallments} from './money';
 import {addMonths} from './recurrence';
+import {expenseCommitments,monthPeriod} from './decision';
 import type {FinancialDataset} from './models';
 
 export type Debt={id:string;kind:'debt';name:string;originalCents:string;balanceCents:string;chargesCents:string;firstDue:string;installments:number};
@@ -108,6 +109,26 @@ export function liabilityPosition(records:LiabilityRecord[],data:FinancialDatase
  }
  const dues=all.filter(d=>isVisible(d.id)).map(d=>{const applied=paid.get(d.id)??0n;return {...d,paidCents:applied,remainingCents:remainder(d),overpaid:applied>d.amountCents,superseded:superseded.has(d.id)};});
  return {dues,used,invalid,totalCents:dues.reduce((s,d)=>s+d.remainingCents,0n),overdueCents:dues.filter(d=>d.date<today).reduce((s,d)=>s+d.remainingCents,0n)};
+}
+/** The same manual obligations, grouped without adding a second source.
+ * Cash forecasts can contain the same bill and are not a second debt. */
+export function commitmentPosition(records:LiabilityRecord[],data:FinancialDataset,today:string,month=today.slice(0,7),months=1){
+ if(!Number.isInteger(months)||months<1||months>24)throw new RangeError('Horizonte inválido.');
+ const position=liabilityPosition(records,data,today),end=addMonths(month,months-1);
+ const startPeriod=monthPeriod(month),endPeriod=monthPeriod(end);
+ const period={start:startPeriod.start,end:endPeriod.end};
+ const slice=(kind?:LiabilityDue['kind'])=>{
+  const dues=position.dues.filter(d=>kind===undefined||d.kind===kind);
+  const active=dues.filter(d=>!d.superseded);
+  const sum=(rows:typeof active)=>rows.reduce((n,row)=>n+row.remainingCents,0n);
+  const selected=active.filter(d=>d.date>=period.start&&d.date<=period.end);
+  return {dues,totalCents:sum(active),overdueCents:sum(active.filter(d=>d.date<today)),selectedCents:sum(selected),selectedPaidCents:selected.reduce((n,d)=>n+d.paidCents,0n)};
+ };
+ const cashRows=expenseCommitments(data,period,today);
+ const cashCents=cashRows.reduce((n,row)=>n+row.amountCents,0n),manual=slice();
+ return {position,period,cashCents,manual,cards:slice('card'),debts:slice('debt'),
+  // Never assume independence: a positive amount in each register can be the same obligation.
+  combinedCents:position.invalid.length?null:cashCents===0n?manual.selectedCents:manual.selectedCents===0n?cashCents:null};
 }
 export function appendAllocation(records:LiabilityRecord[],data:FinancialDataset,today:string,allocation:Allocation){
  const p=liabilityPosition(records,data,today),due=p.dues.find(d=>d.id===allocation.target),amount=money(allocation.amountCents);

@@ -8,7 +8,7 @@ import {liveQuery} from 'dexie';
 import {formatBRL,type LocalFinancialState} from '../domain';
 import {monthlyCashProjection,financialAlerts,investmentOverview,investmentHistory,monthlyFinancialReport,financialReportCsv,monthlyReportJson} from '../domain/financial-insights';
 import {LiabilityStore} from '../application/liability-store';
-import {goalProgress,type LiabilityRecord,type Goal} from '../domain/liabilities';
+import {commitmentPosition,goalProgress,type LiabilityRecord,type Goal} from '../domain/liabilities';
 import {formatFinancialDate} from './financial-view';
 const monthLabel=(m:string)=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z'));
 const stat=(label:string,value:bigint|string|null)=><div><span>{label}</span><strong><AnimatedMetric value={value??'A conciliar'}/></strong></div>;
@@ -18,9 +18,10 @@ function useCommitments(ownerId:string,serverId:string){
  useEffect(()=>{setRecords(null);setError(false);const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError(true)});return()=>{sub.unsubscribe();};},[store]);
  return {records,error};
 }
-export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number}){
+export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months,month=today.slice(0,7)}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number;month?:string}){
  const [incomeReduction,setIncomeReduction]=useState(0),[expenseIncrease,setExpenseIncrease]=useState(0);
  const {records,error}=useCommitments(ownerId,serverId);
+ const committed=records?commitmentPosition(records,state,today,month,months):null;
  const result=monthlyCashProjection(state,today,months,{incomeReduction,expenseIncrease});
  const base=monthlyCashProjection(state,today,months);
  const goals=records?.filter((r):r is Goal=>r.kind==='goal').map(g=>goalProgress(records,g,today));
@@ -37,6 +38,8 @@ export function PlanningInsights({state,today,ownerId,serverId='local',onMovemen
  <div className="insight-table-wrap"><table className="insight-table"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo estimado</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.month}><td>{monthLabel(r.month)}</td><td>{formatBRL(r.incomeCents)}</td><td>{formatBRL(r.expenseCents)}</td><td>{r.balanceCents===null?'—':formatBRL(r.balanceCents)}</td></tr>)}</tbody></table></div>
  {goalMonthly!==undefined?<><h3>Metas e capacidade de aporte</h3><div className="forecast-grid">{stat('Aportes mensais necessários às metas',goalMonthly)}{stat('Variação de caixa neste mês',result.rows[0]?.netCents??0n)}</div><p className="form-note">Comparação informativa: não desconta aportes do caixa nem cria transferências. Não inclui metas vencidas.</p></>:null}
  </section>
+ <section className="flow-section" aria-label="Consolidação de compromissos"><div className="section-heading"><div><p className="section-kicker">{months} meses · desde {monthLabel(month)}</p><h2>Compromissos por origem</h2></div></div>
+ <div className="forecast-grid">{stat('Em aberto no livro-caixa',committed?.cashCents??null)}{stat('Faturas manuais em aberto',committed&&!committed.position.invalid.length?committed.cards.selectedCents:null)}{stat('Dívidas manuais em aberto',committed&&!committed.position.invalid.length?committed.debts.selectedCents:null)}{stat('Pagamentos vinculados às obrigações',committed&&!committed.position.invalid.length?committed.manual.selectedPaidCents:null)}{stat('Total sem sobreposição possível',committed?.combinedCents??null)}</div><p className="form-note">Dívidas e cartões manuais são apurados pela mesma regra de parcelas e pagamentos. Quando há valores nos dois registros (extrato e controle manual), a consolidação permanece a conciliar. Um saldo informado pelo banco não é uma dívida confirmada.</p></section>
  <section className="flow-section" aria-label="Alertas de vencimentos"><div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(alert.through)}</p><h2>Alertas de vencimentos</h2></div><button className="text-button" onClick={onMovements}>Conferir vencimentos no extrato</button></div>
  {error?<p role="alert">Não foi possível conferir metas e compromissos manuais.</p>:records===null?<p role="status">Conferindo compromissos locais…</p>:null}
  {alert.invalidLiabilities>0?<p role="alert">Existem vínculos de pagamento que precisam de revisão.</p>:null}

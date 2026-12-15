@@ -9,8 +9,8 @@ import {ManualCardSettings} from './ManualCardSettings';
 import {CardPalette} from './CardPalette';
 import {useCardAppearance} from './use-card-appearance';
 import {liveQuery} from 'dexie';
-import {formatBRL,parseBRL,addMonths,type LocalFinancialState} from '../domain';
-import {firstCardDue,liabilityPosition,appendAllocation,appendRenegotiation,appendAdvance,paymentCapacity,suggestInvoicePayments,type Card,type CardSettingsRecord,type Debt,type Renegotiation,type LiabilityRecord} from '../domain/liabilities';
+import {formatBRL,parseBRL,type LocalFinancialState} from '../domain';
+import {firstCardDue,commitmentPosition,appendAllocation,appendRenegotiation,appendAdvance,paymentCapacity,suggestInvoicePayments,type Card,type CardSettingsRecord,type Debt,type Renegotiation,type LiabilityRecord} from '../domain/liabilities';
 import {LiabilityStore} from '../application/liability-store';
 import {formatFinancialDate} from './financial-view';
 import {DialogFrame} from './Forms';
@@ -30,19 +30,19 @@ export function LiabilityPanel({state,today,month,months=6,ownerId,serverId,mode
  const allCards=records.filter((r):r is Card=>r.kind==='card').map(card=>{const settings=settingsFor(card.id);return settings?{...card,name:settings.name,limitCents:settings.limitCents,closingDay:settings.closingDay,dueDay:settings.dueDay}:card;});
  const cards=allCards.filter(card=>!settingsFor(card.id)?.archived);
  const selectedCard=allCards.find(c=>c.id===managedCard);
- const position=liabilityPosition(records,state,today);
- const visibleDues=position.dues.filter(d=>mode==='debt'||d.kind==='card');
+ const consolidated=commitmentPosition(records,state,today,month,months);
+ const position=consolidated.position,visible=mode==='debt'?consolidated.manual:consolidated.cards;
+ const visibleDues=visible.dues;
  const monthly=monthlyObligations(visibleDues,today);
  const [dueFilter,setDueFilter]=useState<'month'|'overdue'|'future'|'all'>('month');
  const displayedDues=dueFilter==='month'?monthly.current:dueFilter==='overdue'?monthly.overdue:dueFilter==='future'?monthly.future:visibleDues;
  const suggestions=suggestInvoicePayments(records,state,today,ownerId);
  const visibleRecords:(Debt|Card)[]=mode==='debt'?[...records.filter((r):r is Debt=>r.kind==='debt'),...allCards]:allCards;
- const total=visibleDues.reduce((s,d)=>s+d.remainingCents,0n),overdue=visibleDues.filter(d=>d.date<today).reduce((s,d)=>s+d.remainingCents,0n);
+ const total=visible.totalCents,overdue=visible.overdueCents;
  const selectedGroup=visibleRecords.find(r=>r.id===groupId);
  const selectedOutstanding=visibleDues.filter(d=>d.groupId===groupId).reduce((sum,d)=>sum+d.remainingCents,0n);
  const advanceable=visibleDues.filter(d=>d.groupId===groupId&&d.date>today&&d.remainingCents>0n).reduce((sum,d)=>sum+d.remainingCents,0n);
- const horizon=visibleDues.filter(d=>d.date.slice(0,7)>=month&&d.date.slice(0,7)<=addMonths(month,months-1));
- const horizonTotal=horizon.reduce((s,d)=>s+d.remainingCents,0n);
+ const horizonTotal=visible.selectedCents;
  const remaining=(id:string)=>position.dues.filter(d=>d.groupId===id).reduce((s,d)=>s+d.remainingCents,0n);
  function selectCard(id:string,date=purchaseDate){setCardId(id);const card=cards.find(c=>c.id===id);if(card&&date)try{setFirstDue(firstCardDue(card,date));}catch{/* Date field will validate on submit. */}}
  async function run(fn:()=>Promise<unknown>){if(busy||!ready)return;setBusy(true);setError('');setNotice('');try{await fn();setDialog(null);setNotice('Registro salvo neste dispositivo. Nenhum lançamento de caixa foi criado.');}catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar.');}finally{setBusy(false);}}
@@ -63,7 +63,7 @@ export function LiabilityPanel({state,today,month,months=6,ownerId,serverId,mode
  async function saveCardSettings(value:{name:string;limitCents:string;closingDay:number;dueDay:number;archived:boolean}){if(!selectedCard)return;await run(async()=>{await store.update(old=>[...old,{id:crypto.randomUUID(),kind:'card_settings',cardId:selectedCard.id,...value}]);});}
  return <section className="flow-section liabilities-panel" aria-labelledby="liability-title">
  <div className="section-heading"><div><p className="section-kicker">Controle de compromissos</p><h2 id="liability-title">{mode==='debt'?'Gerenciamento de dívidas':'Cartões e faturas'}</h2></div><div className="liability-toolbar"><button className="button button--primary" type="button" disabled={!ready||busy} onClick={()=>{setKind(mode==='debt'?'debt':'card');setError('');setName('');setAmount('');setOriginal('');setDialog('create');}}>{mode==='debt'?'Nova dívida':'Novo cartão'}</button>{mode==='cards'&&cards.length>0?<button className="button button--secondary" type="button" disabled={!ready||busy} onClick={()=>{setKind('purchase');setName('');setAmount('');setError('');selectCard(cards[0]!.id);setDialog('create');}}>Nova compra</button>:null}</div></div>
- <p className="form-note">{syncAvailable?'Registros locais com sincronização na nuvem quando autorizada.':'Registros locais neste dispositivo.'} Estes compromissos não são somados à projeção de caixa para evitar duplicidades. Vincule pagamentos já registrados.</p>
+ <p className="form-note">{syncAvailable?'Registros locais com sincronização na nuvem quando autorizada.':'Registros locais neste dispositivo.'} A mesma posição de obrigações é utilizada em Cartões, Dívidas e indicadores de gestão. Compromissos do extrato e saldos bancários informativos não são somados sem conciliação. Vincule pagamentos já registrados.</p>
  
  <section className="nexo-monthly-obligations" aria-label="Compromissos do mês"><div className="section-heading"><div><p className="section-kicker">Agenda de pagamentos</p><h3>{new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(today+'T12:00:00Z'))}</h3></div></div><div className="nexo-monthly-grid"><div><span>A vencer neste mês</span><strong>{formatBRL(monthly.currentToPay)}</strong></div><div><span>Vencidos (todos os meses)</span><strong className="warning-copy">{formatBRL(monthly.overdueTotal)}</strong></div><div><span>Pago nas obrigações deste mês</span><strong>{formatBRL(monthly.currentPaid)}</strong></div><div><span>Meses seguintes</span><strong>{formatBRL(monthly.futureTotal)}</strong></div></div><p className="form-note">Somente compromissos manuais conciliados. Valores bancários aparecem separadamente; vencidos não são somados novamente ao total a vencer.</p></section>
  <div className={mode==='cards'?'atlas-card-center':undefined}>{mode==='cards'?<h3>Meus cartões</h3>:null}{mode==='cards'?connectedCardsPanel:null} <section className={mode==='cards'?'liability-action atlas-manual-cards':'liability-action'}><h3>{mode==='debt'?'Dívidas e cartões manuais':'Cartões cadastrados manualmente'} · {visibleRecords.length}</h3>
