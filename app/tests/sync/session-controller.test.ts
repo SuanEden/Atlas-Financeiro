@@ -34,6 +34,36 @@ async function associate(fixture:Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('controlador local de sessão com SQL e identidades simuladas',()=>{
+  it('aguarda a reverificação da mesma sessão antes de consultar planejamento',async()=>{
+    const f=await setup();await associate(f);
+    f.auth.readPlanning=vi.fn(async()=>({revision:0,document:null}));
+    f.auth.writePlanning=vi.fn(async()=>({revision:0,document:null,applied:false}));
+    f.controller.dispose();const next=f.make();await next.start();
+    let release!: (identity:AuthIdentity)=>void;
+    vi.mocked(f.auth.verify).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+    const verification=next.verify(false);
+    const read=next.planningCloud!.read();
+    expect(f.auth.readPlanning).not.toHaveBeenCalled();
+    release({userId:f.owner,expiresAt:2000,writesEnabled:true});
+    await verification;
+    await expect(read).resolves.toEqual({revision:0,document:null});
+    expect(f.auth.readPlanning).toHaveBeenCalledTimes(1);
+  });
+  it('recusa planejamento se houver logout durante a reverificação, sem chamar RPC',async()=>{
+    const f=await setup();await associate(f);
+    f.auth.readPlanning=vi.fn(async()=>({revision:0,document:null}));
+    f.auth.writePlanning=vi.fn(async()=>({revision:0,document:null,applied:false}));
+    f.controller.dispose();const next=f.make();await next.start();
+    let release!: (identity:AuthIdentity)=>void;
+    vi.mocked(f.auth.verify).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+    const verification=next.verify(false);
+    const read=next.planningCloud!.read();
+    const rejected=expect(read).rejects.toThrow(/Confirme sua sessão/);
+    await next.logout();
+    release({userId:f.owner,expiresAt:2000,writesEnabled:true});
+    await verification;await rejected;
+    expect(f.auth.readPlanning).not.toHaveBeenCalled();
+  });
   it('não republica projeção em consultas sem alterações e diagnostica leitura sem revelar detalhes',async()=>{
     const f=await setup();await associate(f);
     await f.controller.sync();

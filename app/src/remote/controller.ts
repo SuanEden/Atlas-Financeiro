@@ -53,21 +53,18 @@ export class RemoteController {
     if(auth.readPlanning&&auth.writePlanning){
       this.planningCloud={
         read:async()=>{
-          const identity=this.policy.snapshot;
-          if(!identity.onlineVerified||!identity.canView||identity.recoveryFrozen)throw new Error('Confirme sua sessão antes de sincronizar o Planejamento.');
+          const identity=await this.requirePlanningIdentity();
           const result=await auth.readPlanning!();
           const current=this.policy.snapshot;
-          if(current.epoch!==identity.epoch||current.userId!==identity.userId||!current.onlineVerified)
+          if(this.#disposed||current.epoch!==identity.epoch||current.userId!==identity.userId||!current.onlineVerified||!current.canView||current.recoveryFrozen||current.blocked)
             throw new Error('A sessão mudou durante a leitura do Planejamento.');
           return result;
         },
         write:async(expectedRevision,document)=>{
-          const identity=this.policy.snapshot;
-          if(!identity.onlineVerified||!identity.canView||identity.recoveryFrozen||document.ownerId!==identity.userId)
-            throw new Error('Confirme a conta correta antes de enviar Planejamento.');
+          const identity=await this.requirePlanningIdentity(document.ownerId);
           const result=await auth.writePlanning!(expectedRevision,document);
           const current=this.policy.snapshot;
-          if(current.epoch!==identity.epoch||current.userId!==identity.userId||!current.onlineVerified)
+          if(this.#disposed||current.epoch!==identity.epoch||current.userId!==identity.userId||!current.onlineVerified||!current.canView||current.recoveryFrozen||current.blocked)
             throw new Error('A sessão mudou durante o envio do Planejamento. Preserve a cópia local.');
           return result;
         }
@@ -85,6 +82,18 @@ export class RemoteController {
       this.publish({});
       if(!this.policy.snapshot.blocked)void this.verify(false);
     });
+  }
+  /** Do not reject a valid foreground request just because the SDK is rechecking
+   * the same associated session. No RPC runs before verification completes. */
+  private async requirePlanningIdentity(expectedOwner?:string):Promise<SessionView>{
+    const previous=this.policy.snapshot,store=this.#store;
+    const denied=()=>new Error('Confirme sua sessão antes de sincronizar o Planejamento. Os dados locais foram preservados.');
+    if(this.#disposed||previous.blocked||previous.recoveryFrozen||!previous.canView||!previous.userId||(expectedOwner!==undefined&&previous.userId!==expectedOwner))throw denied();
+    if(this.#verification)await this.#verification;
+    else if(!previous.onlineVerified)await this.verify(false);
+    const current=this.policy.snapshot;
+    if(this.#disposed||current.blocked||current.recoveryFrozen||!current.canView||!current.onlineVerified||current.userId!==previous.userId||store!==this.#store)throw denied();
+    return current;
   }
   getSnapshot=()=>this.#snapshot;
   subscribe=(listener:()=>void)=>{this.#listeners.add(listener);return()=>{this.#listeners.delete(listener);};};
