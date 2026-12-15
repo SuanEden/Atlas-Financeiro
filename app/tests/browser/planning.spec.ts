@@ -46,7 +46,9 @@ test('recorrência mensal sem vencimento entra na previsão sem gravar no caixa'
  await view.getByRole('button',{name:'Salvar rascunho'}).click();
  const row=view.locator('.nexo-recurrence-record').filter({hasText:'Serviço mensal sintético'});
  await expect(row).toBeVisible();await row.locator('select').selectOption('active');
- await expect(row).toContainText('Confirmada');
+ await expect(row.locator('.nexo-analysis-tag')).toHaveText('Confirmada');
+ await expect(row.locator('.nexo-recurrence-detail')).toContainText('140,70');
+ await expect(row.locator('select')).toHaveValue('active');
  await view.getByRole('tab',{name:'Visão geral',exact:true}).click();
  const summary=view.getByRole('region',{name:'Cadastros do planejamento'});
  await expect(summary.locator('.nexo-analysis-hero')).toContainText('140,70');
