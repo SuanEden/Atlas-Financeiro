@@ -66,7 +66,7 @@ test('recorrência mensal sem vencimento entra na previsão sem gravar no caixa'
  await page.keyboard.press('Escape');
  await nav.getByRole('button',{name:'Início',exact:true}).click();
  await page.getByRole('button',{name:'O que vem aí?'}).click();
- await expect(page.locator('.nexo-manual-estimate')).toContainText('140,70');
+ await expect(page.locator('.nexo-manual-estimate')).toContainText('23,45');
 });
 
 test('análises de planejamento e investimentos adaptam largura e tema',async({page})=>{

@@ -66,6 +66,7 @@ import {
   calculateSafeSpend,
   calculateCashTotals,
   calculateFinancialForecast,
+  calculateFinancialForecastForPeriod,
   hasReconciledOpeningBalance,
   getAccountReconciliation,
   isEntitySelectable,
@@ -96,11 +97,11 @@ interface DashboardProps {
 
 export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync,intelligence }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
-  // Charts and forecast retain their monthly anchor; realized cash uses the entire range.
+  // Cash and forecast use the same selected inclusive interval.
   const selectedMonth=period.end.slice(0,7);
   const cash = calculateCashTotals(state, period);
   const refundCents=bankRefundsInPeriod(state,period.start,period.end);
-  const forecast = calculateFinancialForecast(state, selectedMonth, 6);
+  const forecast = calculateFinancialForecastForPeriod(state,period);
   const safe = calculateSafeSpend(state,today);
   const actions=financialActions(state,today);
   const activeIds = activeEventIds(state);
@@ -132,10 +133,10 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   const investmentTotal = investments.reduce((sum, account) => sum + balanceFor(account.id), 0n);
   const allAccountsComplete = state.accounts.length > 0 && state.accounts.every((account) => reconciled(account.id));
   const totalReconciled = state.accounts.reduce((sum, account) => sum + balanceFor(account.id), 0n);
-  const projectedBalance = freeComplete && selectedMonth === today.slice(0, 7) ? available + forecast.projectedCashChangeCents : undefined;
+  const projectedBalance = freeComplete && period.start===presetPeriod(today,'current').start && period.end===presetPeriod(today,'current').end ? available + forecast.projectedCashChangeCents : undefined;
   const obligations = forecast.items.filter((item) => item.obligation).slice(0, 5);
   const grossForecast = forecast.recurringGrossIncomeCents > 0n ? forecast.recurringGrossIncomeCents : forecast.grossIncomeReferenceCents;
-  const grossLabel = forecast.recurringGrossIncomeCents > 0n ? 'Salário bruto previsto (6 meses)' : 'Salário bruto de referência';
+  const grossLabel = forecast.recurringGrossIncomeCents > 0n ? 'Salário bruto previsto no período' : 'Salário bruto de referência';
   const proratedUnknown = state.events.filter((event) => activeIds.has(event.id) && event.recurrenceJson !== undefined).flatMap((event) => {
     const rule = parseMonthlyRecurrenceRule(event.recurrenceJson);
     return rule?.firstOccurrence === 'prorated_unknown' && rule.firstOccurrenceMonth !== undefined ? [{ description: event.description, month: rule.firstOccurrenceMonth }] : [];
@@ -199,7 +200,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Estimativa conservadora, não uma garantia: considera compromissos cadastrados até o fim do mês (incluindo atrasos registrados), sem receitas futuras, investimentos ou transporte. Reservas só cobrem despesas da própria conta. Concilie saldos e confira despesas não registradas.</p>
       </section>
       <section className="flow-section dashboard-forecast" aria-labelledby="forecast-title">
-        <div className="section-heading"><div><p className="section-kicker">6 meses a partir de {monthLabel(selectedMonth+'-01')}</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
+        <div className="section-heading"><div><p className="section-kicker">{periodLabel(period)}</p><h2 id="forecast-title">Previsões e compromissos</h2></div></div>
         <div className="forecast-grid">
           <MoneyStat label="Receitas previstas (caixa)" value={formatBRL(forecast.plannedIncomeCents)} />
           <MoneyStat label="Despesas previstas" value={formatBRL(forecast.plannedExpenseCents)} />
@@ -208,6 +209,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
           <MoneyStat label={grossLabel} value={grossForecast > 0n ? formatBRL(grossForecast) : '—'} />
           <MoneyStat label="Saldo projetado" value={projectedBalance === undefined ? (freeComplete ? 'Selecione o mês atual' : 'Concilie as contas') : formatBRL(projectedBalance)} />
         </div>
+        {forecast.unplacedCount>0?<p className="form-note">{forecast.unplacedCount} previsão(ões) sem dia confirmado não foram atribuídas aos meses parciais.</p>:null}
         {grossForecast > 0n ? <p className="form-note">Valor bruto de referência/projeção; não é dinheiro recebido nem entra no saldo projetado. O primeiro pagamento proporcional e o valor líquido permanecem separados até confirmação.</p> : null}
         {proratedUnknown.map((item) => <p className="form-note" key={item.description}>Primeira ocorrência de {item.description}: competência {monthLabel(item.month + '-01')}; valor proporcional ainda não informado.</p>)}
         <div className="upcoming-obligations">

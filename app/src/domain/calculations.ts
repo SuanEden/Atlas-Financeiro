@@ -1,7 +1,7 @@
 import { sumCents, type MoneyCents } from './money';
 import type { AvailabilityBalances, DatePeriod, FinancialDataset, FinancialTotals, IsoDate } from './models';
 import { assertIsoDate } from './validation';
-import { addMonths, parseMonthlyRecurrenceRule } from './recurrence';
+import { addMonths, monthDistance, parseMonthlyRecurrenceRule } from './recurrence';
 
 function assertPeriod(period: DatePeriod): void {
   assertIsoDate(period.start);
@@ -153,6 +153,42 @@ export function calculateFinancialForecast(dataset: FinancialDataset, startMonth
   }
   result.items.sort((a, b) => a.month.localeCompare(b.month) || (a.date ?? '').localeCompare(b.date ?? '') || a.description.localeCompare(b.description));
   result.projectedCashChangeCents = result.plannedIncomeCents - result.plannedExpenseCents - result.obligationCents;
+  return result;
+}
+
+/** Inclusive calendar selection. Month-only forecasts belong to complete months only.
+ * A partial month cannot establish an unknown due day; keep it separate. */
+export function forecastPeriodMonths(period:DatePeriod){
+  assertPeriod(period);
+  const start=period.start.slice(0,7),end=period.end.slice(0,7);
+  return Array.from({length:monthDistance(start,end)+1},(_,i)=>addMonths(start,i));
+}
+export function isCompleteForecastMonth(month:string,period:DatePeriod){
+  return period.start<=month+'-01'&&period.end>=recurrenceDate(month,31);
+}
+export function calculateFinancialForecastForPeriod(dataset:FinancialDataset,period:DatePeriod){
+  const months=forecastPeriodMonths(period);
+  const result:FinancialForecast&{unplacedCount:number}={plannedIncomeCents:0n,plannedExpenseCents:0n,obligationCents:0n,recurringExpenseCents:0n,recurringGrossIncomeCents:0n,grossIncomeReferenceCents:0n,projectedCashChangeCents:0n,items:[],unplacedCount:0};
+  for(let i=0;i<months.length;i+=24){
+    const forecast=calculateFinancialForecast(dataset,months[i]!,Math.min(24,months.length-i));
+    for(const item of forecast.items){
+      if(!isCompleteForecastMonth(item.month,period)){
+        if(item.date===undefined){result.unplacedCount++;continue;}
+        if(!inPeriod(item.date,period))continue;
+      }
+      result.items.push(item);
+      if(item.amountBasis==='gross'){
+        if(item.source==='recurrence')result.recurringGrossIncomeCents+=item.amountCents;
+        else result.grossIncomeReferenceCents+=item.amountCents;
+      }else if(item.kind==='income')result.plannedIncomeCents+=item.amountCents;
+      else if(item.obligation)result.obligationCents+=item.amountCents;
+      else {
+        result.plannedExpenseCents+=item.amountCents;
+        if(item.source==='recurrence')result.recurringExpenseCents+=item.amountCents;
+      }
+    }
+  }
+  result.projectedCashChangeCents=result.plannedIncomeCents-result.plannedExpenseCents-result.obligationCents;
   return result;
 }
 

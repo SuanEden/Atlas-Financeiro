@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateAccountBalance, calculateAccrualTotals, calculateAvailabilityBalances, calculateCashTotals, calculateFinancialForecast, hasReconciledOpeningBalance } from './calculations';
+import { calculateAccountBalance, calculateAccrualTotals, calculateAvailabilityBalances, calculateCashTotals, calculateFinancialForecast, calculateFinancialForecastForPeriod, hasReconciledOpeningBalance } from './calculations';
 import type { FinancialDataset } from './models';
 import { assertEntityId, assertFinancialDataset, assertIsoDate } from './validation';
 import { serializeMonthlyRecurrenceRule } from './recurrence';
@@ -264,4 +264,17 @@ describe('proteção de valores ainda não conciliados', () => {
     expect(forecast.obligationCents).toBe(22_194n);
     expect(forecast.items.find((item) => item.eventId === uuid(81))?.date).toBeUndefined();
   });
+});
+
+it('respeita intervalo inclusivo e distingue previsão sem dia em mês parcial',()=>{
+ const data=example();
+ data.events.push({id:uuid(901),userId,kind:'expense',source:'manual',status:'planned',certainty:'confirmed',amountCents:1234n,accountId:uuid(10),description:'Obrigação sintética',competenceDate:'2026-01-15',dueDate:'2026-01-15'});
+ const full=calculateFinancialForecastForPeriod(data,{start:'2026-01-01',end:'2026-01-31'});
+ expect(full.plannedIncomeCents).toBe(90000n);
+ expect(full.obligationCents).toBe(1234n);
+ const partial=calculateFinancialForecastForPeriod(data,{start:'2026-01-15',end:'2026-01-15'});
+ expect(partial.plannedIncomeCents).toBe(0n);
+ expect(partial.unplacedCount).toBe(1);
+ expect(partial.obligationCents).toBe(1234n);
+ expect(calculateFinancialForecastForPeriod(data,{start:'2026-01-16',end:'2026-01-31'}).obligationCents).toBe(0n);
 });
