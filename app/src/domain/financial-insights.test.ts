@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {monthlyCashProjection,financialReportCsv,monthlyFinancialReport,financialAlerts,investmentOverview,monthlyReportJson} from './financial-insights';
+import {monthlyCashProjection,financialReportCsv,monthlyFinancialReport,financialAlerts,investmentOverview,investmentHistory,monthlyReportJson} from './financial-insights';
 import type {FinancialDataset} from './models';
 const base:FinancialDataset={accounts:[],categories:[],events:[],settlements:[],postings:[]};
 it('does not invent opening balances or treat gross salary as cash',()=>{
@@ -32,3 +32,8 @@ it('separa reembolsos classificados de receitas próprias sem alterar o resultad
  expect(JSON.parse(monthlyReportJson(report)).reimbursementCents).toBe('2000');
  expect(monthlyFinancialReport(data,'2027-01','2026-12-07').reimbursementCents).toBe(0n);
 });
+
+ it('histórico de investimentos mantém períodos sem conciliação desconhecidos',()=>{
+ const data:FinancialDataset={...base,accounts:[{id:'investment',userId:'u',name:'Sintética',kind:'investment',availability:'reserved'}],accountReconciliations:[{id:'ref',userId:'u',accountId:'investment',balanceCents:10000n,referenceDate:'2026-12-01',sourceDescription:'Sintética',certainty:'confirmed'}]};
+ const rows=investmentHistory(data,'2026-12-15',3);expect(rows.map(r=>r.month)).toEqual(['2026-10','2026-11','2026-12']);expect(rows.slice(0,2).every(r=>r.totalCents===null)).toBe(true);expect(rows[2]?.totalCents).toBe(10000n);expect(rows[2]?.cutoff).toBe('2026-12-15');
+ });
