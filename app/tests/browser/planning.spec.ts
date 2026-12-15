@@ -32,3 +32,47 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await page.getByRole('button',{name:'Ver movimentações',exact:true}).click();
   await expect(view).toHaveCount(0);
 });
+
+
+test('recorrência mensal sem vencimento entra na previsão sem gravar no caixa',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await page.goto('/');
+ const nav=page.getByRole('navigation',{name:'Navegação principal'});
+ await nav.getByRole('button',{name:'Planejamento',exact:true}).click();
+ const view=page.getByRole('region',{name:'Planejamento financeiro'});
+ await view.getByRole('tab',{name:'Compromissos',exact:true}).click();
+ await view.getByRole('tab',{name:'Recorrências',exact:true}).click();
+ await view.getByLabel('Descrição',{exact:true}).fill('Serviço mensal sintético');
+ await view.getByLabel('Valor (opcional)',{exact:true}).fill('23,45');
+ await view.getByRole('button',{name:'Salvar rascunho'}).click();
+ const row=view.locator('.nexo-recurrence-record').filter({hasText:'Serviço mensal sintético'});
+ await expect(row).toBeVisible();await row.locator('select').selectOption('active');
+ await expect(row).toContainText('Confirmada');
+ await view.getByRole('tab',{name:'Visão geral',exact:true}).click();
+ const summary=view.getByRole('region',{name:'Cadastros do planejamento'});
+ await expect(summary.locator('.nexo-analysis-hero')).toContainText('140,70');
+ await summary.getByRole('button',{name:/Sem vencimento definido/}).click();
+ await expect(page.getByRole('dialog')).toContainText('Serviço mensal sintético');
+ await expect(page.getByRole('dialog')).toContainText('140,70');
+ await page.keyboard.press('Escape');
+ await nav.getByRole('button',{name:'Início',exact:true}).click();
+ await page.getByRole('button',{name:'O que vem aí?'}).click();
+ await expect(page.locator('.nexo-manual-estimate')).toContainText('140,70');
+});
+
+test('análises de planejamento e investimentos adaptam largura e tema',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});await page.goto('/');
+ await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Investimentos',exact:true}).click();
+ const region=page.getByRole('region',{name:'Patrimônio e aportes'});
+ await expect(region).toBeVisible();await expect(region.locator('.nexo-history-point')).toHaveCount(6);
+ for(const theme of ['dark','light']){
+  if(theme==='light')await page.getByRole('button',{name:'Usar tema claro',exact:true}).click();
+  for(const width of [320,360,375,390,430,768,1024,1440]){
+   await page.setViewportSize({width,height:844});
+   await expect(region).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);
+  }
+ }
+ await region.locator('.nexo-history-point').last().click();await expect(page.getByRole('dialog')).toContainText('Saldo na data de corte');await page.keyboard.press('Escape');
+ await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Planejamento',exact:true}).click();
+ const planning=page.getByRole('region',{name:'Cadastros do planejamento'});await expect(planning.locator('.nexo-analysis-hero')).toBeVisible();
+ for(const theme of ['light','dark']){if(theme==='dark')await page.getByRole('button',{name:'Usar tema escuro',exact:true}).click();for(const width of [320,360,375,390,430,768,1024,1440]){await page.setViewportSize({width,height:844});await expect(planning).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);}}
+});
