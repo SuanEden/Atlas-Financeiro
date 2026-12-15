@@ -1,11 +1,12 @@
 import {AnimatedMetric} from './motion';
+import {DialogFrame} from './Forms';
 import {NexoMonthField} from './NexoMonthField';
 import {calendarReminders} from '../application/calendar-reminders';
 import {percentLabel} from '../domain/management-kpis';
 import {useEffect,useMemo,useState} from 'react';
 import {liveQuery} from 'dexie';
 import {formatBRL,type LocalFinancialState} from '../domain';
-import {monthlyCashProjection,financialAlerts,investmentOverview,monthlyFinancialReport,financialReportCsv,monthlyReportJson} from '../domain/financial-insights';
+import {monthlyCashProjection,financialAlerts,investmentOverview,investmentHistory,monthlyFinancialReport,financialReportCsv,monthlyReportJson} from '../domain/financial-insights';
 import {LiabilityStore} from '../application/liability-store';
 import {goalProgress,type LiabilityRecord,type Goal} from '../domain/liabilities';
 import {formatFinancialDate} from './financial-view';
@@ -56,9 +57,18 @@ export function ReportPanel({state,today}:{state:LocalFinancialState;today:strin
 export function InvestmentInsights({state,today}:{state:LocalFinancialState;today:string}){
  const [month,setMonth]=useState(today.slice(0,7));
  const view=investmentOverview(state,today,month);
+ const history=investmentHistory(state,today);
+ const [detail,setDetail]=useState<{kind:'account'|'month';id:string}|null>(null);
+ const allocationReady=view.totalCents!==null&&view.totalCents>0n&&view.rows.every(r=>r.balance>=0n);
+ const max=history.reduce((n,r)=>r.totalCents!==null&&r.totalCents>n?r.totalCents:n,0n);
+ const selectedAccount=detail?.kind==='account'?view.rows.find(r=>r.id===detail.id):undefined;
+ const selectedMonth=detail?.kind==='month'?history.find(r=>r.month===detail.id):undefined;
  return <section className="flow-section investment-insights" aria-label="Patrimônio e aportes"><div className="section-heading insight-heading"><div><p className="section-kicker">Patrimônio registrado</p><h2>Visão consolidada dos investimentos</h2></div><NexoMonthField label="Movimentações do mês" value={month} onChange={setMonth}/></div>
- <div className="nexo-investment-hero"><span>Patrimônio atual conciliado</span><strong><AnimatedMetric value={view.totalCents??"A conciliar"}/></strong><small>Saldo registrado · não inclui cotações declaradas</small></div><div className="forecast-grid nexo-investment-metrics">{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
+ <div className="nexo-investment-hero nexo-analysis-hero"><span>Patrimônio atual conciliado</span><strong><AnimatedMetric value={view.totalCents??"A conciliar"}/></strong><small>Saldo registrado · não inclui cotações declaradas</small></div><div className="forecast-grid nexo-investment-metrics">{stat('Aportes por transferência',view.depositsCents)}{stat('Resgates por transferência',view.withdrawalsCents)}{stat('Ajustes de saldo',view.adjustmentsCents)}{stat('Outras receitas e despesas',view.otherCents)}</div>
  <p className="form-note">Aportes e resgates são transferências líquidas entre investimentos e demais contas. Ajustes não representam rentabilidade comprovada. As posições por ativo são controladas separadamente abaixo.</p>
- {view.totalCents!==null&&view.totalCents>0n&&view.rows.every(r=>r.balance>=0n)?<div className="investment-allocation">{view.rows.map(r=><div key={r.id}><div className="liability-toolbar"><span>{r.name}</span><b>{formatBRL(r.balance)}</b></div><progress max={10000} value={Number(r.balance*10000n/view.totalCents!)} aria-label={'Participação de '+r.name}/></div>)}</div>:null}
+ <div className="nexo-analysis-grid"><div className="nexo-analysis-card"><span>Rendimento do mês</span><strong>Não apurado</strong><small>Não confundir ajustes e transferências com rendimento.</small></div><div className="nexo-analysis-card"><span>Rentabilidade acumulada</span><strong>Não apurada</strong><small>A variação declarada por ativo está na carteira abaixo.</small></div></div>
+ <div className="investment-allocation nexo-analysis-panel"><h3>Distribuição por conta de investimento</h3>{allocationReady?view.rows.map(r=><button type="button" className="nexo-analysis-row" key={r.id} onClick={()=>setDetail({kind:'account',id:r.id})}><span>{r.name}</span><b>{formatBRL(r.balance)} · {percentLabel(r.balance*10000n/view.totalCents!)}</b><progress max={10000} value={Number(r.balance*10000n/view.totalCents!)} aria-label={'Participação de '+r.name}/></button>):<p className="form-note">Concilie as contas e registre saldos positivos para calcular a distribuição. Não há percentuais estimados sem base.</p>}</div>
+ <div className="nexo-analysis-panel"><h3>Evolução mensal do saldo registrado</h3><p className="form-note">Selecione um mês para conferir saldos, aportes e resgates. Meses sem referência confirmada aparecem como “A conciliar”. Não é uma curva de rentabilidade.</p><div className="nexo-history-chart">{history.map(r=><button type="button" key={r.month} className="nexo-history-point" onClick={()=>setDetail({kind:'month',id:r.month})} aria-label={'Detalhar '+monthLabel(r.month)+' '+(r.totalCents===null?'A conciliar':formatBRL(r.totalCents))}><span className="nexo-history-track" aria-hidden="true"><span style={{height:r.totalCents!==null&&r.totalCents>0n&&max>0n?Number(r.totalCents*10000n/max)/100+'%':'0%'}}/></span><small>{monthLabel(r.month)}</small><b>{r.totalCents===null?'A conciliar':formatBRL(r.totalCents)}</b></button>)}</div></div>
+ {detail!==null?<DialogFrame title={selectedAccount?selectedAccount.name:selectedMonth?monthLabel(selectedMonth.month):'Detalhe de investimento'} onClose={()=>setDetail(null)}><div className="chart-inspection">{selectedAccount?<><div className="chart-inspection-total"><span>Saldo conciliado da conta</span><strong>{selectedAccount.confirmed?formatBRL(selectedAccount.balance):'A conciliar'}</strong></div><p className="form-note">Participação no patrimônio registrado: {allocationReady?percentLabel(selectedAccount.balance*10000n/view.totalCents!):'—'}. Posições declaradas não são somadas.</p></>:selectedMonth?<><div className="chart-inspection-total"><span>Saldo na data de corte · {formatFinancialDate(selectedMonth.cutoff)}</span><strong>{selectedMonth.totalCents===null?'A conciliar':formatBRL(selectedMonth.totalCents)}</strong></div><div className="forecast-grid">{stat('Aportes',selectedMonth.depositsCents)}{stat('Resgates',selectedMonth.withdrawalsCents)}{stat('Ajustes',selectedMonth.adjustmentsCents)}{stat('Outros fluxos',selectedMonth.otherCents)}</div>{selectedMonth.rows.map(r=><div className="obligation-row" key={r.id}><strong>{r.name}</strong><b>{r.confirmed?formatBRL(r.balance):'A conciliar'}</b></div>)}</>:<p>Recorte indisponível.</p>}</div></DialogFrame>:null}
  </section>;
 }

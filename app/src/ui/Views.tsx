@@ -155,7 +155,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><svg className="balance-hero-symbol" viewBox="80 120 242 142" aria-hidden="true" focusable="false"><path fill="currentColor" d="M83 236 Q83 230 89 216 L113 151 Q124 123 151 123 L170 123 Q177 123 184 131 L247 192 L265 140 Q269 127 280 127 H300 Q323 127 318 150 L292 226 Q280 259 252 259 H236 Q229 259 222 252 L160 191 L140 245 Q135 258 126 258 H101 Q82 258 83 236Z"/></svg></div>
       </section>
       <ManagementSummary key={serverId+':'+userId} state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
-      <FinancialSearch state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
+      <FinancialSearch key={userId+':'+serverId} ownerId={userId} serverId={serverId} state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
       <div className="dashboard-quick-actions" aria-label="Ações rápidas">
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
         <button type="button" onClick={()=>onNavigate('movements')}><span className="quick-action-icon"><ArrowLeftRight size={19}/></span><span>Ver movimentações</span></button>
@@ -645,7 +645,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
     <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
-    {tab==='overview'?<PlanningRegistrySummary ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
+    {tab==='overview'||tab==='forecast'?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
     {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">
       <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/>
@@ -653,12 +653,12 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
       <div className="forecast-grid">
         <MoneyStat label="Receitas previstas (caixa)" value={forecast.plannedIncomeCents}/>
         <MoneyStat label="Despesas previstas" value={forecast.plannedExpenseCents}/>
-        <MoneyStat label="Obrigações pendentes" value={forecast.obligationCents}/>
+        <MoneyStat label="Obrigações pendentes no caixa" value={forecast.obligationCents}/>
         <MoneyStat label="Despesas recorrentes futuras" value={forecast.recurringExpenseCents}/>
         <MoneyStat label={forecast.recurringGrossIncomeCents>0n?'Salário bruto previsto (6 meses)':'Salário bruto de referência'} value={gross>0n?formatBRL(gross):'—'}/>
         <MoneyStat label="Variação de caixa projetada" value={forecast.projectedCashChangeCents}/>
       </div>
-      <p className="form-note">As projeções não representam saldo confirmado nem garantia de recebimento. Valores brutos de referência não entram no saldo projetado.</p>
+      <p className="form-note">Previsão do livro-caixa, separada das recorrências manuais acima para evitar dupla contagem. Não representa saldo confirmado nem garantia de recebimento. Valores brutos de referência não entram no saldo projetado.</p>
       <div className="upcoming-obligations">
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
