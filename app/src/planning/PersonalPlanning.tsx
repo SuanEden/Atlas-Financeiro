@@ -201,7 +201,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       {cloudNotice?<p role="status">{cloudNotice}</p>:null}
       
     </section>:null}
-    <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo NEXO Bank.</p>
+    <section className="planning-cloud-panel" aria-label="Cópias de segurança do planejamento"><h2>Cópias de segurança</h2><p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo NEXO Bank.</p>
     <label className="planning-backup-passphrase">Senha da cópia protegida (mínimo de 12 caracteres)
       <input type="password" autoComplete="new-password" value={backupPassword} maxLength={256} onChange={e=>setBackupPassword(e.target.value)} placeholder="Use uma senha forte; não será armazenada"/>
     </label>
@@ -209,7 +209,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       <button type="button" className="button button--primary" disabled={busy||loading||backupPassword.length<12} onClick={()=>void downloadProtected()}>Exportar cópia criptografada</button>
       <label className="button button--ghost">Importar cópia (com ou sem senha)<input type="file" accept=".json,application/json" onChange={event=>void loadBackup(event)} disabled={busy||loading||!!scope} /></label>
       <button type="button" className="button button--secondary" disabled={busy||loading} onClick={download}>Exportar sem senha</button>
-    </div>
+    </div></section>
     </details>
     {cloudError?<p className="form-error" role="alert">{cloudError} Confira as opções de sincronização e exporte o planejamento antes de tentar resolver conflitos.</p>:null}
     {error?<p className="form-error" role="alert">{error}</p>:null}

@@ -26,3 +26,9 @@ A validação do SHA 80604ba passou em unitários/build, mas falhou em quatro ce
 
 ## Lote 6 — consolidação de fontes
 CommitmentPosition compartilha a posição de parcelas/faturas manuais, pagamentos vinculados e recorte temporal entre Cartões, Dívidas e indicadores. Quando os registros do caixa e manual têm valores positivos simultaneamente, não apresenta soma sem reconciliação; o total consolidável permanece indeterminado. Saldos bancários são apresentados de forma informativa, separando valores credores, positivos e desconhecidos; fechamento e total informado da fatura não são quitação. A validação autenticada e vínculo explícito entre obrigações bancárias e registros de caixa continuam necessários para uma consolidação completa. Testes sintéticos adicionados; CI deste SHA ainda não confirmada.
+
+### Lote 7 — Cenários, carteira e organização de controles
+- Planejamento encaminha o mês selecionado à consolidação de compromissos.
+- Simulador apresenta marcos derivados do mesmo cálculo nominal, permite copiar explicitamente o valor anotado de uma reserva para o cenário e prioriza metas com valores.
+- Carteira prioriza posições com valores registrados; cópias de segurança têm seção própria, independente das ações de sincronização.
+- Teste de marcos inclui taxa zero, perda, prazo curto e horizonte não múltiplo de seis. Homologação visual e CI desta revisão ainda não comprovadas.

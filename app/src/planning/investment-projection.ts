@@ -10,3 +10,11 @@ export function projectInvestment(initialCents:number,monthlyCents:number,annual
  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(contributed)||required!==null&&!Number.isSafeInteger(required))throw new RangeError('Cenário acima do limite de cálculo.');
  return {total,contributed,estimatedReturn:total-contributed,requiredMonthly:required};
 }
+
+/** Checkpoints use the same nominal simulation, with no assumed market returns. */
+export function projectInvestmentSeries(initialCents:number,monthlyCents:number,annualRate:number,months:number){
+ const end=projectInvestment(initialCents,monthlyCents,annualRate,months,null);
+ const step=Math.ceil(months/6),points=[{month:0,total:initialCents,contributed:initialCents,estimatedReturn:0}];
+ for(let month=step;month<months;month+=step){const {total,contributed,estimatedReturn}=projectInvestment(initialCents,monthlyCents,annualRate,month,null);points.push({month,total,contributed,estimatedReturn});}
+ points.push({month:months,total:end.total,contributed:end.contributed,estimatedReturn:end.estimatedReturn});return points;
+}
