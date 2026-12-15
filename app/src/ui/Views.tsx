@@ -619,6 +619,7 @@ export type { Page };
 export type PlanningSection='overview'|'budget'|'goals'|'investments'|'cards'|'debt'|'recurrences'|'shared'|'forecast'|'rules'|'necessities'|'accounts';
 export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel,planningCloud,initialSection='overview',openBackup=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;planningCloud?:PlanningCloudPort;initialSection?:PlanningSection;openBackup?:boolean}) {
   const [month,setMonth]=useState(today.slice(0,7));
+  const [months,setMonths]=useState(6);
   const groups=[
     {id:'overview',label:'Visão geral',Icon:LayoutDashboard,sections:[{id:'overview',label:'Resumo financeiro'}]},
     {id:'organization',label:'Organização',Icon:PieChart,sections:[{id:'budget',label:'Orçamentos'},{id:'goals',label:'Metas e reservas'},{id:'investments',label:'Investimentos'},{id:'rules',label:'Classificação'},{id:'necessities',label:'Necessidade das despesas'},{id:'accounts',label:'Preferências de conta'}]},
@@ -629,11 +630,11 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
   const group=groups.find(g=>g.sections.some(s=>s.id===tab))??groups[0];
   const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='investments'||tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
   function selectGroup(id:string){const next=groups.find(g=>g.id===id);if(next)setTab(next.sections[0].id);}
-  const forecast=calculateFinancialForecast(state,month,6);
+  const forecast=calculateFinancialForecast(state,month,months);
   const obligations=forecast.items.filter(item=>item.obligation);
   const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
   return <section className="page-content planning-page" aria-label="Planejamento financeiro">
-    <PageHeading title="Planejamento financeiro" subtitle="Organize suas previsões e acompanhe os compromissos dos próximos seis meses." />
+    <PageHeading title="Planejamento financeiro" subtitle="Organize previsões, compromissos, metas e reservas." />
     <div className="planning-tabs planning-primary-tabs" role="tablist" aria-label="Grupos do planejamento" onKeyDown={event=>{
       const i=groups.findIndex(g=>g.id===group.id),next=event.key==='ArrowRight'?(i+1)%groups.length:event.key==='ArrowLeft'?(i+groups.length-1)%groups.length:event.key==='Home'?0:event.key==='End'?groups.length-1:-1;
       if(next>=0){event.preventDefault();const id=groups[next]!.id;selectGroup(id);document.getElementById('planning-group-'+id)?.focus();}
@@ -645,9 +646,9 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
     <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
-    {tab==='overview'||tab==='forecast'?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
+    {tab==='overview'||tab==='forecast'?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} months={months} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
     {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">
-      <div className="section-heading"><div><p className="section-kicker">Próximos 6 meses</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
+      <div className="section-heading"><div><p className="section-kicker">{months} meses a partir de {monthLabel(month+'-01')}</p><h2 id="planning-summary-title">Previsões e compromissos</h2></div>
         <NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/>
       </div>
       <div className="forecast-grid">
@@ -655,7 +656,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <MoneyStat label="Despesas previstas" value={forecast.plannedExpenseCents}/>
         <MoneyStat label="Obrigações pendentes no caixa" value={forecast.obligationCents}/>
         <MoneyStat label="Despesas recorrentes futuras" value={forecast.recurringExpenseCents}/>
-        <MoneyStat label={forecast.recurringGrossIncomeCents>0n?'Salário bruto previsto (6 meses)':'Salário bruto de referência'} value={gross>0n?formatBRL(gross):'—'}/>
+        <MoneyStat label={forecast.recurringGrossIncomeCents>0n?`Salário bruto previsto (${months} meses)`:'Salário bruto de referência'} value={gross>0n?formatBRL(gross):'—'}/>
         <MoneyStat label="Variação de caixa projetada" value={forecast.projectedCashChangeCents}/>
       </div>
       <p className="form-note">Previsão do livro-caixa, separada das recorrências manuais acima para evitar dupla contagem. Não representa saldo confirmado nem garantia de recebimento. Valores brutos de referência não entram no saldo projetado.</p>
@@ -663,8 +664,8 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
         <div className="section-heading"><h3>Obrigações no período</h3><button className="text-button" onClick={onMovements}>Ver movimentações</button></div>
         {obligations.length===0?<CompactEmpty text="Nenhuma obrigação pendente neste horizonte."/>:obligations.map((item,index)=><div className="obligation-row" key={item.eventId+'-'+index}><span><strong>{item.description}</strong><small>{item.date===undefined?monthLabel(item.month+'-01')+' · vencimento não informado':formatFinancialDate(item.date)}</small></span><b>{formatBRL(item.amountCents)}</b></div>)}
       </div>
-    </section><PlanningInsights state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:null}
-    {personalTab?<PersonalPlanning key={(serverId??'local')+':'+ownerId} ownerId={ownerId} {...(serverId?{serverId}:{})} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
+    </section><PlanningInsights months={months} onMonthsChange={setMonths} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:null}
+    {personalTab?<PersonalPlanning key={(serverId??'local')+':'+ownerId} ownerId={ownerId} {...(serverId?{serverId}:{})} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} projectionMonths={months} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
     {tab==='goals'?<details className="planning-backup"><summary>Aportes declarados (registros independentes)</summary><p className="form-note">Histórico separado de aportes declarados. Não soma nem substitui as metas e reservas acima; não cadastre a mesma meta duas vezes.</p><GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></details>:null}
     </div></div>
   </section>;

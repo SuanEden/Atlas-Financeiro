@@ -34,7 +34,7 @@ const priorityLabel:Record<Goal['priority'],string>={high:'Alta',medium:'Média'
 const goalEditVersion=(goal:Goal)=>JSON.stringify([goal.id,goal.targetCents,goal.deadline,goal.priority]);
 const necessityLabel:Record<Importance,string>={essential:'Essencial',important:'Importante',optional:'Opcional'};
 
-export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false,serverId}:{ownerId:string;serverId?:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean}) {
+export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,section,openBackup=false,serverId,projectionMonths=6}:{ownerId:string;serverId?:string;accounts:Account[];categories:Category[];ledger:LocalFinancialState;cloud?:PlanningCloudPort;section?:PersonalPlanningTab;openBackup?:boolean;projectionMonths?:number}) {
   const scope=planningScope(serverId);
   const [plan,setPlan]=useState<FinancialPlan>(()=>emptyPlan(ownerId));
   const [localTab,setTab]=useState<PersonalPlanningTab>('goals');
@@ -218,7 +218,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     </div>:null}
     {tab==='investments'?<><InvestmentPlanSimulator plan={plan}/><Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/></>:null}
     {tab==='goals'?<Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
-    {tab==='recurrences'?<Recurrences plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
+    {tab==='recurrences'?<Recurrences months={projectionMonths} plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='shared'?<Shared plan={plan} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='obligations'?<Obligations plan={plan} change={change} busy={busy} onFailure={onFailure}/>:null}
     {tab==='rules'?<Rules plan={plan} categories={categories} change={change} busy={busy} onFailure={onFailure}/>:null}
@@ -313,7 +313,7 @@ function GoalEditor({goal,change,busy,onFailure}:{goal:Goal;change:Editor;busy:b
   </details>;
 }
 
-function Recurrences({plan,categories,change,busy,onFailure}:{plan:FinancialPlan;categories:Category[];change:Editor;busy:boolean;onFailure:(reason:unknown)=>void}){
+function Recurrences({months,plan,categories,change,busy,onFailure}:{months:number;plan:FinancialPlan;categories:Category[];change:Editor;busy:boolean;onFailure:(reason:unknown)=>void}){
   const [name,setName]=useState('');
   const [direction,setDirection]=useState<'income'|'expense'>('expense');
   const [amount,setAmount]=useState('');
@@ -352,7 +352,7 @@ function Recurrences({plan,categories,change,busy,onFailure}:{plan:FinancialPlan
       {direction==='expense'?<label className="planning-check"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/>Despesa compartilhada</label>:null}
     </div>
     <button type="button" className="button button--primary" disabled={busy||!name.trim()} onClick={()=>void add().catch(onFailure)}>Salvar rascunho</button>
-    <div className="planning-records">{plan.recurrences.map(item=><article data-nexo-record={item.id} key={item.id} className="planning-record nexo-recurrence-record"><div><div className="nexo-recurrence-heading"><strong>{item.name}</strong><span className="nexo-analysis-tag">{item.status==='active'?'Confirmada':item.status==='paused'?'Pausada':'Rascunho'}</span></div><p>{money(item.cents)} · {frequencyLabel[item.frequency]} · {item.dueDay?'dia '+item.dueDay:'vencimento desconhecido'} {item.shared?'· Compartilhada':''}</p><small>{item.direction==='income'?'Receita':item.necessity?'Despesa · '+necessityLabel[item.necessity]:'Despesa · necessidade a definir'} · somente planejamento</small>{item.status==='active'&&item.direction==='expense'&&item.frequency==='monthly'&&item.cents!==null?<details className="nexo-recurrence-detail"><summary>Detalhar estimativa</summary><p>Seis meses completos: <strong>{formatBRL(BigInt(item.cents)*6n)}</strong></p><small>Estimativa sem criar lançamento ou assumir pagamento.</small></details>:null}</div>
+    <div className="planning-records">{plan.recurrences.map(item=><article data-nexo-record={item.id} key={item.id} className="planning-record nexo-recurrence-record"><div><div className="nexo-recurrence-heading"><strong>{item.name}</strong><span className="nexo-analysis-tag">{item.status==='active'?'Confirmada':item.status==='paused'?'Pausada':'Rascunho'}</span></div><p>{money(item.cents)} · {frequencyLabel[item.frequency]} · {item.dueDay?'dia '+item.dueDay:'vencimento desconhecido'} {item.shared?'· Compartilhada':''}</p><small>{item.direction==='income'?'Receita':item.necessity?'Despesa · '+necessityLabel[item.necessity]:'Despesa · necessidade a definir'} · somente planejamento</small>{item.status==='active'&&item.direction==='expense'&&item.frequency==='monthly'&&item.cents!==null?<details className="nexo-recurrence-detail"><summary>Detalhar estimativa</summary><p>{months} meses completos: <strong>{formatBRL(BigInt(item.cents)*BigInt(months))}</strong></p><small>Estimativa sem criar lançamento ou assumir pagamento.</small></details>:null}</div>
       <label>Estado<NexoSelect disabled={busy} value={item.status} onChange={e=>{const status=e.currentTarget.value as PlannedRecurrence['status'];void change(prev=>({...prev,recurrences:updateItem(prev.recurrences,item.id,row=>({...row,status}))})).catch(onFailure);}}><option value="draft">Rascunho</option><option value="active" disabled={item.cents===null}>Confirmada para planejar</option><option value="paused">Pausada</option></NexoSelect></label>
     </article>)}</div>
   </section>;

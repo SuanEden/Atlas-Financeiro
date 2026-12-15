@@ -15,8 +15,10 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await expect(projection).toBeVisible();
   await projection.getByLabel('Horizonte').selectOption('3');
   await expect(projection.locator('tbody tr')).toHaveCount(3);
+  await expect(view.locator('.nexo-analysis-hero')).toContainText('3 meses');
   await projection.getByLabel('Horizonte').selectOption('12');
   await expect(projection.locator('tbody tr')).toHaveCount(12);
+  await expect(view.locator('.nexo-analysis-hero')).toContainText('12 meses');
   await expect(view.getByRole('region',{name:'Relatório financeiro mensal'})).toBeVisible();
   await expect(view.locator('.upcoming-obligations .compact-empty')).toBeVisible();
   await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -52,6 +54,11 @@ test('recorrência mensal sem vencimento entra na previsão sem gravar no caixa'
  await view.getByRole('tab',{name:'Visão geral',exact:true}).click();
  const summary=view.getByRole('region',{name:'Cadastros do planejamento'});
  await expect(summary.locator('.nexo-analysis-hero')).toContainText('140,70');
+ await view.getByLabel('Horizonte',{exact:true}).selectOption('3');
+ await expect(summary.locator('.nexo-analysis-hero')).toContainText('70,35');
+ await view.getByLabel('Horizonte',{exact:true}).selectOption('12');
+ await expect(summary.locator('.nexo-analysis-hero')).toContainText('281,40');
+ await view.getByLabel('Horizonte',{exact:true}).selectOption('6');
  await summary.getByRole('button',{name:/Sem vencimento definido/}).click();
  await expect(page.getByRole('dialog')).toContainText('Serviço mensal sintético');
  await expect(page.getByRole('dialog')).toContainText('140,70');

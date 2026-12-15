@@ -15,3 +15,14 @@ it('mantém vazio como zero conhecido e não soma valor desconhecido',()=>{
  expect(estimateMonthlyObligations({recurrences:[entry('unknown',null)]}).excludedCount).toBe(1);
  expect(()=>estimateMonthlyObligations(emptyPlan('synthetic'),0)).toThrow();
 });
+
+it('recalcula o mesmo cadastro para horizontes de 3 e 12 meses, sem alterar a origem',()=>{
+ const recurrences=[entry('known',2345,{dueDay:10}),entry('unknown',100)];
+ for(const months of [1,3,6,12,24]){
+  const result=estimateMonthlyObligations({recurrences},months);
+  expect(result.months).toBe(months);
+  expect(result.knownCents).toBe(2345n*BigInt(months));
+  expect(result.unknownCents).toBe(100n*BigInt(months));
+  expect(result.totalCents).toBe(2445n*BigInt(months));
+ }
+});
