@@ -34,6 +34,6 @@ it('separa reembolsos classificados de receitas próprias sem alterar o resultad
 });
 
  it('histórico de investimentos mantém períodos sem conciliação desconhecidos',()=>{
- const data:FinancialDataset={...base,accounts:[{id:'investment',userId:'u',name:'Sintética',kind:'investment',availability:'reserved'}],accountReconciliations:[{id:'ref',userId:'u',accountId:'investment',balanceCents:10000n,referenceDate:'2026-12-01',sourceDescription:'Sintética',certainty:'confirmed'}]};
+ const data:FinancialDataset={...base,accounts:[{id:'investment',userId:'u',name:'Sintética',kind:'investment',availability:'reserved'}],events:[{id:'open',userId:'u',accountId:'investment',kind:'adjustment',source:'opening_balance',status:'confirmed',certainty:'confirmed',description:'Sintético',amountCents:10000n,competenceDate:'2026-12-01',adjustmentDirection:'increase'}],settlements:[{id:'settlement',userId:'u',eventId:'open',amountCents:10000n,paymentDate:'2026-12-01',settlementDate:'2026-12-01'}],postings:[{id:'posting',userId:'u',accountId:'investment',settlementId:'settlement',amountCents:10000n}],accountReconciliations:[{id:'ref',userId:'u',accountId:'investment',balanceCents:10000n,referenceDate:'2026-12-01',sourceDescription:'Sintética',certainty:'confirmed'}]};
  const rows=investmentHistory(data,'2026-12-15',3);expect(rows.map(r=>r.month)).toEqual(['2026-10','2026-11','2026-12']);expect(rows.slice(0,2).every(r=>r.totalCents===null)).toBe(true);expect(rows[2]?.totalCents).toBe(10000n);expect(rows[2]?.cutoff).toBe('2026-12-15');
  });
