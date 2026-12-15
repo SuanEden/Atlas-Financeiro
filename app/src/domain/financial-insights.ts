@@ -63,6 +63,16 @@ export function investmentOverview(data:FinancialDataset,today:string,month:stri
  const total=complete?rows.reduce((s,r)=>s+r.balance,0n):null;
  return {rows,totalCents:total,depositsCents:deposits,withdrawalsCents:withdrawals,adjustmentsCents:adjustments,otherCents:other};
 }
+/** Historical ledger balance, not market return. Unknown references remain null. */
+export function investmentHistory(data:FinancialDataset,today:string,months=6){
+ assertIsoDate(today);
+ if(!Number.isInteger(months)||months<1||months>24)throw new RangeError('Horizonte inválido.');
+ return Array.from({length:months},(_,i)=>{
+  const month=addMonths(today.slice(0,7),i-months+1),end=monthPeriod(month).end;
+  const cutoff=end<today?end:today;
+  return {month,cutoff,...investmentOverview(data,cutoff,month)};
+ });
+}
 export function monthlyFinancialReport(data:FinancialDataset,month:string,today:string){
  assertIsoDate(today);
  const period=monthPeriod(month);
