@@ -44,6 +44,17 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    localStorage.setItem(storageKey,JSON.stringify(next));setHistory(next);if(clear)setValue('');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o orçamento local.');}
  }
+ const rows=all.map(c=>({c,usage:calculateBudgetUsage(state,month,c.id,today),raw:current.get(c.id)}));
+ const activeRows=rows.filter(({usage,raw})=>!!raw||usage.spentCents!==0n||usage.pendingCents!==0n);
+ const inactiveRows=rows.filter(({usage,raw})=>!raw&&usage.spentCents===0n&&usage.pendingCents===0n);
+ const renderRow=({c,usage,raw}:(typeof rows)[number])=>{
+   const limit=raw?BigInt(raw):undefined;
+   const percentage=limit===undefined?undefined:Number(usage.spentCents*10000n/limit)/100;
+   return <article className="budget-row" key={c.id}><div className="budget-row-head"><strong>{labelFor(c.id)}</strong><small>{limit===undefined?'Sem limite definido':percentage!.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% utilizado'}</small></div>
+    {limit!==undefined?<div className="budget-track" aria-hidden="true"><span style={{width:Math.max(0,Math.min(100,percentage!))+'%'}} data-over={usage.spentCents>limit}/></div>:null}
+    <div className="budget-values"><span>Realizado <b>{formatBRL(usage.spentCents)}</b></span><span>Compromissos <b>{formatBRL(usage.pendingCents)}</b></span><span>Limite <b>{limit===undefined?'—':formatBRL(limit)}</b></span><span>Restante <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents)}</b></span><span>Após compromissos <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents-usage.pendingCents)}</b></span></div>
+   </article>;
+ };
  return <section className="flow-section monthly-budget" aria-labelledby="budget-title">
   <div className="section-heading"><div><p className="section-kicker">Planejamento · {sync?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><label className="period-filter">Mês <input aria-label="Mês do orçamento" type="month" value={month} onChange={e=>{setMonth(e.target.value||today.slice(0,7));setCategory('');setValue('');}}/></label></div>
   <p className="form-note">{sync?'Limites confirmados ficam disponíveis offline após a primeira consulta. Alterações locais aguardam confirmação da nuvem; conflitos exigem revisão.':'Limites são salvos apenas neste navegador, separados dos lançamentos.'} Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
@@ -59,14 +70,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))} onClick={()=>void save(true)}>Remover limite</button>
   </form>
   {error?<p className="form-error" role="alert">{error}</p>:null}
-  {all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{all.map(c=>{
-   const usage=calculateBudgetUsage(state,month,c.id,today),raw=current.get(c.id),limit=raw?BigInt(raw):undefined;
-   const percentage=limit===undefined?undefined:Number(usage.spentCents*10000n/limit)/100;
-   return <article className="budget-row" key={c.id}><div className="budget-row-head"><strong>{labelFor(c.id)}</strong><small>{limit===undefined?'Sem limite definido':percentage!.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% utilizado'}</small></div>
-    {limit!==undefined?<div className="budget-track" aria-hidden="true"><span style={{width:Math.max(0,Math.min(100,percentage!))+'%'}} data-over={usage.spentCents>limit}/></div>:null}
-    <div className="budget-values"><span>Realizado <b>{formatBRL(usage.spentCents)}</b></span><span>Compromissos <b>{formatBRL(usage.pendingCents)}</b></span><span>Limite <b>{limit===undefined?'—':formatBRL(limit)}</b></span><span>Restante <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents)}</b></span><span>Após compromissos <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents-usage.pendingCents)}</b></span></div>
-   </article>;
-  })}</div>}
+  {all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{activeRows.map(renderRow)}{inactiveRows.length>0?<details className="budget-history"><summary>Categorias sem limite ou valores no mês · {inactiveRows.length}</summary>{inactiveRows.map(renderRow)}</details>:null}</div>}
   <details className="budget-history"><summary>Histórico de limites · {history.filter(r=>r.month===month).length} alterações</summary>{history.filter(r=>r.month===month).slice().reverse().map((r,i)=><p key={i}>{labelFor(r.categoryId)} · {r.limitCents===null?'Limite removido':formatBRL(BigInt(r.limitCents))} · {new Date(r.recordedAt).toLocaleString('pt-BR')}</p>)}</details>
   <p className="form-note">Exportação e recuperação disponíveis na Central de dados.</p>
  </section>;

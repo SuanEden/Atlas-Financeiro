@@ -73,6 +73,11 @@ test('análises de planejamento e investimentos adaptam largura e tema',async({p
  await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Investimentos',exact:true}).click();
  const region=page.getByRole('region',{name:'Patrimônio e aportes'});
  await expect(region).toBeVisible();await expect(region.locator('.nexo-history-point')).toHaveCount(6);
+ await region.getByLabel('Horizonte do histórico').selectOption('3');
+ await expect(region.locator('.nexo-history-point')).toHaveCount(3);
+ await region.getByLabel('Horizonte do histórico').selectOption('12');
+ await expect(region.locator('.nexo-history-point')).toHaveCount(12);
+ await region.getByLabel('Horizonte do histórico').selectOption('6');
  for(const theme of ['dark','light']){
   if(theme==='light')await page.getByRole('button',{name:'Usar tema claro',exact:true}).click();
   for(const width of [320,360,375,390,430,768,1024,1440]){

@@ -1,0 +1,14 @@
+# NEXO Bank — candidato 1.0.25, lotes iniciais
+Fonte: [Padrão Mestre SUAN 2.0, revisão 1.7](https://docs.google.com/document/d/1ORuJD300-dV3BC6F5AUB49o2wZ8Hid5aEcNZdcZCytU/edit).
+Baseline main 86aed4bc3efa895a7b1a44b4000f623eb80c1af0, v1.0.24. CI main e Pages concluíram com sucesso (runs 49543685264 e 49543685278); versão realmente servida não confirmada aqui.
+## LEGACY / RESUME / TRACE
+- AGENTS, README, estado, validação, diretrizes UI, design system, dependências e arquivos do lote inspecionados. Baseline estática: horizonte fixo no resumo, cadastro e livro-caixa; controle de projeção independente; histórico de investimentos ignorava mês selecionado; orçamento listava todas as categorias; erro de nuvem repetido e aviso anterior mantido ao iniciar tentativa.
+- Preservar centavos exatos, ledger e registros manuais separados, controle de acesso e backup. Não alterar schema, serviços ou dados. A projeção de saldo futuro parte de hoje por contrato financeiro existente e explicita essa diferença; o horizonte em meses é compartilhado. Histórico termina no mês selecionado e não projeta saldos futuros.
+| Requisito | Arquivos | Teste previsto | Estado inicial |
+|---|---|---|---|
+| Períodos de planejamento | Views, PlanningRegistrySummary, PersonalPlanning, FinancialInsights | planning.spec.ts; recurrence-estimate.test.ts | NOT_RUN |
+| Investimentos | FinancialInsights | planning.spec.ts, histórico 3/6/12 | NOT_RUN |
+| Orçamento | MonthlyBudget | budget-offline.spec.ts e revisão visual | NOT_RUN |
+| Alertas duplicados | PersonalPlanning | planning-cloud-sync.test.ts, navegador e sessão real | NOT_RUN |
+## ENV / QA / MOBILE / DONE-001
+Shell sem acesso DNS ao GitHub; clone/build local bloqueados. CI via PR é alternativa para testes automatizados; não equivale a homologação visual. Não houve inspeção de screenshots nem teste autenticado real. MOBILE REF-013 e UX/SEC/DATA/ENG/RELEASE aplicáveis, não homologados. Faltam matriz integral de rotas/temas/larguras/estados, avaliação dos efeitos aplicáveis, manifesto completo, auditoria de cartões/dívidas e sessão, agrupamento das demais listas, período da consulta/dashboard, revisão visual integral, integração e publicação. Não declarar conclusão nem mesclar antes das validações exigidas. Rollback do lote: descartar branch sem tocar na produção.

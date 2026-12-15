@@ -72,7 +72,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
   async function synchronize(force=false){
     if(!cloud||(!cloudEnabled&&!force))return;
     if(syncPromise.current)return syncPromise.current;
-    setCloudBusy(true);setCloudError('');
+    setCloudBusy(true);setCloudError('');setCloudNotice('');
     const startedOwner=ownerId;
     const task=(async()=>{
       try{
@@ -102,6 +102,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     }catch(error){setCloudError(error instanceof Error?error.message:'Não foi possível ativar a sincronização.');}
   }
   async function disableCloud(){
+    setCloudError('');setCloudNotice('');
     try{
       await setPlanningCloudEnabled(ownerId,false,scope);
       setCloudEnabled(false);
@@ -198,7 +199,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
         <button className="button button--secondary" type="button" onClick={()=>void disableCloud()}>Pausar sincronização neste navegador</button>
       </div>:<button className="button button--secondary" type="button" disabled={loading} onClick={()=>void enableCloud()}>Ativar sincronização do Planejamento</button>}
       {cloudNotice?<p role="status">{cloudNotice}</p>:null}
-      {cloudError?<p className="form-error" role="alert">{cloudError} Exporte o planejamento antes de tentar resolver conflitos.</p>:null}
+      
     </section>:null}
     <p className="form-note">A cópia protegida usa AES-GCM com senha e pode ser levada a outro aparelho. Isto <strong>não</strong> criptografa o IndexedDB deste navegador nem ativa sincronização automática. Guarde a senha: não é possível redefini-la pelo NEXO Bank.</p>
     <label className="planning-backup-passphrase">Senha da cópia protegida (mínimo de 12 caracteres)
@@ -210,7 +211,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
       <button type="button" className="button button--secondary" disabled={busy||loading} onClick={download}>Exportar sem senha</button>
     </div>
     </details>
-    {scope&&cloudError?<p className="form-error" role="alert">{cloudError} Confira a conexão e as opções de sincronização acima.</p>:null}
+    {cloudError?<p className="form-error" role="alert">{cloudError} Confira as opções de sincronização e exporte o planejamento antes de tentar resolver conflitos.</p>:null}
     {error?<p className="form-error" role="alert">{error}</p>:null}
     {notice?<p role="status">{notice}</p>:null}
     {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">
