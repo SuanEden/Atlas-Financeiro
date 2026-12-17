@@ -169,7 +169,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <div className="flow-band">
           <div><span>Entradas realizadas</span><strong className="positive">{formatBRL(cash.incomeCents)}</strong></div>
           <div><span>Saídas realizadas</span><strong className="negative">{formatBRL(cash.expenseCents)}</strong></div>
-          <div><span>Resultado realizado</span><strong><AnimatedMetric value={cash.resultCents}/></strong></div>
+          <div><span>Resultado realizado</span><strong className={cash.resultCents < 0n ? 'negative' : cash.resultCents > 0n ? 'positive' : undefined}><AnimatedMetric value={cash.resultCents}/></strong></div>
         </div>
         {refundCents>0n?<div className="forecast-grid"><div><span>Estornos bancários confirmados</span><strong>{formatBRL(refundCents)}</strong></div><div><span>Entradas sem estornos</span><strong>{formatBRL(cash.incomeCents-refundCents)}</strong></div><div><span>Saídas líquidas de estornos</span><strong>{formatBRL(cash.expenseCents-refundCents)}</strong></div></div>:null}
         <p className="form-note">Entradas e saídas acima são fluxos brutos. Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>

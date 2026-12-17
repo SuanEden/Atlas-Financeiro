@@ -33,6 +33,13 @@ test('dashboard prioriza saldo, respeita ordem de leitura e confirma alteraçõe
     await expect(result).toBeVisible();
     await expect(management).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    const metricStyles = await page.locator('.dashboard-realized .flow-band strong .nexo-animated-metric, .money-summary strong .nexo-animated-metric, .management-summary strong .nexo-animated-metric').evaluateAll(elements => elements.map(element => {
+      const parent = getComputedStyle(element.parentElement!);
+      const metric = getComputedStyle(element);
+      return { sameSize: parent.fontSize === metric.fontSize, sameColor: parent.color === metric.color };
+    }));
+    expect(metricStyles.length).toBeGreaterThan(3);
+    expect(metricStyles.every(metric => metric.sameSize && metric.sameColor)).toBeTruthy();
     const box = await page.locator('.dashboard-quick-actions button').first().boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);
