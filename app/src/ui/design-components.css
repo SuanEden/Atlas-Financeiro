@@ -650,6 +650,10 @@
 @media(max-width:760px) {
   /* Legacy mobile rules forced a text CTA into 44 px. Keep its full label and hit target. */
   .app-shell[data-theme] .nexo-feedback {top:65px}
+  /* Allow a small margin for fractional layout/pressed-state motion, even at 320px. */
+  .app-shell[data-theme] .entity-action,
+  .app-shell[data-theme] .category-list > article .entity-action {min-height:46px}
+
   .app-shell[data-theme] .page-heading {flex-wrap:wrap;align-items:flex-start}
   .app-shell[data-theme] .page-heading > .button {
     flex:0 1 auto;width:auto;max-width:100%;min-height:44px;padding:10px 14px;
