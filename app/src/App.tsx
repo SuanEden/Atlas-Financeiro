@@ -32,6 +32,8 @@ import {
   WalletCards,
   TrendingUp,
   CalendarDays,
+  Info,
+  X,
 } from 'lucide-react';
 import { useRef, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { refreshAtlas } from './pwa/refresh';
@@ -328,7 +330,10 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
 
         {refreshError?<div className="error-banner" role="alert"><span>{refreshError}</span><button type="button" onClick={()=>setRefreshError('')}>Fechar</button></div>:null}
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
-        <div className="sr-only" role="status">{notice}</div>
+        <div className={notice ? 'nexo-feedback' : 'sr-only'}>
+          <div className="nexo-feedback-copy" role="status">{notice ? <><Info size={19} aria-hidden="true"/><span>{notice}</span></> : null}</div>
+          {notice ? <button className="nexo-feedback-dismiss" type="button" aria-label="Dispensar mensagem" onClick={() => setNotice('')}><X size={18} aria-hidden="true"/></button> : null}
+        </div>
         {loading ? <WorkspaceLoading /> : (
           <>
             {page === 'banks' ? <section className="page-content banks-page" aria-label="Bancos"><div className="page-heading"><div><p className="section-kicker">Instituições e conexões</p><h1>Bancos conectados</h1><p>Suas conexões financeiras em um só lugar.</p></div></div>{bankPanel ?? <p>Entre com Google para consultar seus bancos.</p>}</section> : null}

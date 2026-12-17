@@ -575,3 +575,91 @@
 .chart-percent-action:focus-visible,.chart-distribution-button:focus-visible,.chart-timeline summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:480px){.chart-inspection-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-inspection-kpis>div:last-child{grid-column:1/-1}.chart-percent-action{min-height:44px}.chart-timeline summary{flex-wrap:wrap}}
 @media(prefers-reduced-motion:no-preference){.chart-distribution-button{transition:background .18s,border-color .18s}.chart-timeline details[open] .chart-timeline-detail{animation:nexo-reveal-content .24s ease-out}}
+
+/* SUAN UI 2.0 — hierarchy, accessible feedback and adaptable financial surfaces.
+   The dashboard uses source order on every viewport, including keyboard navigation. */
+.app-shell[data-theme] .dashboard-workspace > * {order:0}
+.app-shell[data-theme] .dashboard-workspace > .dashboard-balances-heading {margin:0 0 10px}
+.app-shell[data-theme] .dashboard-workspace .balance-hero h2 {
+  font-size:clamp(1.9rem,3.9vw,3.25rem);line-height:1.12;overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+.app-shell[data-theme] .dashboard-workspace .balance-hero {margin-bottom:16px}
+.app-shell[data-theme] .dashboard-workspace > .empty-panel {margin:0 0 16px;min-height:0;padding:18px}
+.app-shell[data-theme] .dashboard-workspace > .empty-panel h3 {margin:0}
+.app-shell[data-theme] .dashboard-workspace > .empty-panel p {margin:4px 0 12px}
+@media(min-width:980px) {
+  .app-shell[data-theme] .dashboard-workspace > .empty-panel {
+    grid-template-columns:54px minmax(0,1fr) auto;grid-template-rows:auto auto;
+    gap:4px 16px;text-align:left;place-items:center start;
+  }
+  .app-shell[data-theme] .dashboard-workspace > .empty-panel > span {grid-row:1/3}
+  .app-shell[data-theme] .dashboard-workspace > .empty-panel h3 {grid-column:2}
+  .app-shell[data-theme] .dashboard-workspace > .empty-panel p {grid-column:2;grid-row:2;margin:0;max-width:none}
+  .app-shell[data-theme] .dashboard-workspace > .empty-panel .button {grid-column:3;grid-row:1/3}
+}
+.app-shell[data-theme] .dashboard-quick-actions button {min-height:58px}
+.app-shell[data-theme] .dashboard-realized .flow-band > div {border-top-width:3px}
+.app-shell[data-theme] .dashboard-workspace .money-summary > div {display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.app-shell[data-theme] .dashboard-workspace .money-summary span {line-height:1.4}
+.app-shell[data-theme] .management-summary .forecast-grid > div {display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.app-shell[data-theme] .management-summary .forecast-grid > div > strong {
+  font-size:clamp(1.06rem,1.7vw,1.45rem);line-height:1.3;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+}
+.app-shell[data-theme] .management-summary .forecast-grid > div > small {color:var(--muted);line-height:1.45;margin-top:auto}
+.app-shell[data-theme] .dashboard-alerts > summary {min-height:44px;align-content:center}
+.app-shell[data-theme] .sidebar nav button.is-active {font-weight:760}
+.app-shell[data-theme] :is(.sidebar nav button,.bottom-nav > button) {min-height:44px}
+.app-shell[data-theme] .bottom-nav > button.is-active > span {font-weight:760}
+
+/* Keep confirmations and warnings visible instead of announcing them only to screen readers. */
+.app-shell[data-theme] .nexo-feedback {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  position:sticky;top:12px;z-index:14;
+  margin:12px auto 0;width:calc(min(var(--atlas-content-width),100%) - 2 * var(--atlas-page-gutter));
+  max-width:100%;padding:8px 12px;border:1px solid var(--line);border-inline-start:3px solid var(--accent-dark);
+  border-radius:var(--atlas-radius-control);background:var(--surface);color:var(--ink);
+}
+.nexo-feedback-copy {display:flex;align-items:center;gap:10px;min-width:0;font-size:.86rem;line-height:1.45;overflow-wrap:anywhere}
+.nexo-feedback-copy > svg {flex:none;color:var(--accent-dark)}
+.nexo-feedback-dismiss {display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:var(--atlas-radius-control);background:transparent;color:var(--muted);cursor:pointer}
+.nexo-feedback-dismiss:hover {color:var(--ink);background:var(--atlas-hover)}
+.nexo-feedback-dismiss:focus-visible {outline:2px solid var(--atlas-focus);outline-offset:2px}
+.app-shell[data-theme] .error-banner {align-items:center;background:var(--atlas-danger-soft);color:var(--ink);border-inline-start:3px solid var(--danger);line-height:1.5;overflow-wrap:anywhere}
+.app-shell[data-theme] .error-banner button {min-height:44px;border-radius:var(--atlas-radius-control);padding:0 10px;flex:none;cursor:pointer}
+.app-shell[data-theme] .form-error {background:var(--atlas-danger-soft);border-radius:0 8px 8px 0;line-height:1.5}
+.app-shell[data-theme] :is(input,textarea,select):is([aria-invalid="true"],:user-invalid) {border-color:var(--danger)}
+.app-shell[data-theme] :is(input,textarea,select):is([aria-invalid="true"],:user-invalid):focus {box-shadow:0 0 0 2px var(--atlas-danger-soft)}
+.app-shell[data-theme] :is(input,textarea,select):disabled {cursor:not-allowed;opacity:.72}
+
+/* Chart controls have explicit selected and unselected states, not colour alone.
+   No changes to series, data, drag coordinates, or chart settings. */
+.app-shell[data-theme] .chart-series-toggle {border-color:var(--line);background:var(--atlas-field)}
+.app-shell[data-theme] .chart-series-toggle[aria-pressed=true] {background:var(--accent-soft);border-color:var(--atlas-focus)}
+.app-shell[data-theme] .chart-series-toggle[aria-pressed=false] {opacity:1;color:var(--muted);text-decoration:line-through}
+.app-shell[data-theme] .chart-series-toggle[aria-pressed=false] .finance-dot {opacity:.45}
+.app-shell[data-theme] .finance-chart-svg .chart-grid-line {opacity:.22}
+.app-shell[data-theme] .finance-chart-svg .chart-axis-tick {font-weight:550;opacity:1}
+.app-shell[data-theme] .chart-data-details summary {border-top:1px solid var(--line);color:var(--accent-dark)}
+
+@media(max-width:760px) {
+  /* Legacy mobile rules forced a text CTA into 44 px. Keep its full label and hit target. */
+  .app-shell[data-theme] .nexo-feedback {top:65px}
+  .app-shell[data-theme] .page-heading {flex-wrap:wrap;align-items:flex-start}
+  .app-shell[data-theme] .page-heading > .button {
+    flex:0 1 auto;width:auto;max-width:100%;min-height:44px;padding:10px 14px;
+    white-space:normal;overflow-wrap:normal;justify-content:center;
+  }
+  .app-shell[data-theme] .dashboard-workspace > .page-heading > .button {display:none}
+  .app-shell[data-theme] .dashboard-workspace .dashboard-quick-actions button {min-height:76px}
+  .app-shell[data-theme] .dashboard-workspace .balance-hero-action {min-height:44px}
+  .app-shell[data-theme] .dashboard-workspace .flow-band > div {border-top-width:1px;border-inline-start-width:3px}
+  .app-shell[data-theme] .dashboard-workspace .flow-band > div:first-child {border-inline-start-color:var(--positive)}
+  .app-shell[data-theme] .dashboard-workspace .flow-band > div:nth-child(2) {border-inline-start-color:var(--negative)}
+  .app-shell[data-theme] .dashboard-workspace .flow-band > div:nth-child(3) {border-inline-start-color:var(--accent-dark)}
+  .app-shell[data-theme] .dashboard-workspace .management-summary .section-heading {flex-wrap:wrap;align-items:flex-start}
+  .app-shell[data-theme] .dashboard-workspace .management-summary .section-heading .text-button {min-height:44px;text-align:left}
+}
+/* Keep the isolated-test disclosure fully readable alongside the desktop sidebar. */
+@media(min-width:981px) {.test-environment-banner {padding-inline-start:274px}}
+@media(min-width:761px) and (max-width:980px) {.test-environment-banner {padding-inline-start:228px}}

@@ -144,8 +144,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 
   return (
     <div className="page-content dashboard-workspace">
-      <PageHeading title="Visão geral" subtitle="Seu dinheiro, suas decisões. Tudo em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
-      {intelligence}
+      <PageHeading title="Visão geral" subtitle="Saldos, movimentações e previsões em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
           <span className="balance-hero-kicker"><span className="balance-hero-dot" />Seu dinheiro disponível</span>
@@ -155,8 +154,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         </div>
         <div className="balance-hero-aside" aria-hidden="true"><span className="balance-hero-orbit balance-hero-orbit--one"/><span className="balance-hero-orbit balance-hero-orbit--two"/><svg className="balance-hero-symbol" viewBox="80 120 242 142" aria-hidden="true" focusable="false"><path fill="currentColor" d="M83 236 Q83 230 89 216 L113 151 Q124 123 151 123 L170 123 Q177 123 184 131 L247 192 L265 140 Q269 127 280 127 H300 Q323 127 318 150 L292 226 Q280 259 252 259 H236 Q229 259 222 252 L160 191 L140 245 Q135 258 126 258 H101 Q82 258 83 236Z"/></svg></div>
       </section>
-      <ManagementSummary key={serverId+':'+userId} state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
-      <FinancialSearch key={userId+':'+serverId} ownerId={userId} serverId={serverId} state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
+      {state.accounts.length === 0 ? <EmptyPanel icon={<WalletCards />} title="Comece criando sua primeira conta" description="Depois, concilie o saldo atual para habilitar o saldo disponível e o saldo projetado." action="Criar minha primeira conta" onAction={onAddAccount} /> : null}
       <div className="dashboard-quick-actions" aria-label="Ações rápidas">
         <button type="button" onClick={onAddTransaction} disabled={state.accounts.length === 0}><span className="quick-action-icon"><Plus size={19}/></span><span>Novo lançamento</span></button>
         <button type="button" onClick={()=>onNavigate('movements')}><span className="quick-action-icon"><ArrowLeftRight size={19}/></span><span>Ver movimentações</span></button>
@@ -177,6 +175,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <p className="form-note">Entradas e saídas acima são fluxos brutos. Somente liquidações efetivas entram nestes três indicadores. Previsões, obrigações e regras recorrentes ficam separados abaixo.</p>
       </section>
 
+      <div className="dashboard-balances-heading section-heading"><h2>Resumo dos saldos</h2></div>
       <section className="money-summary" aria-label="Resumo dos saldos">
         <MoneyStat label="Saldo bancário conciliado" value={bankComplete ? formatBRL(bankBalance) : 'A conciliar'} />
         <MoneyStat label="Dinheiro físico" value={cashComplete ? formatBRL(physicalCash) : 'A conciliar'} />
@@ -188,6 +187,10 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <MoneyStat label="Saldo total conciliado" value={allAccountsComplete ? formatBRL(totalReconciled) : 'A conciliar'} />
       </section>
       <p className="dashboard-data-note">{integration ? `Cópia local · ${state.outbox.length} operações aguardando conferência. Mantenha um backup atualizado.` : `Dados neste dispositivo · ${state.outbox.length} operações aguardando sincronização. Faça backup regularmente.`}</p>
+
+      {intelligence}
+      <ManagementSummary key={serverId+':'+userId} state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
+      <FinancialSearch key={userId+':'+serverId} ownerId={userId} serverId={serverId} state={state} today={today} period={period} onPeriod={setPeriod} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')}/>
 
       {uncategorized.length>0?<section className="flow-section dashboard-quality" aria-labelledby="data-quality-title"><div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="data-quality-title">Despesas sem categoria</h2></div><button className="text-button" onClick={()=>onReviewExpenses?onReviewExpenses():onNavigate('movements')}>Revisar movimentações</button></div><div className="dashboard-quality-count"><strong>{uncategorized.length}</strong><span>Despesas ativas sem classificação</span></div><p className="form-note">Classifique as despesas para que o orçamento represente todos os seus gastos. Nenhuma categoria foi atribuída automaticamente.</p></section>:null}
       {actions.length&&onFinancialAction?<details className="dashboard-alerts"><summary>Pendências financeiras · {actions.length}</summary><div className="nexos-task-list">{actions.map(action=><article key={action.id}><div><strong>{action.title} · {action.count}</strong><small>{action.description}</small></div><button type="button" className="button button--secondary" onClick={()=>onFinancialAction(action.destination)}>Conferir</button></article>)}</div></details>:null}
@@ -222,7 +225,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
         <section aria-labelledby="accounts-title"><div className="section-heading"><h2 id="accounts-title">Contas</h2><button className="text-button" onClick={() => onNavigate('accounts')}>Ver todas</button></div>{!state.accounts.some(a=>isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)) ? <CompactEmpty text="Nenhuma conta ativa." /> : <div className="plain-list">{state.accounts.filter(a=>isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id)).slice(0, 4).map((account) => <div className="account-row" key={account.id}><span className="account-icon"><WalletCards size={19} /></span><span><strong>{account.name}</strong><small>{availabilityLabels[account.availability]} · {reconciled(account.id) ? 'Saldo conciliado' : 'Saldo a conciliar'}</small></span><b>{accountBalanceLabel(state, account.id)}</b></div>)}</div>}</section>
         <section aria-labelledby="recent-title"><div className="section-heading"><h2 id="recent-title">Movimentações recentes</h2><button className="text-button" onClick={() => onNavigate('movements')}>Ver todas</button></div>{recent.length === 0 ? <CompactEmpty text="Nenhum lançamento realizado ou previsto." /> : <div className="plain-list">{recent.map((event) => <MovementRow event={event} state={state} key={event.id} />)}</div>}</section>
       </div>
-      {state.accounts.length === 0 ? <EmptyPanel icon={<WalletCards />} title="Comece criando sua primeira conta" description="Depois, concilie o saldo atual para habilitar o saldo disponível e o saldo projetado." action="Criar minha primeira conta" onAction={onAddAccount} /> : null}
+
     </div>
   );
 }
