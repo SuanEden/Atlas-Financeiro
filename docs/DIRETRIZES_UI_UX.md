@@ -48,3 +48,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - Classificações e estornos continuam reversíveis e um vínculo desfeito não volta. O vínculo de pagamento de dívida não tem desfazer no app, por isso a regra é a mais estrita.
 - A importação bancária automática já existia e depende da autorização por conta em Bancos.
 - Transferência entre contas próprias (`ui/own-transfers.ts`): Pix/TED de mesmo valor, contas diferentes, até um dia de distância e um único par possível. É só uma marcação neste aparelho, reversível por "Não é transferência"; lançamentos e saldos não mudam.
+- Baixa de conta fixa (`ui/fixed-bills.ts`): pagamento com o nome da recorrência e valor até 30% diferente, ou mesmo valor, mesma conta e até 3 dias do vencimento, sempre com par único. Marcação só neste aparelho, reversível por "Não é essa conta".

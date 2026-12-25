@@ -33,6 +33,7 @@ export function formatFinancialDate(date: string): string {
 
 export function eventLabel(event: FinancialEvent): string {
   if (event.ownTransfer) return 'Entre suas contas';
+  if (event.fixedBill) return 'Conta fixa paga';
   if (event.recurrenceJson !== undefined) return 'Regra recorrente';
   if (event.reversesEventId !== undefined) return 'Estorno';
   if (event.kind === 'income') return 'Receita';
