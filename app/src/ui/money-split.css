@@ -29,3 +29,12 @@
 .subscriptions-card p span{display:grid;min-width:0;overflow-wrap:anywhere}
 .subscriptions-card small,.subscriptions-note{color:var(--muted)}
 .subscriptions-card b{white-space:nowrap}
+.due-soon{display:grid;gap:10px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.due-soon h2{margin:0;font-size:1rem}
+.due-soon p{margin:0;font-size:.82rem;color:var(--muted)}
+.due-soon>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:start;font-size:.86rem}
+.due-soon span{display:grid;min-width:0;overflow-wrap:anywhere}
+.due-soon small{color:var(--muted)}
+.due-soon .is-late small{color:#ff7b72;font-weight:600}
+.due-soon b{white-space:nowrap}
+.due-soon a{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;min-height:36px;color:var(--accent-dark);font-weight:600}

@@ -147,3 +147,26 @@ test('mostra a assinatura cobrada em três meses seguidos',async({page},testInfo
   await expect(card).toContainText('Netflix');
   if(process.env.SHOT){await card.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
 });
+
+test('mostra na tela inicial a conta que vence nos próximos dias',async({page},testInfo)=>{
+  await page.clock.setFixedTime(new Date('2026-12-07T12:00:00'));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+  await page.getByLabel('Nome da conta').fill('Conta de exemplo');
+  await page.getByPlaceholder('R$ 0,00').fill('500,00');
+  await page.getByRole('button',{name:'Criar conta'}).click();
+  await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Valor em reais').fill('99,90');
+  await dialog.getByLabel(/Descrição/).fill('Internet');
+  await dialog.locator('summary').click();
+  await dialog.getByRole('combobox',{name:'Status'}).selectOption('planned');
+  await dialog.getByLabel('Repetir mensalmente').check();
+  await dialog.getByLabel(/Dia do vencimento/).fill('10');
+  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+  await expect(dialog).toBeHidden();
+  const card=page.locator('.due-soon');
+  await expect(card).toContainText('vence em 10/12');
+  await expect(card.getByRole('link',{name:'Colocar na agenda: Internet'})).toHaveAttribute('href',/dates=20261210\/20261211/);
+  if(process.env.SHOT){await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
+});
