@@ -87,3 +87,37 @@ test('pagamento com o nome da conta fixa dá baixa nela e pode ser desfeito',asy
   await page.getByRole('button',{name:'Não é essa conta'}).click();
   await expect(page.getByRole('button',{name:'Não é essa conta'})).toHaveCount(0);
 });
+
+test('avisa quando uma categoria gasta bem mais que no mês passado',async({page},testInfo)=>{
+  const phone=testInfo.project.name==='mobile-edge';
+  await page.clock.setFixedTime(new Date('2026-11-10T12:00:00'));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+  await page.getByLabel('Nome da conta').fill('Conta de exemplo');
+  await page.getByPlaceholder('R$ 0,00').fill('5000,00');
+  await page.getByRole('button',{name:'Criar conta'}).click();
+  if(phone)await page.getByRole('button',{name:'Mais',exact:true}).click();
+  await page.getByRole('button',{name:'Categorias',exact:true}).click();
+  await page.getByRole('button',{name:'Nova categoria'}).click();
+  await page.getByLabel('Nome').fill('Alimentação');
+  await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
+  const add=async(value:string)=>{
+    await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('Valor em reais').fill(value);
+    await dialog.getByLabel(/Descrição/).fill('Restaurante');
+    await dialog.getByRole('combobox',{name:'Categoria opcional'}).selectOption({label:'Alimentação'});
+    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    await expect(dialog).toBeHidden();
+  };
+  await add('200,00');
+  await page.clock.setFixedTime(new Date('2026-12-10T12:00:00'));
+  await page.reload();
+  await page.getByRole('button',{name:'Novo lançamento'}).last().waitFor();
+  await add('320,00');
+  await page.getByRole('navigation',{name:phone?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
+  await expect(page.locator('.spending-alert')).toContainText('Alimentação subiu 60%');
+  if(process.env.SHOT){await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
+  await page.locator('.spending-alert').getByRole('button',{name:'Ver relatório do mês'}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});

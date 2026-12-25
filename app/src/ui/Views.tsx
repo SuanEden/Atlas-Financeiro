@@ -1,4 +1,5 @@
 import {MobileHome,usePhone} from './MobileHome';
+import {SpendingAlert} from './SpendingAlert';
 import {MonthReport} from './MonthReport';
 import {MoneySplitCard,MoneySplitDialog,useMoneySplit} from './MoneySplit';
 import {normalizeSearch} from './financial-search';
@@ -159,8 +160,8 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       <PageHeading title="Visão geral" subtitle="Saldos, movimentações e previsões em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
       {monthlyReport?<MonthReport state={state} today={today} onClose={()=>setMonthlyReport(false)}/>:null}
       {editingSplit?<MoneySplitDialog split={split} state={state} today={today} ownerId={userId} serverId={serverId} onSave={saveSplit} onClose={()=>setEditingSplit(false)}/>:null}
-      {!summary?automationNote:null}
-      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onReport={()=>setMonthlyReport(true)} note={automationNote} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
+      {!summary?<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>:null}
+      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onReport={()=>setMonthlyReport(true)} note={<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
       {phone&&fullReport?<button type="button" className="mobile-home-back" onClick={()=>{setFullReport(false);window.scrollTo(0,0);}}>Voltar ao resumo</button>:null}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">

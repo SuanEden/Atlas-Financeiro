@@ -18,3 +18,8 @@
 .automation-note{display:grid;gap:4px;min-width:0;padding:10px 14px;border:1px solid var(--line);border-radius:14px;font-size:.82rem;color:var(--muted)}
 .automation-note p{margin:0}
 .app-shell[data-theme] .history-actions .text-button.nexo-undo-bill{grid-column:1/-1;justify-self:start}
+.spending-alert{display:grid;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-left:4px solid #e0a100;border-radius:14px}
+.spending-alert h2{margin:0;font-size:1rem}
+.spending-alert p{display:grid;gap:2px;margin:0;font-size:.82rem}
+.spending-alert p span{color:var(--muted)}
+.spending-alert .text-button{justify-self:start}
