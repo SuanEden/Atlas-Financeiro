@@ -26,3 +26,6 @@ Referências: [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [Material 3 color roles
 
 ## Consistência global — decisão permanente do proprietário (11/12/2026)
 Toda implementação funcional ou visual e todo polimento deve ser conferido nos módulos equivalentes e propagado pela fonte compartilhada (componentes, tokens, serviços e validações), salvo exceção explícita do proprietário. Conferir desktop/mobile, temas e estados de interação. Preservar regras específicas de domínio, dados, permissões e acessibilidade. Não declarar a melhoria global validada sem regressão correspondente. Consulte AGENTS.md e DESIGN_SYSTEM.md para o checklist operacional.
+
+## Animação de entrada — exceção pedida pelo proprietário (25/12/2026)
+O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma exceção, restrita a este momento, à regra do carregamento compacto transparente: `app/src/ui/entrance.ts` cobre a tela por cerca de 3 s (no máximo 6 s), uma vez por sessão, com toque para pular e versão parada para movimento reduzido. Não mostra dados. O carregamento compacto (lamparina) permanece igual. Os testes existentes a desligam pela chave local `nexo.bank.entrance-off`; o teste próprio é `app/tests/browser/entrance.spec.ts`.

@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerLocalServiceWorker } from './pwa/register';
 import {OpeningScreen} from './ui/OpeningScreen';
+import {playEntrance} from './ui/entrance';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Elemento principal indisponível.');
@@ -21,3 +22,4 @@ createRoot(root).render(
   <StrictMode><Suspense fallback={<OpeningScreen message={cloud?'Conferindo acesso seguro…':'Preparando seu espaço financeiro…'}/>}><Workspace /></Suspense></StrictMode>,
 );
 registerLocalServiceWorker();
+playEntrance(base);

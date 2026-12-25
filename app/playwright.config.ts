@@ -23,6 +23,8 @@ export default defineConfig({
     channel: 'msedge',
     trace: 'off',
     screenshot: 'off',
+    // A animação de entrada cobre a tela por alguns segundos; o teste dela própria a religa.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'nexo.bank.entrance-off', value: '1' }] }] },
   },
   projects: [
     { name: 'desktop-edge', use: { viewport: { width: 1280, height: 900 } } },
