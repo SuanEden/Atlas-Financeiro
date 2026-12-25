@@ -121,3 +121,29 @@ test('avisa quando uma categoria gasta bem mais que no mês passado',async({page
   await page.locator('.spending-alert').getByRole('button',{name:'Ver relatório do mês'}).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+test('mostra a assinatura cobrada em três meses seguidos',async({page},testInfo)=>{
+  await page.clock.setFixedTime(new Date('2026-10-05T12:00:00'));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+  await page.getByLabel('Nome da conta').fill('Conta de exemplo');
+  await page.getByPlaceholder('R$ 0,00').fill('5000,00');
+  await page.getByRole('button',{name:'Criar conta'}).click();
+  for(const date of ['2026-10-05','2026-11-05','2026-12-05']){
+    await page.clock.setFixedTime(new Date(date+'T12:00:00'));
+    /* fechar a janela volta um passo no histórico; recarregar no meio disso cancela o carregamento */
+    await page.waitForFunction(()=>!(history.state as {nexoLayer?:boolean}|null)?.nexoLayer);
+    await page.reload();
+    await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByLabel('Valor em reais').fill('39,90');
+    await dialog.getByLabel(/Descrição/).fill('Netflix');
+    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    await expect(dialog).toBeHidden();
+  }
+  const card=page.locator('.subscriptions-card');
+  await expect(card).toContainText('39,90 por mês');
+  await card.locator('summary').click();
+  await expect(card).toContainText('Netflix');
+  if(process.env.SHOT){await card.evaluate(el=>el.scrollIntoView({block:'center'}));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
+});

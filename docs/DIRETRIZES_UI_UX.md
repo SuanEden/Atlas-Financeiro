@@ -50,3 +50,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - Transferência entre contas próprias (`ui/own-transfers.ts`): Pix/TED de mesmo valor, contas diferentes, até um dia de distância e um único par possível. É só uma marcação neste aparelho, reversível por "Não é transferência"; lançamentos e saldos não mudam.
 - Baixa de conta fixa (`ui/fixed-bills.ts`): pagamento com o nome da recorrência e valor até 30% diferente, ou mesmo valor, mesma conta e até 3 dias do vencimento, sempre com par único. Marcação só neste aparelho, reversível por "Não é essa conta".
 - Aviso de gasto alto (`ui/SpendingAlert.tsx`): até duas categorias que subiram 30% e ao menos R$ 50 sobre os mesmos dias do mês anterior.
+- Assinaturas (`ui/subscriptions.ts`): mesma descrição, uma cobrança por mês em 3 dos últimos 4 meses, valor até 15% diferente e datas próximas. Só informa.

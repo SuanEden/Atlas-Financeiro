@@ -23,3 +23,9 @@
 .spending-alert p{display:grid;gap:2px;margin:0;font-size:.82rem}
 .spending-alert p span{color:var(--muted)}
 .spending-alert .text-button{justify-self:start}
+.subscriptions-card{min-width:0;padding:10px 14px;border:1px solid var(--line);border-radius:14px}
+.subscriptions-card summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;min-height:44px;align-items:center;cursor:pointer;font-size:.9rem}
+.subscriptions-card p{display:flex;justify-content:space-between;gap:12px;margin:0 0 10px;font-size:.84rem}
+.subscriptions-card p span{display:grid;min-width:0;overflow-wrap:anywhere}
+.subscriptions-card small,.subscriptions-note{color:var(--muted)}
+.subscriptions-card b{white-space:nowrap}
