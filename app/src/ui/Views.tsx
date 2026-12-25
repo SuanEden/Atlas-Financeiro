@@ -339,7 +339,7 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
         </header>
         <label className="movement-search">
           <span className="sr-only">Buscar</span>
-          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por descrição, conta ou categoria..." /></span>
+          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Descrição, conta ou categoria..." /></span>
         </label>
         <div className="movement-filter-controls">
         <SmartPeriodPicker today={today} label="Período das movimentações" value={movementPeriod} onChange={setMovementPeriod} onAll={()=>setMovementPeriod(null)}/>

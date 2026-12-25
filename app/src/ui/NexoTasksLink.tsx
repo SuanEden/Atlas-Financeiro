@@ -1,6 +1,6 @@
 import { ArrowUpRight, ListTodo } from 'lucide-react';
 
-const nexoTasksUrl = 'https://script.google.com/macros/s/AKfycbzN980rOIZbFsRtUJLpqGn6g-L97QCcYVYFGw3GANwTSJTbOFhpRTrhoTY8Sw-MFR8f/exec';
+const nexoTasksUrl = 'https://suaneden.github.io/nexo-app/';
 
 const appearances = {
   sidebar: {
@@ -28,9 +28,9 @@ export function NexoTasksLink({ placement }: { placement: keyof typeof appearanc
 
   return (
     <a className={appearance.linkClass} href={nexoTasksUrl} target="_blank" rel="noopener noreferrer"
-      aria-label="Nexo Tasks, abre em nova aba">
+      aria-label="Nexo Listas, abre em nova aba">
       <span className={placement==='quickAction'?'quick-action-icon':placement==='menu'?'more-menu-icon':undefined}><ListTodo size={appearance.iconSize} aria-hidden="true" /></span>
-      <span className="nexo-link-copy">{placement==='menu'?<><strong>Nexo Tasks</strong><small>Organize suas tarefas e projetos</small></>:<>Nexo Tasks</>}</span>
+      <span className="nexo-link-copy">{placement==='menu'?<><strong>Nexo Listas</strong><small>Organize suas tarefas e projetos</small></>:<>Nexo Listas</>}</span>
       <ArrowUpRight className={appearance.arrowClass} size={appearance.arrowSize} aria-hidden="true" />
     </a>
   );

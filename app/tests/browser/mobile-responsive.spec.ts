@@ -115,14 +115,14 @@ test('Nexo mobile usa cartão integrado e mantém destino externo',async({page},
   const link=page.locator('.dashboard-mobile-tool');
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('target','_blank');
-  await expect(link).toHaveAttribute('href',/^https:\/\/script\.google\.com\//);
+  await expect(link).toHaveAttribute('href',/^https:\/\/suaneden\.github\.io\/nexo-app\//);
   const bounds=await link.boundingBox();
   expect(bounds?.height).toBeGreaterThanOrEqual(44);
   await expectNoMobileOverflow(page,'Nexo '+width);
   await openMore(page);
   const menuLink=page.locator('.more-menu-tool');
   await expect(menuLink).toBeVisible();
-  await expect(menuLink).toHaveAttribute('href',/^https:\/\/script\.google\.com\//);
+  await expect(menuLink).toHaveAttribute('href',/^https:\/\/suaneden\.github\.io\/nexo-app\//);
   await expectNoMobileOverflow(page,'Nexo menu '+width);
  }
 });

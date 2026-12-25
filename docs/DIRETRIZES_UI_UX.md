@@ -36,3 +36,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - Buscas textuais ignoram acentos (`normalizeSearch`): extrato e filtros de gráficos.
 - O botão voltar do Android fecha a lista, o calendário ou a janela abertos (`ui/back-guard.ts`).
 - Evidências: typecheck, unitários (612) e navegador local com Chromium em celular e desktop; sem teste em aparelho físico.
+- No celular (até 760px) o `NexoSelect` abre como folha no rodapé com fundo escurecido, sem abrir o teclado sozinho. O atalho de tarefas chama-se Nexo Listas e aponta para o app instalável.

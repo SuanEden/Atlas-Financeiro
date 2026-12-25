@@ -39,6 +39,8 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
   const [theme, setTheme] = useState('dark');
   const [position, setPosition] = useState<CSSProperties>({visibility:'hidden'});
   const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const [typing, setTyping] = useState(false);
+  const quiet = !typing && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
   const supported = !props.multiple && !(props.size && props.size > 1) && props.value !== undefined;
   useLayoutEffect(() => {
     const el = native.current;
@@ -63,6 +65,7 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
     setPortal(el.closest('dialog') ?? document.body);
     setPosition({visibility:'hidden'});
     setQuery('');
+    setTyping(false);
     setActive(selected && !selected.disabled ? selected.index : items.find(item => !item.disabled)?.index ?? -1);
     setOpen(true);
   }
@@ -88,6 +91,12 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
       const leftEdge = vv?.offsetLeft ?? 0, topEdge = vv?.offsetTop ?? 0;
       const rightEdge = leftEdge + (vv?.width ?? window.innerWidth);
       const bottomEdge = topEdge + (vv?.height ?? window.innerHeight);
+      if (window.matchMedia?.('(max-width:760px)').matches) {
+        /* no celular a lista sobe do rodapé, acima do teclado quando ele abrir */
+        const width = rightEdge-leftEdge-16;
+        setPosition({visibility:'visible', left:leftEdge+8, width, maxHeight:Math.max(160,(bottomEdge-topEdge)*0.72), bottom:window.innerHeight-bottomEdge+8});
+        return;
+      }
       const below = bottomEdge-r.bottom-12, above=r.top-topEdge-12;
       const useAbove = below < 220 && above > below;
       const width = Math.min(Math.max(r.width,280), rightEdge-leftEdge-16);
@@ -110,7 +119,10 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
   useEffect(() => {
     if (!open) return;
     const outside = (e: PointerEvent) => {
-      if (e.target instanceof Node && !root.current?.contains(e.target) && !popup.current?.contains(e.target)) close();
+      /* toque no fundo escurecido chega como se fosse na própria lista */
+      const box = e.target === popup.current ? popup.current?.getBoundingClientRect() : undefined;
+      const backdrop = Boolean(box && box.height && (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right));
+      if (e.target instanceof Node && (backdrop || (!root.current?.contains(e.target) && !popup.current?.contains(e.target)))) close();
     };
     document.addEventListener('pointerdown',outside,true);
     return () => document.removeEventListener('pointerdown',outside,true);
@@ -120,7 +132,7 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
   }, [open,activeItem,filtered]);
   useEffect(() => {
     if (open && active >= 0) document.getElementById(id+'-option-'+active)?.scrollIntoView({block:'nearest'});
-  }, [open,active,id]);
+  }, [open,active,id,position.visibility]);
   useEffect(() => { if (props.disabled && open) close(); }, [props.disabled,open]);
   function searchKeys(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
@@ -157,7 +169,7 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
     </span>
     {open && portal ? createPortal(<div ref={popup} popover="manual" className="nexo-select-popup" data-theme={theme} style={position}
       onBlur={e=>{if(e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget!==native.current)close();}}>
-      <div className="nexo-select-search"><Search size={18} aria-hidden="true"/><input ref={search} type="text" role="combobox" aria-label="Buscar opções" aria-expanded="true" aria-autocomplete="list" aria-controls={id+'-list'} aria-activedescendant={activeItem ? id+'-option-'+activeItem.index : undefined} placeholder={variant==='account'?'Buscar conta...':variant==='card'?'Buscar cartão...':variant==='category'?'Buscar categoria...':'Buscar opção...'} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={searchKeys} autoComplete="off" data-nexo-search=""/></div>
+      <div className="nexo-select-search"><Search size={18} aria-hidden="true"/><input ref={search} type="text" role="combobox" aria-label="Buscar opções" aria-expanded="true" aria-autocomplete="list" aria-controls={id+'-list'} aria-activedescendant={activeItem ? id+'-option-'+activeItem.index : undefined} placeholder={variant==='account'?'Buscar conta...':variant==='card'?'Buscar cartão...':variant==='category'?'Buscar categoria...':'Buscar opção...'} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={searchKeys} autoComplete="off" data-nexo-search="" inputMode={quiet?'none':'search'} onPointerDown={()=>setTyping(true)}/></div>
       <div className="nexo-select-options" id={id+'-list'} role="listbox" aria-label="Opções disponíveis">
         {filtered.map(item=>{const [subtitle] = detail(item,variant);return <div key={item.index} id={id+'-option-'+item.index} role="option" aria-selected={selected?.index===item.index} aria-disabled={item.disabled || undefined} data-active={item.index===active || undefined} className="nexo-select-option" onPointerMove={e=>{if(e.pointerType==='mouse' && !item.disabled)setActive(item.index);}} onPointerDown={e=>{if(e.pointerType==='mouse')e.preventDefault();}} onClick={e=>{e.preventDefault();e.stopPropagation();choose(item);}}>
           {item.value && variant!=='default' ? <OptionMark item={item} variant={variant}/> : null}
