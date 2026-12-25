@@ -47,3 +47,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - Classificação de gastos por estabelecimento ou histórico, estorno de mesmo valor com uma única compra e pagamento de dívida com nome, valor exato e data próxima (`ui/automation.ts`). Na dúvida, não agir.
 - Classificações e estornos continuam reversíveis e um vínculo desfeito não volta. O vínculo de pagamento de dívida não tem desfazer no app, por isso a regra é a mais estrita.
 - A importação bancária automática já existia e depende da autorização por conta em Bancos.
+- Transferência entre contas próprias (`ui/own-transfers.ts`): Pix/TED de mesmo valor, contas diferentes, até um dia de distância e um único par possível. É só uma marcação neste aparelho, reversível por "Não é transferência"; lançamentos e saldos não mudam.

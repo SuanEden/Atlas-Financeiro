@@ -23,6 +23,8 @@ export interface Category extends OwnedEntity {
 
 export interface FinancialEvent extends OwnedEntity {
   kind: 'income' | 'expense' | 'transfer' | 'adjustment';
+  /** Só existe na projeção de telas; nunca é gravado. */
+  ownTransfer?: true;
   source: 'manual' | 'import' | 'opening_balance';
   status: 'planned' | 'confirmed' | 'cancelled';
   certainty: 'confirmed' | 'estimated';

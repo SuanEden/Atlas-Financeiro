@@ -5,6 +5,7 @@ export function AutomationNote({result,onCategories}:{result:AutomationResult;on
     result.categories?result.categories+' gasto(s) classificado(s)':'',
     result.refunds?result.refunds+' estorno(s) vinculado(s)':'',
     result.payments?result.payments+' pagamento(s) de dívida vinculado(s)':'',
+    result.transfers?result.transfers+' transferência(s) entre suas contas':'',
   ].filter(Boolean);
   if(!parts.length&&!result.missing.length)return null;
   return <div className="automation-note">

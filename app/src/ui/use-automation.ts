@@ -6,6 +6,7 @@ import {readKeywordRules} from '../application/keyword-rules';
 import {readBankRefundLinks,writeBankRefundLinks,refundLinksChanged} from '../application/bank-refund-links';
 import {LiabilityStore} from '../application/liability-store';
 import type {LiabilityRecord} from '../domain/liabilities';
+import {planOwnTransfers,readOwnTransfers,writeOwnTransfers,ownTransfersChanged} from './own-transfers';
 import {applyAutoPayments,planAutoCategories,planAutoPayments,planAutoRefunds} from './automation';
 
 const dismissedKey=(scope:string)=>'nexo:auto-refunds-dismissed:v1:'+scope;
@@ -13,8 +14,8 @@ const readDismissed=(scope:string)=>{try{const rows:unknown=JSON.parse(localStor
 /** Vínculo desfeito pela pessoa não volta sozinho. */
 export function dismissAutoRefund(scope:string,refundId:string){localStorage.setItem(dismissedKey(scope),JSON.stringify([...readDismissed(scope).add(refundId)]));}
 
-export type AutomationResult={categories:number;refunds:number;payments:number;missing:string[]};
-const nothing:AutomationResult={categories:0,refunds:0,payments:0,missing:[]};
+export type AutomationResult={categories:number;refunds:number;payments:number;transfers:number;missing:string[]};
+const nothing:AutomationResult={categories:0,refunds:0,payments:0,transfers:0,missing:[]};
 
 type Args={ready:boolean;state:LocalFinancialState;owner:string;serverId:string;today:string;records:LiabilityRecord[]};
 /** state precisa vir com classificações e estornos locais já aplicados. */
@@ -25,12 +26,17 @@ export function useAutomation({ready,state,owner,serverId,today,records}:Args){
     if(!ready)return;
     let alive=true;
     const timer=window.setTimeout(()=>{void (async()=>{
-      const count={categories:0,refunds:0,payments:0};let missing:string[]=[];
+      const count={categories:0,refunds:0,payments:0,transfers:0};let missing:string[]=[];
       /* cada automação falha sozinha: dado local ilegível não é sobrescrito */
       try{
         const links=readBankRefundLinks(localStorage,scope),added=planAutoRefunds(state,owner,links,readDismissed(scope));
         if(added.length){writeBankRefundLinks(localStorage,scope,[...links,...added]);count.refunds=added.length;window.dispatchEvent(new Event(refundLinksChanged));}
       }catch{/* mantém os vínculos como estão */}
+      try{
+        const own=readOwnTransfers(localStorage,scope),classified=new Set(readOverrides(localStorage,scope).flatMap(r=>r.categoryId?[r.eventId]:[]));
+        const added=planOwnTransfers(state,owner,own,classified);
+        if(added.length){writeOwnTransfers(localStorage,scope,{...own,links:[...own.links,...added]});count.transfers=added.length;window.dispatchEvent(new Event(ownTransfersChanged));}
+      }catch{/* mantém as marcações como estão */}
       try{
         const rows=readOverrides(localStorage,scope);
         const plan=planAutoCategories(state,owner,rows,readPatterns(localStorage,scope),readKeywordRules(localStorage,scope));
@@ -44,7 +50,7 @@ export function useAutomation({ready,state,owner,serverId,today,records}:Args){
           if(linked){await store.update(()=>next.records);count.payments=linked;}
         }catch{/* registro mudou no meio: tenta na próxima */}finally{store.close();}
       }
-      if(alive)setDone(old=>{const base=old.scope===scope?old.result:nothing;return {scope,result:{categories:base.categories+count.categories,refunds:base.refunds+count.refunds,payments:base.payments+count.payments,missing}};});
+      if(alive)setDone(old=>{const base=old.scope===scope?old.result:nothing;return {scope,result:{categories:base.categories+count.categories,refunds:base.refunds+count.refunds,payments:base.payments+count.payments,transfers:base.transfers+count.transfers,missing}};});
     })();},400);
     return()=>{alive=false;window.clearTimeout(timer);};
   },[ready,state,owner,serverId,today,records,scope]);
