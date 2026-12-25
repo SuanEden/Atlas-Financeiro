@@ -1,3 +1,4 @@
+import {NexoMonthField} from './NexoMonthField';
 import { NexoSelect } from './NexoSelect';
 import {useState} from 'react';
 import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
@@ -56,7 +57,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    </article>;
  };
  return <section className="flow-section monthly-budget" aria-labelledby="budget-title">
-  <div className="section-heading"><div><p className="section-kicker">Planejamento · {sync?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><label className="period-filter">Mês <input aria-label="Mês do orçamento" type="month" value={month} onChange={e=>{setMonth(e.target.value||today.slice(0,7));setCategory('');setValue('');}}/></label></div>
+  <div className="section-heading"><div><p className="section-kicker">Planejamento · {sync?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><div className="period-filter"><NexoMonthField label="Mês do orçamento" value={month} onChange={next=>{setMonth(next||today.slice(0,7));setCategory('');setValue('');}}/></div></div>
   <p className="form-note">{sync?'Limites confirmados ficam disponíveis offline após a primeira consulta. Alterações locais aguardam confirmação da nuvem; conflitos exigem revisão.':'Limites são salvos apenas neste navegador, separados dos lançamentos.'} Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
   {sync?<div className="budget-cloud-status"><span role="status">{busy?'Conferindo nuvem…':!ready?'Aguardando primeira consulta':!sync.online?'Cópia local · offline':sync.snapshot?.pending.length?'Alterações de orçamento pendentes':'Histórico local recebido'}</span><button className="button button--secondary" type="button" disabled={busy||!sync.online} onClick={()=>void sync.refresh()}>Atualizar orçamento</button></div>:null}
   {sync?.error?<p role="alert" className="form-error">{sync.error}</p>:null}

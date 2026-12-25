@@ -1,3 +1,4 @@
+import {normalizeSearch} from './financial-search';
 import {AnimatedMetric} from './motion';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
 import {CleanInitializationPanel} from './CleanInitializationPanel';
@@ -296,8 +297,8 @@ export function MovementsView({ state, today, onAdd, onEdit, onReverse, integrat
       const account = event.accountId?accountById.get(event.accountId)?.name??'':'';
       const categoryName = category?.name ?? 'Sem categoria';
       const searchable = [event.description, account, categoryName,
-        ...history.map(item => item.description)].join(' ').toLocaleLowerCase('pt-BR');
-      if (!searchable.includes(deferredQuery.trim().toLocaleLowerCase('pt-BR'))) return false;
+        ...history.map(item => item.description)].join(' ');
+      if (!normalizeSearch(searchable).includes(normalizeSearch(deferredQuery))) return false;
     }
     return true;
   }),[groups,accountFilter,categoryFilter,groupFilter,movementPeriod,statusFilter,deferredQuery,categoryById,accountById]);
@@ -650,7 +651,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
       if(next>=0){event.preventDefault();const id=group.sections[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
     }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
     <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
-    {(['overview','forecast','recurrences','cards','debt'] as PlanningSection[]).includes(tab)?<div className="section-heading insight-heading"><NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/><label>Horizonte<select aria-label="Horizonte" value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></select></label></div>:null}
+    {(['overview','forecast','recurrences','cards','debt'] as PlanningSection[]).includes(tab)?<div className="section-heading insight-heading"><NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/><label>Horizonte<NexoSelect aria-label="Horizonte" value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></NexoSelect></label></div>:null}
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
     {tab==='overview'||tab==='forecast'?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} months={months} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
     {tab==='overview'||tab==='forecast'?<><section className="flow-section" aria-labelledby="planning-summary-title">

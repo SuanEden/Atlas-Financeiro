@@ -29,3 +29,10 @@ Toda implementação funcional ou visual e todo polimento deve ser conferido nos
 
 ## Animação de entrada — exceção pedida pelo proprietário (25/12/2026)
 O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma exceção, restrita a este momento, à regra do carregamento compacto transparente: `app/src/ui/entrance.ts` cobre a tela por cerca de 3 s (no máximo 6 s), uma vez por sessão, com toque para pular e versão parada para movimento reduzido. Não mostra dados. O carregamento compacto (lamparina) permanece igual. Os testes existentes a desligam pela chave local `nexo.bank.entrance-off`; o teste próprio é `app/tests/browser/entrance.spec.ts`.
+
+## Padrões trazidos do Nexo Listas (25/12/2026)
+
+- Escolhas usam `NexoSelect` (e `NexoMonthField` para mês); não usar `select` nem `input type=month` nativos em telas novas. Revisados: Extrato/Planejamento, gráficos, investimentos e orçamento.
+- Buscas textuais ignoram acentos (`normalizeSearch`): extrato e filtros de gráficos.
+- O botão voltar do Android fecha a lista, o calendário ou a janela abertos (`ui/back-guard.ts`).
+- Evidências: typecheck, unitários (612) e navegador local com Chromium em celular e desktop; sem teste em aparelho físico.

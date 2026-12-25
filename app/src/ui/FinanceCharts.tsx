@@ -1,3 +1,4 @@
+import {normalizeSearch} from './financial-search';
 import {AnimatedMetric} from './motion';
 import { NexoSelect } from './NexoSelect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
@@ -286,7 +287,7 @@ function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: Ch
   const x = (index: number) => 54 + step * (index + 0.5);
   const path = (key: 'income' | 'expense' | 'net') => data.map((row, index) => (index === 0 ? 'M ' : ' L ') + x(index).toFixed(2) + ' ' + y(money(getValue(row, key))).toFixed(2)).join('');
   return <>
-    {onInspect&&rows.length>3?<div className="chart-zoom-controls"><label>Zoom<select value={zoom} onChange={e=>{setZoom(Number(e.target.value));setZoomStart(0);}}><option value={0}>Todo o período</option>{[3,6,12].filter(n=>n<rows.length).map(n=><option key={n} value={n}>{n} pontos</option>)}</select></label>{zoom>0?<><button type="button" className="button button--secondary" disabled={start===0} onClick={()=>setZoomStart(Math.max(0,start-zoom))}>Anterior</button><button type="button" className="button button--secondary" disabled={start+zoom>=rows.length} onClick={()=>setZoomStart(Math.min(rows.length-zoom,start+zoom))}>Próximo</button></>:null}</div>:null}
+    {onInspect&&rows.length>3?<div className="chart-zoom-controls"><label>Zoom<NexoSelect value={zoom} onChange={e=>{setZoom(Number(e.target.value));setZoomStart(0);}}><option value={0}>Todo o período</option>{[3,6,12].filter(n=>n<rows.length).map(n=><option key={n} value={n}>{n} pontos</option>)}</NexoSelect></label>{zoom>0?<><button type="button" className="button button--secondary" disabled={start===0} onClick={()=>setZoomStart(Math.max(0,start-zoom))}>Anterior</button><button type="button" className="button button--secondary" disabled={start+zoom>=rows.length} onClick={()=>setZoomStart(Math.min(rows.length-zoom,start+zoom))}>Próximo</button></>:null}</div>:null}
     <svg viewBox="0 0 530 258" role={onInspect?"group":"img"} aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3, 4].map((tick) => {
         const value = lower + (upper - lower) * (4 - tick) / 4;
@@ -329,7 +330,7 @@ function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancial
   const row=rows[point.index];
   const entries=(contributions.get(point.index)??[]).filter(e=>point.metric==='net'||e.kind===point.metric);
   const signed=(e:ChartContribution)=>point.metric==='net'&&e.kind==='expense'?-e.amount:e.amount;
-  const visible=entries.filter(e=>(!day||e.date===day)&&[e.description,e.account,e.category].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
+  const visible=entries.filter(e=>(!day||e.date===day)&&normalizeSearch([e.description,e.account,e.category].join(' ')).includes(normalizeSearch(search)));
   const total=visible.reduce((sum,e)=>sum+signed(e),0n);
   const groups=new Map<string,ChartContribution[]>();
   for(const e of visible){const key=chart.dimension==='category'?e.account:e.category;const list=groups.get(key)??[];list.push(e);groups.set(key,list);}
@@ -351,7 +352,7 @@ function ChartInspection({state,month,chart,point,onClose}:{state:LocalFinancial
       <div className="chart-inspection-kpis"><div><small>Registros</small><strong>{visible.length}</strong></div><div><small>Média</small><strong>{visible.length?formatBRL(total/BigInt(visible.length)):'—'}</strong></div><div><small>Maior contribuição</small><strong>{visible.length?formatBRL(visible.reduce((max,e)=>signed(e)>max?signed(e):max,signed(visible[0]!))):'—'}</strong></div></div>
       {previous&&row?<p>Período anterior ({previous.label}): {formatBRL(value(previous))} · Diferença: {formatBRL(value(row)-value(previous))}</p>:null}
       <label>Pesquisar lançamentos<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Descrição, conta ou categoria"/></label>
-      <label>Data<select value={day} onChange={e=>setDay(e.target.value)}><option value="">Todas as datas</option>{dates.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
+      <label>Data<NexoSelect value={day} onChange={e=>setDay(e.target.value)}><option value="">Todas as datas</option>{dates.map(d=><option key={d} value={d}>{d}</option>)}</NexoSelect></label>
       <button className="button button--secondary" type="button" onClick={csv} disabled={!visible.length}>Exportar CSV</button>
       <section aria-label="Distribuição do recorte"><h3>{chart.dimension==='category'?'Por conta':'Por categoria'}</h3><small>{percentAllowed?'Percentuais sobre o total do recorte filtrado.':'Contribuições assinadas; percentual indisponível para este recorte.'}</small>
       {distribution.length===1?timeline(distribution[0]!.records):distribution.map((group,index)=><div className="chart-distribution-group" key={group.name}><button type="button" className="chart-distribution-button" aria-expanded={openGroup===group.name} onClick={()=>setOpenGroup(openGroup===group.name?null:group.name)}><span className="chart-distribution-name"><strong>{group.name}</strong><small>{formatBRL(group.value)}</small></span><strong>{percentAllowed?percent(group.value):formatBRL(group.value)}</strong><span aria-hidden="true">{openGroup===group.name?'−':'+'}</span>{percentAllowed?<span className="chart-distribution-track"><i style={{width:Math.min(100,Number(group.value*10000n/total)/100)+'%',background:palette[index%palette.length]}}/></span>:null}</button>{openGroup===group.name?timeline(group.records):null}</div>)}</section>
@@ -366,7 +367,7 @@ function ChartMultiFilter({ title, allLabel, options, selected, onChange }: {
   title: string; allLabel: string; options: FilterOption[]; selected: string[]; onChange: (ids: string[]) => void;
 }) {
   const [search, setSearch] = useState('');
-  const filtered = options.filter((option) => option.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
+  const filtered = options.filter((option) => normalizeSearch(option.name).includes(normalizeSearch(search)));
   const selectedSet = new Set(selected);
   const toggle = (id: string) => onChange(selectedSet.has(id) ? selected.filter((entry) => entry !== id) : [...selected, id]);
   return <div className="chart-field chart-filter-compact">
