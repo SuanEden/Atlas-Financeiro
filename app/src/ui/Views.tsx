@@ -1,5 +1,6 @@
 import {MobileHome,usePhone} from './MobileHome';
 import {MonthReport} from './MonthReport';
+import {MoneySplitCard,MoneySplitDialog,useMoneySplit} from './MoneySplit';
 import {normalizeSearch} from './financial-search';
 import {AnimatedMetric} from './motion';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
@@ -103,6 +104,8 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   /* no celular o Início abre resumido; sem contas, mostra o primeiro passo de sempre */
   const [fullReport,setFullReport]=useState(false);
   const [monthlyReport,setMonthlyReport]=useState(false);
+  const [split,saveSplit]=useMoneySplit(userId,serverId);
+  const [editingSplit,setEditingSplit]=useState(false);
   const phone=usePhone()&&state.accounts.length>0;
   const summary=phone&&!fullReport;
   // Cash and forecast use the same selected inclusive interval.
@@ -154,7 +157,8 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
     <div className="page-content dashboard-workspace" data-summary={summary?'':undefined}>
       <PageHeading title="Visão geral" subtitle="Saldos, movimentações e previsões em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
       {monthlyReport?<MonthReport state={state} today={today} onClose={()=>setMonthlyReport(false)}/>:null}
-      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onReport={()=>setMonthlyReport(true)} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
+      {editingSplit?<MoneySplitDialog split={split} state={state} today={today} onSave={saveSplit} onClose={()=>setEditingSplit(false)}/>:null}
+      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onReport={()=>setMonthlyReport(true)} split={<MoneySplitCard split={split} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
       {phone&&fullReport?<button type="button" className="mobile-home-back" onClick={()=>{setFullReport(false);window.scrollTo(0,0);}}>Voltar ao resumo</button>:null}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
@@ -175,7 +179,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       <section className="flow-section dashboard-realized" aria-labelledby="flow-title">
         <div className="section-heading">
           <div><p className="section-kicker">{periodLabel(period)}</p><h2 id="flow-title">Resultado realizado</h2></div>
-          <div className="dashboard-period-control">{state.accounts.length>0?<button type="button" className="button button--secondary month-report-open" onClick={()=>setMonthlyReport(true)}>Relatório do mês</button>:null}<SmartPeriodPicker today={today} label="Período do resultado" value={period} onChange={setPeriod}/></div>
+          <div className="dashboard-period-control">{state.accounts.length>0?<button type="button" className="button button--secondary month-report-open" onClick={()=>setMonthlyReport(true)}>Relatório do mês</button>:null}{state.accounts.length>0?<button type="button" className="button button--secondary month-report-open" onClick={()=>setEditingSplit(true)}>Dividir o dinheiro</button>:null}<SmartPeriodPicker today={today} label="Período do resultado" value={period} onChange={setPeriod}/></div>
         </div>
         <div className="flow-band">
           <div><span>Entradas realizadas</span><strong className="positive">{formatBRL(cash.incomeCents)}</strong></div>

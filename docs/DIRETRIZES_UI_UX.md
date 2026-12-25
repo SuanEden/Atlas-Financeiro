@@ -39,3 +39,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - No celular (até 760px) o `NexoSelect` abre como folha no rodapé com fundo escurecido, sem abrir o teclado sozinho. O atalho de tarefas chama-se Nexo Listas e aponta para o app instalável.
 - Etapa 1 do plano (Início no celular): abaixo de 761px o painel abre resumido (`ui/MobileHome.tsx`), com o restante em "Relatório completo"; o computador não muda. Sem contas cadastradas, o primeiro passo continua como antes.
 - Etapa 2 do plano: "Relatório do mês" (`ui/MonthReport.tsx`), disponível no Início do celular e no painel completo; mês em andamento compara os mesmos dias do mês anterior.
+- Etapa 3 do plano: divisão da renda em quatro grupos (`ui/MoneySplit.tsx`), percentuais escolhidos pela pessoa, guardada só neste aparelho (fora do backup e da sincronização).

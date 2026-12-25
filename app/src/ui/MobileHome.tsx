@@ -1,6 +1,6 @@
 /* Início no celular (etapa 1 de docs/PLANO_CELULAR_E_GESTAO.md): responde primeiro "quanto posso
    gastar" e "onde estou gastando"; o restante do painel fica em "Relatório completo". */
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {calculateBudgetUsage,calculateCashTotals,calculateSafeSpend,formatBRL,type LocalFinancialState} from '../domain';
 import {load} from './MonthlyBudget';
 import type {BudgetSyncView} from './use-budget-sync';
@@ -26,9 +26,9 @@ export function usePhone(){
 }
 
 type Props={state:LocalFinancialState;today:string;ownerId:string;serverId:string;budgetSync?:BudgetSyncView;pending:number;
-  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void};
+  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode};
 
-export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport}:Props){
+export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport,split}:Props){
   const [local,setLocal]=useState<ReturnType<typeof load>>([]);
   useEffect(()=>{if(budgetSync)return;try{setLocal(load('atlas:budget-draft:v1:'+encodeURIComponent(serverId)+':'+ownerId));}catch{setLocal([]);}},[ownerId,serverId,budgetSync]);
   const history=budgetSync?budgetSync.snapshot?.confirmed??[]:local;
@@ -64,6 +64,7 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
       <button type="button" className="button button--primary mobile-home-report" onClick={onReport}>Relatório do mês</button>
       <div className="mobile-home-links"><button type="button" className="text-button" onClick={onMovements}>Ver gastos</button><button type="button" className="text-button" onClick={onPlanning}>Definir limites</button></div>
     </section>
+    {split}
     <button type="button" className="mobile-home-full" onClick={onFull}>Ver relatório completo{pending?' · '+pending+' pendência(s)':''}</button>
   </div>;
 }

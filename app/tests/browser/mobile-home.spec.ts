@@ -18,6 +18,16 @@ test('Início no celular responde quanto posso gastar e guarda o resto no relat�
   const report=page.getByRole('dialog',{name:'Relatório do mês'});
   await expect(report).toContainText('comparados com os dias');
   await report.getByRole('button',{name:/Fechar/}).first().click();await expect(report).toHaveCount(0);
+  await summary.getByRole('button',{name:'Montar minha divisão'}).click();
+  const split=page.getByRole('dialog',{name:'Dividir o dinheiro'});
+  await split.getByLabel(/Quanto você recebe/).fill('3.000,00');
+  await split.getByRole('button',{name:'Mais em Lazer'}).click();
+  await expect(split.getByRole('status')).toHaveText('Passou 5% do total');
+  await split.getByRole('button',{name:'Menos em Pagar dívidas'}).click();
+  await split.getByRole('button',{name:'Salvar divisão'}).click();await expect(split).toHaveCount(0);
+  const card=summary.getByRole('region',{name:'Como dividir seu dinheiro'});
+  await expect(card).toContainText('Lazer · 20%');await expect(card).toContainText('R$ 600,00');
+  await page.reload();await expect(card).toContainText('Lazer · 20%');
   await page.getByRole('button',{name:/Ver relatório completo/}).click();
   await expect(page.locator('.dashboard-balance')).toBeVisible();await expect(summary).toHaveCount(0);
   await page.getByRole('button',{name:'Voltar ao resumo'}).click();
