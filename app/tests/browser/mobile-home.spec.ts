@@ -27,6 +27,8 @@ test('Início no celular responde quanto posso gastar e guarda o resto no relat�
   await split.getByRole('button',{name:'Salvar divisão'}).click();await expect(split).toHaveCount(0);
   const card=summary.getByRole('region',{name:'Como dividir seu dinheiro'});
   await expect(card).toContainText('Lazer · 20%');await expect(card).toContainText('R$ 600,00');
+  await expect(summary.getByRole('region',{name:'Suas metas'})).toContainText('nenhuma cadastrada');
+  await expect(summary.getByRole('region',{name:'Suas metas'})).toContainText('Reserva de R$ 4.500,00');
   await page.reload();await expect(card).toContainText('Lazer · 20%');
   await page.getByRole('button',{name:/Ver relatório completo/}).click();
   await expect(page.locator('.dashboard-balance')).toBeVisible();await expect(summary).toHaveCount(0);

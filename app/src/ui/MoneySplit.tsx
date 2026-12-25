@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {assertEntryAmount,formatBRL,parseBRL,type LocalFinancialState} from '../domain';
 import {DialogFrame} from './Forms';
 import {lastMonthIncome,parseSplit,serializeSplit,splitAmounts,splitGroups,splitKey,suggestedPercent,totalPercent,type MoneySplit,type SplitKey} from './money-split';
+import {GoalForecast} from './GoalForecast';
 import './money-split.css';
 
 export function useMoneySplit(ownerId:string,serverId:string){
@@ -13,9 +14,10 @@ export function useMoneySplit(ownerId:string,serverId:string){
   return [stored.key===key?stored.split:null,save] as const;
 }
 
-export function MoneySplitCard({split,onEdit}:{split:MoneySplit|null;onEdit:()=>void}){
+type Owner={state:LocalFinancialState;today:string;ownerId:string;serverId:string};
+export function MoneySplitCard({split,onEdit,...owner}:Owner&{split:MoneySplit|null;onEdit:()=>void}){
   const amounts=split?splitAmounts(split):null;
-  return <section className="mobile-home-card" aria-label="Como dividir seu dinheiro">
+  return <><section className="mobile-home-card" aria-label="Como dividir seu dinheiro">
     <h2>Como dividir seu dinheiro</h2>
     {split&&amounts?<>
       <div className="mobile-home-pair">{splitGroups.map(g=><div key={g.key}><span>{g.label} · {split.percent[g.key]}%</span><b>{formatBRL(amounts[g.key])}</b></div>)}</div>
@@ -25,10 +27,11 @@ export function MoneySplitCard({split,onEdit}:{split:MoneySplit|null;onEdit:()=>
       <p className="mobile-home-note">Separe sua renda entre contas, dívidas, lazer e o que vai juntar.</p>
       <button type="button" className="button button--secondary mobile-home-report" onClick={onEdit}>Montar minha divisão</button>
     </>}
-  </section>;
+  </section>
+  {split?<section className="mobile-home-card" aria-label="Suas metas"><h2>Suas metas</h2><GoalForecast split={split} {...owner}/></section>:null}</>;
 }
 
-export function MoneySplitDialog({split,state,today,onSave,onClose}:{split:MoneySplit|null;state:LocalFinancialState;today:string;onSave:(split:MoneySplit)=>void;onClose:()=>void}){
+export function MoneySplitDialog({split,state,today,ownerId,serverId,onSave,onClose}:Owner&{split:MoneySplit|null;onSave:(split:MoneySplit)=>void;onClose:()=>void}){
   const suggested=split?.incomeCents??lastMonthIncome(state,today);
   const [income,setIncome]=useState(()=>suggested>0n?formatBRL(suggested).replace(/[^\d.,]/g,''):'');
   const [percent,setPercent]=useState<Record<SplitKey,number>>(split?.percent??suggestedPercent);
@@ -51,6 +54,7 @@ export function MoneySplitDialog({split,state,today,onSave,onClose}:{split:Money
       <button type="button" aria-label={'Mais em '+g.label} onClick={()=>change(g.key,5)} disabled={percent[g.key]===100}>+</button>
     </div>)}
     <p className={'money-split-total'+(total===100?'':' is-bad')} role="status">{total===100?'Soma: 100%':total<100?'Faltam '+(100-total)+'% para distribuir':'Passou '+(total-100)+'% do total'}</p>
+    {cents&&total===100?<GoalForecast split={{incomeCents:cents,percent}} state={state} today={today} ownerId={ownerId} serverId={serverId}/>:null}
     {error?<p className="money-split-total is-bad" role="alert">{error}</p>:null}
     <button type="submit" className="button button--primary">Salvar divisão</button>
     <p className="money-split-note">É uma sugestão de planejamento que você ajusta. Não move dinheiro e fica guardada neste aparelho.</p>
