@@ -1,0 +1,21 @@
+import {expect,test} from '@playwright/test';
+test('gasto em restaurante é classificado sozinho em Alimentação',async({page},testInfo)=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+  await page.getByLabel('Nome da conta').fill('Conta de exemplo');
+  await page.getByPlaceholder('R$ 0,00').fill('500,00');
+  await page.getByRole('button',{name:'Criar conta'}).click();
+  if(testInfo.project.name==='mobile-edge')await page.getByRole('button',{name:'Mais',exact:true}).click();
+  await page.getByRole('button',{name:'Categorias',exact:true}).click();
+  await page.getByRole('button',{name:'Nova categoria'}).click();
+  await page.getByLabel('Nome').fill('Alimentação');
+  await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
+  await page.getByRole('button',{name:'Novo lançamento'}).last().click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Valor em reais').fill('42,00');
+  await dialog.getByLabel(/Descrição/).fill('Restaurante Bom Prato');
+  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+  await page.getByRole('navigation',{name:testInfo.project.name==='mobile-edge'?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
+  await expect(page.locator('.automation-note')).toContainText('1 gasto(s) classificado(s)');
+  if(testInfo.project.name==='mobile-edge')await expect(page.locator('.mobile-home')).toContainText('Alimentação');
+});

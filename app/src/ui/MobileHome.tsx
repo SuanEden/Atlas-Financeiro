@@ -26,9 +26,9 @@ export function usePhone(){
 }
 
 type Props={state:LocalFinancialState;today:string;ownerId:string;serverId:string;budgetSync?:BudgetSyncView;pending:number;
-  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode};
+  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode;note?:ReactNode};
 
-export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport,split}:Props){
+export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport,split,note}:Props){
   const [local,setLocal]=useState<ReturnType<typeof load>>([]);
   useEffect(()=>{if(budgetSync)return;try{setLocal(load('atlas:budget-draft:v1:'+encodeURIComponent(serverId)+':'+ownerId));}catch{setLocal([]);}},[ownerId,serverId,budgetSync]);
   const history=budgetSync?budgetSync.snapshot?.confirmed??[]:local;
@@ -39,6 +39,7 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
   const until=safe.through.slice(8)+'/'+safe.through.slice(5,7);
   const short=safe.shortfallCents!==undefined&&safe.shortfallCents>0n;
   return <div className="mobile-home">
+    {note}
     <section className={'mobile-home-hero'+(short?' is-short':'')} aria-label="Quanto posso gastar no mês">
       {safe.complete&&safe.safeCents!==undefined?<>
         <span>{short?'Vai faltar até '+until:'Você ainda pode gastar até '+until}</span>

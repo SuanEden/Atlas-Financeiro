@@ -41,3 +41,9 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - Etapa 2 do plano: "Relatório do mês" (`ui/MonthReport.tsx`), disponível no Início do celular e no painel completo; mês em andamento compara os mesmos dias do mês anterior.
 - Etapa 3 do plano: divisão da renda em quatro grupos (`ui/MoneySplit.tsx`), percentuais escolhidos pela pessoa, guardada só neste aparelho (fora do backup e da sincronização).
 - Etapa 4 do plano: datas estimadas de quitação das dívidas e da reserva (`ui/money-goals.ts`, `ui/GoalForecast.tsx`), sem juros nem rendimento; usa a meta "Reserva de emergência" quando houver, senão três meses de contas fixas.
+
+## Automações (pedido do proprietário em 25/12/2026)
+
+- Classificação de gastos por estabelecimento ou histórico, estorno de mesmo valor com uma única compra e pagamento de dívida com nome, valor exato e data próxima (`ui/automation.ts`). Na dúvida, não agir.
+- Classificações e estornos continuam reversíveis e um vínculo desfeito não volta. O vínculo de pagamento de dívida não tem desfazer no app, por isso a regra é a mais estrita.
+- A importação bancária automática já existia e depende da autorização por conta em Bancos.
