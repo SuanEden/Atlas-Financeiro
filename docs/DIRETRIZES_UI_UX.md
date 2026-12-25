@@ -37,3 +37,4 @@ O proprietário pediu uma animação de abertura ao entrar no aplicativo. É uma
 - O botão voltar do Android fecha a lista, o calendário ou a janela abertos (`ui/back-guard.ts`).
 - Evidências: typecheck, unitários (612) e navegador local com Chromium em celular e desktop; sem teste em aparelho físico.
 - No celular (até 760px) o `NexoSelect` abre como folha no rodapé com fundo escurecido, sem abrir o teclado sozinho. O atalho de tarefas chama-se Nexo Listas e aponta para o app instalável.
+- Etapa 1 do plano (Início no celular): abaixo de 761px o painel abre resumido (`ui/MobileHome.tsx`), com o restante em "Relatório completo"; o computador não muda. Sem contas cadastradas, o primeiro passo continua como antes.

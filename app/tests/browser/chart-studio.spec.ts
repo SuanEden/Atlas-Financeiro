@@ -1,3 +1,4 @@
+import {openFullReport} from './full-report';
 import { expect, test } from '@playwright/test';
 
 test('painel de gráficos permite criar, configurar, organizar, persistir e excluir', async ({ page }) => {
@@ -247,6 +248,7 @@ test('porcentagem do gráfico abre somente o recorte selecionado',async({page},t
     await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
   }
   await page.getByRole('navigation',{name:testInfo.project.name==='mobile-edge'?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
+  await openFullReport(page);
   await page.getByRole('button',{name:'Detalhar porcentagem de Mercado específico',exact:true}).click();
   const detail=page.getByRole('dialog');
   await expect(detail.getByRole('heading',{name:/Detalhamento · Mercado específico/})).toBeVisible();

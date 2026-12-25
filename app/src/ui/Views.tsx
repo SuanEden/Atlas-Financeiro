@@ -1,3 +1,4 @@
+import {MobileHome,usePhone} from './MobileHome';
 import {normalizeSearch} from './financial-search';
 import {AnimatedMetric} from './motion';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
@@ -98,6 +99,10 @@ interface DashboardProps {
 
 export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync,intelligence }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
+  /* no celular o Início abre resumido; sem contas, mostra o primeiro passo de sempre */
+  const [fullReport,setFullReport]=useState(false);
+  const phone=usePhone()&&state.accounts.length>0;
+  const summary=phone&&!fullReport;
   // Cash and forecast use the same selected inclusive interval.
   const selectedMonth=period.end.slice(0,7);
   const cash = calculateCashTotals(state, period);
@@ -144,8 +149,10 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
   });
 
   return (
-    <div className="page-content dashboard-workspace">
+    <div className="page-content dashboard-workspace" data-summary={summary?'':undefined}>
       <PageHeading title="Visão geral" subtitle="Saldos, movimentações e previsões em um só lugar." action={<button className="button button--primary" onClick={onAddTransaction} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
+      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
+      {phone&&fullReport?<button type="button" className="mobile-home-back" onClick={()=>{setFullReport(false);window.scrollTo(0,0);}}>Voltar ao resumo</button>:null}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
           <span className="balance-hero-kicker"><span className="balance-hero-dot" />Seu dinheiro disponível</span>

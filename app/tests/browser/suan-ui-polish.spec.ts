@@ -1,3 +1,4 @@
+import {openFullReport} from './full-report';
 import { expect, test } from '@playwright/test';
 
 test('dashboard prioriza saldo, respeita ordem de leitura e confirma alterações', async ({ page }) => {
@@ -25,6 +26,7 @@ test('dashboard prioriza saldo, respeita ordem de leitura e confirma alteraçõe
   await expect(feedback).toBeVisible();
   await feedback.getByRole('button', { name: 'Dispensar mensagem' }).click();
   await expect(feedback).toHaveCount(0);
+  await openFullReport(page);
   await expect(page.getByText('R$ 125,00').first()).toBeVisible();
 
   for (const theme of ['dark', 'light'] as const) {
@@ -45,6 +47,7 @@ test('dashboard prioriza saldo, respeita ordem de leitura e confirma alteraçõe
     expect(box?.width).toBeGreaterThanOrEqual(44);
   }
   await page.reload();
+  await openFullReport(page);
   await expect(page.getByText('R$ 125,00').first()).toBeVisible();
   expect(errors).toEqual([]);
 });

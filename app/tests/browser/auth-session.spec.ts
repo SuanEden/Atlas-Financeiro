@@ -1,3 +1,4 @@
+import {openFullReport} from './full-report';
 import { expect, test, type Page } from '@playwright/test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,7 +55,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expandCloudControls(page);
   await expect(page.getByRole('region',{name:'Sincronização'}).getByText('Acesso offline',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sincronizar agora'})).toBeDisabled();
-  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();await openFullReport(page);
   await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
   await expect(page.getByRole('heading',{name:'Gerenciamento',exact:true})).toBeVisible();
@@ -85,6 +86,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expect(page.getByRole('heading',{name:'Visão geral'})).toHaveCount(0);
   await page.evaluate(()=>localStorage.removeItem('synthetic-offline'));
   await page.getByRole('button',{name:'Entrar com Google',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Visão geral'})).toBeVisible();await openFullReport(page);
   await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
   const repeatedDownload=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
@@ -122,7 +124,7 @@ test('perda do IndexedDB: arquivo I3 recupera pendência em perfil vazio e sincr
   await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
   await page.getByLabel('Nome da conta').fill('Conta a recuperar');
   await page.getByRole('dialog').getByRole('button',{name:'Criar conta',exact:true}).click();
-  await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta a recuperar',{exact:true})).toBeVisible();await navigateBackup(page);
+  await openFullReport(page);await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta a recuperar',{exact:true})).toBeVisible();await navigateBackup(page);
   const download=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
   const json=readFileSync((await (await download).path())!,'utf8');const original=JSON.parse(json);
   const browser=context.browser()!;const fresh=await browser.newContext({viewport:page.viewportSize()!});
@@ -136,8 +138,9 @@ test('perda do IndexedDB: arquivo I3 recupera pendência em perfil vazio e sincr
     await expect(target.getByRole('heading',{name:'Recuperar cópia de sincronização I3'})).toBeVisible();
     await target.getByLabel('Arquivo JSON de I3').setInputFiles({name:'synthetic-i3.json',mimeType:'application/json',buffer:Buffer.from(json)});
     await target.getByRole('checkbox',{name:/Conferi a cópia/}).check();await target.getByRole('button',{name:'Recuperar cópia I3',exact:true}).click();
-    await expect(target.getByRole('heading',{name:'Visão geral'})).toBeVisible();
+    await expect(target.getByRole('heading',{name:'Visão geral'})).toBeVisible();await openFullReport(target);
     await expect(target.getByRole('region',{name:'Contas',exact:true}).getByText('Conta a recuperar',{exact:true})).toBeVisible();await target.reload();
+    await openFullReport(target);
     await expect(target.getByRole('region',{name:'Contas',exact:true}).getByText('Conta a recuperar',{exact:true})).toBeVisible();
     const state=await target.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';return (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).inspect();});
     expect(state.pending).toEqual(original.pending);expect(state.meta).toEqual(original.meta);
