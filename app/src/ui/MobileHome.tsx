@@ -26,9 +26,9 @@ export function usePhone(){
 }
 
 type Props={state:LocalFinancialState;today:string;ownerId:string;serverId:string;budgetSync?:BudgetSyncView;pending:number;
-  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void};
+  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void};
 
-export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull}:Props){
+export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport}:Props){
   const [local,setLocal]=useState<ReturnType<typeof load>>([]);
   useEffect(()=>{if(budgetSync)return;try{setLocal(load('atlas:budget-draft:v1:'+encodeURIComponent(serverId)+':'+ownerId));}catch{setLocal([]);}},[ownerId,serverId,budgetSync]);
   const history=budgetSync?budgetSync.snapshot?.confirmed??[]:local;
@@ -61,6 +61,7 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
           <i><i style={{width:Math.min(100,width)+'%'}}/></i>
         </div>;})}
       {!top.length?<p className="mobile-home-note">Nenhum gasto com categoria neste mês.</p>:null}
+      <button type="button" className="button button--primary mobile-home-report" onClick={onReport}>Relatório do mês</button>
       <div className="mobile-home-links"><button type="button" className="text-button" onClick={onMovements}>Ver gastos</button><button type="button" className="text-button" onClick={onPlanning}>Definir limites</button></div>
     </section>
     <button type="button" className="mobile-home-full" onClick={onFull}>Ver relatório completo{pending?' · '+pending+' pendência(s)':''}</button>

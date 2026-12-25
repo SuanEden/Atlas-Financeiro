@@ -14,6 +14,10 @@ test('Início no celular responde quanto posso gastar e guarda o resto no relat�
   await expect(summary.getByRole('region',{name:'Seu mês até agora'})).toBeVisible();
   await expect(page.locator('.dashboard-balance')).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  await summary.getByRole('button',{name:'Relatório do mês'}).click();
+  const report=page.getByRole('dialog',{name:'Relatório do mês'});
+  await expect(report).toContainText('comparados com os dias');
+  await report.getByRole('button',{name:/Fechar/}).first().click();await expect(report).toHaveCount(0);
   await page.getByRole('button',{name:/Ver relatório completo/}).click();
   await expect(page.locator('.dashboard-balance')).toBeVisible();await expect(summary).toHaveCount(0);
   await page.getByRole('button',{name:'Voltar ao resumo'}).click();

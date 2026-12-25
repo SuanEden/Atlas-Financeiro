@@ -1,6 +1,6 @@
 @media(max-width:760px){
   .mobile-home{display:grid;gap:12px;min-width:0}
-  .dashboard-workspace[data-summary]>*:not(.page-heading,.mobile-home){display:none!important}
+  .dashboard-workspace[data-summary]>*:not(.page-heading,.mobile-home,dialog){display:none!important}
   .mobile-home-hero,.mobile-home-card{min-width:0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
   .mobile-home-hero{border-color:var(--accent-dark)}
   .mobile-home-hero>span,.mobile-home-hero p,.mobile-home-pair span,.mobile-home-note{color:var(--muted);font-size:.82rem}
