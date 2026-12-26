@@ -50,10 +50,10 @@ Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem 
 - "Definir limites" no Início não abre a tela de limites; abre outra parte do Planejamento (etapa 4).
 - Na tela de limites, a barra de uma categoria perto do limite fica verde; no Início fica amarela (etapa 4).
 
-## Peças comuns (etapa 1, prontas e ainda não usadas nas telas)
+## Peças comuns (etapa 1; só as abas já estão nas telas)
 - `ui/category-style.ts`: cor e ícone por categoria. Fora das seis fixas: ícone de etiqueta e uma de seis cores extras escolhida pelo identificador (renomear não muda). Subcategoria herda da principal.
 - `ui/CommonPieces.tsx`: linha de categoria, rosca, botão salvar (normal, salvando, salvo, falta algo), barras de carregamento e "Tentar de novo".
-- `ui/AnimatedTabs.tsx`: títulos das abas e painel com animação.
+- `ui/tab-motion.tsx`: animação dos títulos das abas. **Já nas telas** (26/12/2026, a pedido): Planejamento, Investimentos, Categorias/Central de dados e Novo lançamento. Só no celular; não publicado.
 - `DialogFrame` (`ui/Forms.tsx`): opção `dirty` pergunta antes de descartar. Nenhuma tela liga a opção ainda.
 
 ## Diferenças entre o desenho e o app

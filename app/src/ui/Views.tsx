@@ -38,6 +38,7 @@ import { classificationQueue } from './classification';
 import {GoalsPanel} from './GoalsPanel';
 import {LiabilityPanel,LiabilityBackupPanel} from './LiabilityPanel';
 import { MonthlyBudget,LocalBudgetExport } from './MonthlyBudget';
+import {TabMark,useTabSlide} from './tab-motion';
 import { NexoTasksLink } from './NexoTasksLink';
 import { UnifiedSyncBackupPanel } from './UnifiedSyncBackupPanel';
 import { FinanceCharts } from './FinanceCharts';
@@ -65,7 +66,7 @@ import {
   Search,
   RotateCcw,
 } from 'lucide-react';
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import {useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
@@ -462,10 +463,12 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const archivedCount=archivedAccounts.length;
   const removedCount=baseAccounts.length-allAccounts.length;
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
+  const viewContent=useRef<HTMLDivElement>(null);
+  useTabSlide(()=>viewContent.current,investmentTab==='planning'?1:0);
   return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
     <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
-    {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
-    <div {...(investmentsOnly?{id:'investment-content',role:'tabpanel','aria-labelledby':'investment-tab-'+investmentTab}:{})} className="nexo-view-content">
+    {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}><TabMark/>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
+    <div {...(investmentsOnly?{id:'investment-content',role:'tabpanel','aria-labelledby':'investment-tab-'+investmentTab}:{})} ref={viewContent} className="nexo-view-content">
     {investmentsOnly&&investmentTab==='planning'&&ownerId&&today?<PersonalPlanning ownerId={ownerId} serverId={serverId??'local'} accounts={state.accounts} categories={state.categories} ledger={state} section="investments" {...(planningCloud?{cloud:planningCloud}:{})}/>:<>
     {importPanel}
     {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
@@ -658,6 +661,8 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
   const [tab,setTab]=useState<PlanningSection>(initialSection);
   const group=groups.find(g=>g.sections.some(s=>s.id===tab))??groups[0];
   const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='investments'||tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
+  const tabPanel=useRef<HTMLDivElement>(null);
+  useTabSlide(()=>tabPanel.current,groups.flatMap(g=>g.sections.map(s=>s.id as PlanningSection)).indexOf(tab));
   function selectGroup(id:string){const next=groups.find(g=>g.id===id);if(next)setTab(next.sections[0].id);}
   const forecast=calculateFinancialForecast(state,month,months);
   const obligations=forecast.items.filter(item=>item.obligation);
@@ -667,13 +672,13 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     <div className="planning-tabs planning-primary-tabs" role="tablist" aria-label="Grupos do planejamento" onKeyDown={event=>{
       const i=groups.findIndex(g=>g.id===group.id),next=event.key==='ArrowRight'?(i+1)%groups.length:event.key==='ArrowLeft'?(i+groups.length-1)%groups.length:event.key==='Home'?0:event.key==='End'?groups.length-1:-1;
       if(next>=0){event.preventDefault();const id=groups[next]!.id;selectGroup(id);document.getElementById('planning-group-'+id)?.focus();}
-    }}>{groups.map(({id,label,Icon})=><button key={id} id={'planning-group-'+id} type="button" role="tab" aria-selected={group.id===id} aria-controls="planning-group-panel" tabIndex={group.id===id?0:-1} onClick={()=>selectGroup(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
+    }}><TabMark/>{groups.map(({id,label,Icon})=><button key={id} id={'planning-group-'+id} type="button" role="tab" aria-selected={group.id===id} aria-controls="planning-group-panel" tabIndex={group.id===id?0:-1} onClick={()=>selectGroup(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}</div>
     <div id="planning-group-panel" role="tabpanel" aria-labelledby={'planning-group-'+group.id}>
     {group.id!=='overview'?<div className="planning-secondary-tabs" role="tablist" aria-label="Seções do grupo" onKeyDown={event=>{
       const i=group.sections.findIndex(s=>s.id===tab),next=event.key==='ArrowRight'?(i+1)%group.sections.length:event.key==='ArrowLeft'?(i+group.sections.length-1)%group.sections.length:event.key==='Home'?0:event.key==='End'?group.sections.length-1:-1;
       if(next>=0){event.preventDefault();const id=group.sections[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
-    }}>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
-    <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} id={'planning-panel-'+tab} className="planning-tab-panel">
+    }}><TabMark/>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
+    <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} ref={tabPanel} id={'planning-panel-'+tab} className="planning-tab-panel">
     {(['overview','forecast','recurrences','cards','debt'] as PlanningSection[]).includes(tab)?<div className="section-heading insight-heading"><NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/><label>Horizonte<NexoSelect aria-label="Horizonte" value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></NexoSelect></label></div>:null}
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
     {tab==='overview'||tab==='forecast'?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} months={months} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}

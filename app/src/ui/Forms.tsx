@@ -2,6 +2,7 @@ import {keywordCategoryIds,readKeywordRules,validKeyword,containsPhrase} from '.
 import {NexoMonthField} from './NexoMonthField';
 import {canRememberPattern,findPattern,patternKey,readPatterns,removePattern,type CategoryPattern} from '../application/category-patterns';
 import { NexoSelect } from './NexoSelect';
+import {TabMark} from './tab-motion';
 import {NexoDateField} from './NexoDateField';
 import {suggestExpenseCategory} from './category-suggestions';
 import {isReimbursementCategory} from '../domain/reimbursements';
@@ -342,7 +343,7 @@ export function TransactionForm({ accounts, categories, recurrenceRules = [], ca
 
   return (
     <form className="transaction-form" onSubmit={submit}>
-      <div className="segment-control" aria-label="Tipo de lançamento">{(['expense', 'income', 'transfer'] as const).map((value) => <button className={kind === value ? 'is-active' : ''} key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setCategoryId('');setKeywordEnabled(false); }}>{value === 'expense' ? 'Despesa' : value === 'income' ? 'Receita' : 'Transferência'}</button>)}</div>
+      <div className="segment-control" aria-label="Tipo de lançamento"><TabMark/>{(['expense', 'income', 'transfer'] as const).map((value) => <button className={kind === value ? 'is-active' : ''} key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setCategoryId('');setKeywordEnabled(false); }}>{value === 'expense' ? 'Despesa' : value === 'income' ? 'Receita' : 'Transferência'}</button>)}</div>
       <label className="amount-field">Valor<span><span className="currency-prefix">R$</span><input autoFocus inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" aria-label="Valor em reais" /></span></label>
       <div className="form-grid">
         <label>Conta<NexoSelect variant="account" value={accountId} onChange={(event) => setAccountId(event.target.value)}><option value="">Selecione uma conta</option>{accounts.map((account) => <option data-nexo-kind={account.kind} key={account.id} value={account.id}>{account.name}</option>)}</NexoSelect></label>

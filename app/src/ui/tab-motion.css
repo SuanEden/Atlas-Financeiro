@@ -1,0 +1,15 @@
+.nx-tab-mark{display:none}
+/* !important: os estilos antigos de aba escolhida têm seletores mais fortes e tapariam o destaque */
+@media(max-width:760px){
+  .app-shell[data-theme] .nx-has-mark{position:relative;isolation:isolate}
+  .app-shell[data-theme] .nx-has-mark>.nx-tab-mark{display:block;position:absolute;left:0;top:0;z-index:-1;margin:0;padding:0;border-radius:10px;background:var(--accent);pointer-events:none}
+  .app-shell[data-theme] .nx-has-mark>:is(button[aria-selected=true],button[aria-pressed=true],button.is-active){background:transparent!important;border-color:transparent!important;box-shadow:none!important;color:var(--atlas-on-accent,#fff)!important}
+  .nx-sliding{overflow-x:clip}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+  .app-shell[data-theme] .nx-has-mark>.nx-tab-mark{transition:transform 240ms cubic-bezier(.2,.75,.25,1),width 240ms cubic-bezier(.2,.75,.25,1)}
+  .app-shell[data-theme] .nx-has-mark>:is(button[aria-selected=true],button.is-active){animation:none}
+  .app-shell[data-theme] .nx-has-mark>button[aria-selected=true]>svg{animation:nx-tab-hop 320ms ease-out}
+  .app-shell[data-theme] .nx-has-mark>button:active:not(:disabled){transform:scale(.95)}
+  @keyframes nx-tab-hop{50%{transform:translateY(-3px) scale(1.15)}}
+}

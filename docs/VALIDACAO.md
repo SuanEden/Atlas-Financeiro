@@ -1,5 +1,10 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Abas animadas nas telas do celular (26/12/2026)
+- Unitários: 636 passaram, 1 ignorado; build com typecheck aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
+- A primeira rodada de navegador falhou em 4 casos (rolagem lateral ao trocar de aba depressa); corrigido e a suíte repetida.
+- Vídeo a 390 px no tema escuro, sem aparelho Android real; tema claro e desktop não foram inspecionados visualmente.
+
 ## Layout celular: inventário e peças comuns (26/12/2026)
 - Testes unitários e build: passaram (unitários rodados antes da peça de abas; typecheck e build depois).
 - Navegador: 163 passaram, 7 pulados, com o Chromium do ambiente no lugar do Edge (execução iniciada antes da peça de abas, que nenhuma tela usa).

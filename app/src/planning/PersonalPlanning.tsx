@@ -1,3 +1,4 @@
+import {TabMark} from '../ui/tab-motion';
 import {useRecordHighlights} from '../ui/motion';
 import {InvestmentPlanSimulator} from './InvestmentPlanSimulator';
 import { NexoSelect } from '../ui/NexoSelect';
@@ -214,7 +215,7 @@ export function PersonalPlanning({ownerId,accounts,categories,ledger,cloud,secti
     {cloudError?<p className="form-error" role="alert">{cloudError} Confira as opções de sincronização e exporte o planejamento antes de tentar resolver conflitos.</p>:null}
     {error?<p className="form-error" role="alert">{error}</p>:null}
     {notice?<p role="status">{notice}</p>:null}
-    {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento">
+    {loading?<p role="status">Carregando planejamento local…</p>:<>{!section?<div className="planning-tabs" role="tablist" aria-label="Áreas do planejamento"><TabMark/>
       {tabs.map(item=><button type="button" role="tab" aria-selected={tab===item.id} className={tab===item.id?'is-active':''} key={item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}
     </div>:null}
     {tab==='investments'?<><InvestmentPlanSimulator plan={plan}/><Goals plan={plan} accounts={accounts} ledger={ledger} change={change} busy={busy} onFailure={onFailure}/></>:null}
