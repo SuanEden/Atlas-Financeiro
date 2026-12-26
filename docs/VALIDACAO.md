@@ -1,5 +1,9 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Saldos no Início (26/12/2026)
+- Unitários: 638 passaram, 1 ignorado; build aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
+- Captura a 390 px no tema escuro; sem aparelho Android real.
+
 ## Início e Limites no celular, v1.0.27 (26/12/2026)
 - Unitários: 636 passaram, 1 ignorado; build aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
 - Capturas a 390 px no tema escuro; sem aparelho Android real, sem letra aumentada e sem inspeção visual do tema claro nas telas.

@@ -100,10 +100,10 @@ interface DashboardProps {
   onAddTransaction: () => void;
   onNavigate: (page: Page) => void;
   onReviewExpenses?:()=>void;
-  onLimits?:()=>void; onBanks?:()=>void; onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
+  onLimits?:()=>void; onBanks?:()=>void; onSaveMoney?:()=>void; onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, onLimits, onBanks, integration=false, serverId='local', budgetSync,intelligence,automationNote }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, onLimits, onBanks, onSaveMoney, integration=false, serverId='local', budgetSync,intelligence,automationNote }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
   /* no celular o Início abre resumido; sem contas, mostra o primeiro passo de sempre */
   const [fullReport,setFullReport]=useState(false);
@@ -163,7 +163,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       {monthlyReport?<MonthReport state={state} today={today} onClose={()=>setMonthlyReport(false)}/>:null}
       {editingSplit?<MoneySplitDialog split={split} state={state} today={today} ownerId={userId} serverId={serverId} onSave={saveSplit} onClose={()=>setEditingSplit(false)}/>:null}
       {!summary?<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/><SubscriptionsCard state={state} owner={userId} today={today}/></>:null}
-      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onLimits?onLimits():onNavigate('movements')} {...(onBanks?{onBanks}:{})} onReport={()=>setMonthlyReport(true)} note={<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>} subscriptions={<SubscriptionsCard state={state} owner={userId} today={today}/>} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
+      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onLimits?onLimits():onNavigate('movements')} {...(onBanks?{onBanks}:{})} {...(onSaveMoney?{onSave:onSaveMoney}:{})} onReport={()=>setMonthlyReport(true)} note={<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>} subscriptions={<SubscriptionsCard state={state} owner={userId} today={today}/>} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
       {phone&&fullReport?<button type="button" className="mobile-home-back" onClick={()=>{setFullReport(false);window.scrollTo(0,0);}}>Voltar ao resumo</button>:null}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">

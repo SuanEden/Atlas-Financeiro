@@ -13,6 +13,12 @@
   .mobile-home-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .mobile-home-pair>div{min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px}
   .mobile-home-pair b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+  .mobile-home-hero p b{color:var(--accent)}
+  .mobile-home-hero.is-short p b{color:var(--danger)}
+  .mobile-home-totals>div{background:var(--surface);padding:14px;border-radius:16px}
+  .mobile-home-totals b{font-size:1.25rem}
+  .mobile-home-totals b.is-income{color:var(--positive,var(--accent))}
+  .app-shell[data-theme] .mobile-home-save{width:100%;min-height:54px;justify-content:center;gap:8px;font-size:1.1rem}
   .mobile-home-alert{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;text-align:left;cursor:pointer}
   .mobile-home-alert svg{flex:none;color:var(--nexo-warning)}
   .mobile-home-card .nx-donut{margin:16px auto}
