@@ -1,5 +1,9 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Valor digitado na divisão do dinheiro (26/12/2026)
+- Unitários: 639 passaram, 1 ignorado; build aprovado; PWA: 3 passaram.
+- Navegador: 162 passaram, 7 pulados e 1 falhou (`planning-import` desktop, espera de download); o caso repetido 3 vezes passou.
+
 ## Saldos no Início (26/12/2026)
 - Unitários: 638 passaram, 1 ignorado; build aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
 - Captura a 390 px no tema escuro; sem aparelho Android real.

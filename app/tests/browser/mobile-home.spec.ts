@@ -22,8 +22,12 @@ test('Início no celular responde quanto posso gastar e guarda o resto no relat�
   const split=page.getByRole('dialog',{name:'Dividir o dinheiro'});
   await split.getByLabel(/Quanto você recebe/).fill('3.000,00');
   await split.getByRole('button',{name:'Mais em Lazer'}).click();
-  await expect(split.getByRole('status')).toHaveText('Passou 5% do total');
+  await expect(split.getByRole('status')).toHaveText(/^Passou R\$\s150,00 do que você recebe$/);
   await split.getByRole('button',{name:'Menos em Pagar dívidas'}).click();
+  await split.getByLabel('Valor em Lazer').fill('200,00');
+  await expect(split.getByRole('status')).toHaveText(/^Sem destino: R\$\s400,00$/);
+  await split.getByLabel('Valor em Lazer').fill('600,00');
+  await expect(split.getByRole('status')).toHaveText('Tudo distribuído');
   await split.getByRole('button',{name:'Salvar divisão'}).click();await expect(split).toHaveCount(0);
   const card=summary.getByRole('region',{name:'Como dividir seu dinheiro'});
   await expect(card).toContainText('Lazer · 20%');await expect(card).toContainText('R$ 600,00');

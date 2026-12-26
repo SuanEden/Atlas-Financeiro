@@ -2,8 +2,10 @@
 .money-split label{display:grid;gap:6px;font-size:.84rem}
 .money-split input{width:100%;min-width:0;box-sizing:border-box;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
 .money-split-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 3.2rem 44px;align-items:center;gap:6px}
-.money-split-row>div{display:grid;gap:2px;min-width:0;font-size:.84rem}
-.money-split-row b{font-size:1rem;overflow-wrap:anywhere}
+.money-split-row{align-items:end}
+.money-split-row>label{min-width:0}
+.money-split-row input{min-height:44px;font-weight:700;font-variant-numeric:tabular-nums}
+.money-split-percent{align-self:end;line-height:44px}
 .money-split-row button{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:1.3rem;cursor:pointer}
 .money-split-row button:disabled{opacity:.4}
 .money-split-percent{text-align:center;font-weight:700}
