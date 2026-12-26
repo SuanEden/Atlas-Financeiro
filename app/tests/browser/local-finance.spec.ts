@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import {openItem,closeItem} from './phone-lists';
+import {isPhone,openItem,closeItem} from './phone-lists';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -179,8 +179,9 @@ test('reclassificação local preserva valor e não cria estorno',async({page},t
  const row=page.locator('.history-row').filter({has:page.getByText('Despesa reclassificável',{exact:true})});
  await openItem(page,testInfo,'Despesa reclassificável');
  await row.getByRole('button',{name:'Alterar categoria'}).click();
- await dialog.getByRole('combobox').selectOption({label:'Categoria de revisão'});
- await dialog.getByRole('button',{name:'Salvar classificação'}).click();
+ if(isPhone(testInfo)){await dialog.getByRole('button',{name:'Categoria de revisão'}).click();await dialog.getByRole('button',{name:'Salvar',exact:true}).click();}
+ else{await dialog.getByRole('combobox').selectOption({label:'Categoria de revisão'});
+ await dialog.getByRole('button',{name:'Salvar classificação'}).click();}
  await expect(dialog).toHaveCount(0);
  await openItem(page,testInfo,'Despesa reclassificável');
  await expect(row).toContainText('Categoria de revisão');

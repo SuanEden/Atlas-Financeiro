@@ -1,7 +1,7 @@
 import {MobileHome,usePhone,homeBalances} from './MobileHome';
-import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod,MovementDetail} from './PhoneLists';
+import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod,shortMethod,MovementDetail} from './PhoneLists';
 import {TabMark as SegmentMark} from './tab-motion';
-import {SlidersHorizontal} from 'lucide-react';
+import { ArrowLeft,SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
 import {SpendingAlert} from './SpendingAlert';
 import {MonthReport} from './MonthReport';
@@ -262,7 +262,7 @@ interface MovementsProps {
   refundError?:string;
   onBankRefund?:(id:string)=>void;
   onUndoTransfer?:(id:string)=>void;
-  onUndoBill?:(id:string)=>void;
+  onUseCategory?:((ids:string[],categoryId:string)=>void)|undefined;onUndoBill?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
   onReclassify?:(ids:string[])=>void;
   classificationError?:string;
@@ -278,7 +278,7 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
+export function MovementsView({ onUndoBill,onUseCategory, onUndoTransfer, state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const refunds=useMemo(()=>confirmedBankRefunds(state),[state]);
   const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
@@ -356,12 +356,37 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
   const errors=<>{refundError?<p role="alert">{refundError}</p>:null}{classificationError?<p role="alert">{classificationError}</p>:null}</>;
   const localStatus=<div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>;
   const classificationBox=onReclassify?<details className="flow-section"><summary>Classificações locais · {classificationCount}</summary><p className="form-note">Alterações de categoria ficam neste navegador e não integram a cópia financeira principal. Exporte uma cópia própria antes de limpar dados ou trocar de dispositivo. A importação exige o mesmo perfil e os lançamentos originais, e recusa conflitos.</p><button type="button" className="button button--secondary" disabled={!classificationCount||!!classificationError} onClick={onExportClassification}>Exportar classificações</button><label>Importar cópia de classificações<input type="file" accept=".json,application/json" disabled={!!classificationError} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&onImportClassification)void onImportClassification(file);}}/></label></details>:null;
+  const exportReview=()=>{const report=JSON.stringify({titulo:'Revisão de categorias — NEXO Bank',grupos:queue.map(g=>({descricao:g.description,quantidade:g.items.length,sugestao:g.suggestedCategoryId?state.categories.find(c=>c.id===g.suggestedCategoryId)?.name??null:null,divergente:g.ambiguous}))},null,2);const url=URL.createObjectURL(new Blob([report],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='nexo-revisao-financeira.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const review=<section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
         {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>
-        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');if(phone){/* o grupo aparece depois da fila: fecha a fila e leva a tela até ele */setReviewOpen(false);requestAnimationFrame(()=>document.getElementById('movement-group')?.scrollIntoView({block:'start'}));}}}>Conferir grupo</button>{onReclassify&&group.items.length<=200?<button type="button" className="text-button" onClick={()=>onReclassify(group.items.map(e=>e.id))}>Classificar grupo</button>:null}</article>)}</div>}
-        <button type="button" className="button button--secondary" disabled={!queue.length} onClick={()=>{const report=JSON.stringify({titulo:'Revisão de categorias — NEXO Bank',grupos:queue.map(g=>({descricao:g.description,quantidade:g.items.length,sugestao:g.suggestedCategoryId?state.categories.find(c=>c.id===g.suggestedCategoryId)?.name??null:null,divergente:g.ambiguous}))},null,2);const url=URL.createObjectURL(new Blob([report],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='nexo-revisao-financeira.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Exportar revisão para gestor financeiro</button><p className="form-note">A exportação contém descrições e sugestões, sem valores, contas ou identificadores bancários. Confira antes de compartilhar. Não há envio automático.</p><p className="form-note">Use Alterar categoria ou Classificar grupo para mudar somente a classificação local. Os registros financeiros originais e o histórico de caixa são preservados. Estas alterações ainda não sincronizam; use Exportar classificações para a cópia própria.</p></>:null}
+        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');}}>Conferir grupo</button>{onReclassify&&group.items.length<=200?<button type="button" className="text-button" onClick={()=>onReclassify(group.items.map(e=>e.id))}>Classificar grupo</button>:null}</article>)}</div>}
+        <button type="button" className="button button--secondary" disabled={!queue.length} onClick={exportReview}>Exportar revisão para gestor financeiro</button><p className="form-note">A exportação contém descrições e sugestões, sem valores, contas ou identificadores bancários. Confira antes de compartilhar. Não há envio automático.</p><p className="form-note">Use Alterar categoria ou Classificar grupo para mudar somente a classificação local. Os registros financeiros originais e o histórico de caixa são preservados. Estas alterações ainda não sincronizam; use Exportar classificações para a cópia própria.</p></>:null}
       </section>;
+  if(phone&&reviewOpen){
+    const categorized=state.events.filter(e=>activeIds.has(e.id)&&e.kind==='expense'&&e.categoryId&&!e.recurrenceJson).length;
+    const done=categorized+pendingCount?Math.round(categorized*100/(categorized+pendingCount)):100;
+    const seeGroup=(ids:string[])=>{setGroupFilter(ids);setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');setReviewOpen(false);requestAnimationFrame(()=>document.getElementById('movement-group')?.scrollIntoView({block:'start'}));};
+    return <div className="nx-phone nx-review">
+      <header className="nx-review-head"><button type="button" aria-label="Voltar aos gastos" onClick={()=>setReviewOpen(false)}><ArrowLeft size={24} aria-hidden="true"/></button><span><h2>Arrumar categorias</h2><p>{pendingCount===1?'Falta 1 gasto':'Faltam '+pendingCount+' gastos'} · {queue.length===1?'1 loja':queue.length+' lojas'}</p></span></header>
+      <div className="nx-progress" role="progressbar" aria-label="Gastos com categoria" aria-valuemin={0} aria-valuemax={100} aria-valuenow={done}><i style={{width:done+'%'}}/></div>
+      {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="nx-review-list">{queue.map((group,index)=>{
+        const name=merchantName(group.description),ids=group.items.map(e=>e.id),count=ids.length;
+        const suggested=state.categories.find(c=>c.id===group.suggestedCategoryId);
+        return <article key={group.key} className="nx-group">
+          <div className="nx-group-top"><i aria-hidden="true" data-tone={index%4}>{name.charAt(0).toUpperCase()}</i>
+            <span><b>{name}</b><small>{[count===1?'1 vez':count+' vezes',shortMethod(group.description),group.ambiguous?'categorias anteriores diferentes':''].filter(Boolean).join(' · ')}</small></span>
+            <strong>{formatBRL(group.totalCents)}</strong></div>
+          <div className="nx-group-actions">
+            {suggested&&count<=200&&onUseCategory?<button type="button" className="is-main" onClick={()=>onUseCategory(ids,suggested.id)}>Usar {suggested.name}</button>:onReclassify&&count<=200?<button type="button" className="is-main" onClick={()=>onReclassify(ids)}>Escolher categoria</button>:null}
+            <button type="button" onClick={()=>seeGroup(ids)}>{count===1?'Ver':'Ver os '+count}</button>
+          </div>
+          {suggested&&count<=200&&onUseCategory&&onReclassify?<button type="button" className="nx-group-other" onClick={()=>onReclassify(ids)}>Outra categoria</button>:null}
+        </article>;})}</div>}
+      <button type="button" className="button button--secondary" disabled={!queue.length} onClick={exportReview}>Exportar revisão para gestor financeiro</button>
+      <p className="form-note">A exportação leva só descrições e sugestões, sem valores nem contas. Nada é enviado sozinho.</p>
+    </div>;
+  }
   const search=<label className="movement-search">
           <span className="sr-only">Buscar</span>
           <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phone?'Buscar gasto':'Descrição, conta ou categoria...'} /></span>
@@ -403,7 +428,6 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
       <div className="nx-find">{search}<button type="button" className="button button--secondary" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={18} aria-hidden="true"/>Filtros</button></div>
       {filtersOpen?<section className="movement-filters movement-filters--premium nx-reveal" aria-label="Filtros">{controls}</section>:hasFilters?<button type="button" className="text-button" onClick={clearFilters}>Limpar filtros</button>:null}
       {pendingCount||reviewOpen?<button type="button" className="nx-notice" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}><span><CategoryActionIcon size={20} aria-hidden="true"/><b>{pendingCount} {pendingCount===1?'gasto':'gastos'} sem categoria</b></span><b>{reviewOpen?'Fechar':'Arrumar'}</b></button>:null}
-      {reviewOpen?<div className="nx-reveal">{review}</div>:null}
       {groupNotice}
       {emptyState??<>{counter}{pageRows.map((row,index)=>{
         const {current:event,cancelled}=row.group,date=event.competenceDate,look=movementLook(state,event);

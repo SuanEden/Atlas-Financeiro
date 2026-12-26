@@ -26,9 +26,9 @@ test('ao memorizar um padrão, pergunta se muda os anteriores iguais',async({pag
   await page.locator('.nx-item',{hasText:'Loja Sintética'}).first().click();
   await page.getByRole('button',{name:'Alterar categoria'}).click();
   const dialog=page.getByRole('dialog');
-  await dialog.getByRole('combobox').selectOption({label:'Categoria do padrão'});
-  await dialog.getByLabel('Memorizar padrão neste dispositivo').check();
-  await dialog.getByRole('button',{name:'Salvar classificação'}).click();
+  await dialog.getByRole('button',{name:'Categoria do padrão'}).click();
+  await dialog.getByRole('switch',{name:'Lembrar desta loja'}).check();
+  await dialog.getByRole('button',{name:'Salvar',exact:true}).click();
   const ask=page.getByRole('dialog',{name:'Mudar os anteriores?'});
   await ask.getByRole('button',{name:'Mudar também'}).click();
   await expect(ask).toHaveCount(0);

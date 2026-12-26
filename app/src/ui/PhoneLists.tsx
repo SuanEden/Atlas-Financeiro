@@ -88,6 +88,8 @@ export function MovementDetail({state,event,history,cancelled,editable,refundCre
   </article>;
 }
 
+export const shortMethod=(description:string)=>{const method=paymentMethod(description);return /pix/i.test(method)?'Pix':/d[ée]bito/i.test(method)?'Débito':/cr[ée]dito/i.test(method)?'Crédito':method;};
+
 export const accountIcon=(kind:string):LucideIcon=>kind==='checking'||kind==='digital'?Landmark:kind==='savings'?PiggyBank:kind==='cash'?Wallet:WalletCards;
 
 /* Total do mês escolhido e um risco por dia; o último dia com dados fica em verde. */

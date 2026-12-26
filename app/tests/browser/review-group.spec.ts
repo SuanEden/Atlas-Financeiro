@@ -1,6 +1,6 @@
 import {expect,test} from '@playwright/test';
 
-test('no celular, conferir grupo leva a tela até os lançamentos do grupo',async({page},info)=>{
+test('no celular, ver o grupo leva a tela até os lançamentos do grupo',async({page},info)=>{
   test.skip(info.project.name!=='mobile-edge','Fluxo do celular');
   await page.goto('/');
   await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
@@ -16,7 +16,8 @@ test('no celular, conferir grupo leva a tela até os lançamentos do grupo',asyn
   }
   await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Gastos',exact:true}).click();
   await page.getByRole('button',{name:/gastos sem categoria/}).click();
-  await page.getByRole('button',{name:'Conferir grupo'}).first().click();
+  await expect(page.getByRole('heading',{name:'Arrumar categorias'})).toBeVisible();
+  await page.getByRole('button',{name:'Ver os 2'}).click();
   await expect(page.getByText('Grupo em revisão')).toBeInViewport();
   await expect(page.locator('.nx-item')).toHaveCount(2);
   await expect(page.locator('.nx-item').first()).toBeInViewport();
