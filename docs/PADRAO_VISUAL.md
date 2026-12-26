@@ -58,3 +58,4 @@ Desenhos de referência (valores inventados, não são cópia fiel do app final)
 5. Publicar só com autorização.
 6. O que servir do Nexo Listas vem para o Bank.
 7. Conversa longa: avisar e entregar o TXT de continuação.
+8. Toda publicação sobe o número da versão em `app/package.json` e `package-lock.json` (pedido do proprietário em 26/12/2026), e a resposta informa o número novo.
