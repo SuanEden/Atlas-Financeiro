@@ -53,6 +53,7 @@ Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem 
 ## Peças comuns (etapa 1, prontas e ainda não usadas nas telas)
 - `ui/category-style.ts`: cor e ícone por categoria. Fora das seis fixas: ícone de etiqueta e uma de seis cores extras escolhida pelo identificador (renomear não muda). Subcategoria herda da principal.
 - `ui/CommonPieces.tsx`: linha de categoria, rosca, botão salvar (normal, salvando, salvo, falta algo), barras de carregamento e "Tentar de novo".
+- `ui/AnimatedTabs.tsx`: títulos das abas e painel com animação.
 - `DialogFrame` (`ui/Forms.tsx`): opção `dirty` pergunta antes de descartar. Nenhuma tela liga a opção ainda.
 
 ## Diferenças entre o desenho e o app

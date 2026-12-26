@@ -23,6 +23,7 @@ Desenhos de referência (valores inventados, não são cópia fiel do app final)
 - Entrada dos blocos em sequência curta; saldo e gastos contam até o valor; a rosca se desenha.
 - Botão encolhe ao toque; o item escolhido desliza.
 - "Certo" animado só depois de gravação confirmada.
+- Títulos das abas (pedido do proprietário em 26/12/2026): manter os que cada tela tem, com destaque que desliza, ícone que dá um pulinho e conteúdo que entra pelo lado escolhido (`ui/AnimatedTabs.tsx`). Ele gosta de animações nesse tipo de elemento.
 - Nada piscando. Com movimento reduzido, sem animações.
 
 ## Botões
