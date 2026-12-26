@@ -7,9 +7,9 @@ import {addBankRefundLink,bankRefundCandidates,confirmedBankRefunds,type BankRef
 import {readBankRefundLinks,writeBankRefundLinks,refundLinksChanged} from './application/bank-refund-links';
 import {BankRefundForm} from './ui/BankRefundForm';
 import {readRemovedAccounts,writeRemovedAccounts,removeArchivedAccounts,accountListChanged,type RemovedAccount} from './application/removed-accounts';
-import {readOverrides,writeOverrides,updateOverrides,projectCategories,overridesChanged,exportCategoryOverrides,restoreCategoryOverrides,type CategoryOverride} from './application/category-overrides';
+import {readOverrides,writeOverrides,updateOverrides,projectCategories,overridesChanged,exportCategoryOverrides,restoreCategoryOverrides,earlierMatches,type CategoryOverride} from './application/category-overrides';
 import {ReclassifyForm} from './ui/ReclassifyForm';
-import {savePattern} from './application/category-patterns';
+import {savePattern,patternKey} from './application/category-patterns';
 import {AccountImportPanel} from './ui/AccountImportPanel';
 import {classifyAccountImport,type AccountImportRow} from './application/account-import';
 import type {AuxiliarySnapshotSyncView} from './ui/use-auxiliary-sync';
@@ -81,6 +81,7 @@ type Modal =
   | { type: 'transaction'; initial?: FinancialEvent; kind?: TransactionInput['kind'] }
   | { type: 'reverse'; event: FinancialEvent }
   | { type: 'reclassify'; ids: string[] }
+  | { type: 'apply_earlier'; ids: string[]; categoryId: string }
   | { type: 'remove_archived_accounts'; ids: string[]; kind?:'account'|'category' }
   | { type: 'bank_refund'; refundId:string }
   | {type:'invoice_link';eventId:string};
@@ -311,7 +312,21 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
     const event=ids.length===1?state.events.find(e=>e.id===ids[0]):undefined;
     if(rememberPattern&&categoryId&&event&&(event.kind==='expense'||event.kind==='income')){try{savePattern(localStorage,classificationScope,event.description,categoryId,{kind:event.kind,accountId:event.accountId});message+=' Padrão memorizado para esta conta.';}catch{message+=' Classificação salva, mas o padrão não pôde ser memorizado.';}}
     if(keyword&&categoryId&&event&&(event.kind==='income'||event.kind==='expense')){try{if(!containsPhrase(event.description,keyword))throw new Error('Palavra não encontrada na descrição.');const work=()=>{writeKeywordRules(localStorage,classificationScope,upsertKeywordRule(readKeywordRules(localStorage,classificationScope),{id:crypto.randomUUID(),phrase:keyword,kind:event.kind as 'income'|'expense',accountId:event.accountId,categoryId}));window.dispatchEvent(new Event(keywordChanged));};if(navigator.locks)await navigator.locks.request('nexo-keywords:'+classificationScope,work);else work();message+=' Palavra-chave autorizada.';}catch{message+=' Classificação salva, mas a palavra-chave não pôde ser memorizada.';}}
-    setNotice(message);setModal(undefined);
+    setNotice(message);
+    /* só quando a pessoa pediu para lembrar: pergunta se os anteriores iguais mudam junto */
+    const learned=categoryId&&event&&(rememberPattern||keyword)?categoryId:undefined;
+    const earlier=learned&&event?earlierMatches(displayState,userId,event,learned,keyword?description=>containsPhrase(description,keyword):description=>patternKey(description)===patternKey(event.description)):[];
+    setModal(learned&&earlier.length?{type:'apply_earlier',ids:earlier,categoryId:learned}:undefined);
+  }
+  async function applyEarlier(ids:string[],categoryId:string){
+    const work=async()=>{const current=await readState();let next=readOverrides(localStorage,classificationScope);
+      for(let i=0;i<ids.length;i+=200)next=updateOverrides(next,current,userId,ids.slice(i,i+200),categoryId);
+      writeOverrides(localStorage,classificationScope,next);setClassification({scope:classificationScope,rows:next,error:''});window.dispatchEvent(new Event(overridesChanged));};
+    try{
+      if(navigator.locks)await navigator.locks.request('nexo-category-overrides:'+classificationScope,work);else await work();
+      setNotice(ids.length===1?'O lançamento anterior também mudou.':'Os '+ids.length+' lançamentos anteriores também mudaram.');
+    }catch{setNotice('Não foi possível mudar os anteriores. Nada foi alterado neles.');}
+    setModal(undefined);
   }
   async function applyKeywordCategories(ids:string[],categoryId:string){
    const work=async()=>{const current=await readState(),prior=readOverrides(localStorage,classificationScope);const projected={...projectCategories(current,userId,prior),bankRefundLinks:readBankRefundLinks(localStorage,classificationScope)};const matches=keywordCandidates(projected,userId,readKeywordRules(localStorage,classificationScope)).matches;
@@ -411,6 +426,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
       {modal?.type === 'transaction' ? <DialogFrame title={modal.initial === undefined ? 'Novo lançamento' : 'Corrigir lançamento'} onClose={() => setModal(undefined)} wide><TransactionForm defaultKind={modal.kind ?? 'expense'} accounts={state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'account',row.id))} categories={state.categories.filter(row=>isEntitySelectable(state.entityLifecycles??[],userId,'category',row.id))} patternScope={(serverId??'local')+':'+userId} categoryHistory={(()=>{const active=activeEventIds(state);return displayState.events.filter(event=>active.has(event.id));})()} recurrenceRules={state.events.filter((event) => event.recurrenceJson !== undefined && event.status === 'planned')} {...(modal.initial === undefined ? {} : { initial: modal.initial })} today={today} busy={busy} onCancel={() => setModal(undefined)} onSave={saveTransaction} /></DialogFrame> : null}
       {modal?.type==='bank_refund'&&state.events.some(e=>e.id===modal.refundId)?<DialogFrame title="Vincular estorno bancário" onClose={()=>setModal(undefined)}><BankRefundForm refund={state.events.find(e=>e.id===modal.refundId)!} candidates={bankRefundCandidates(state,userId,modal.refundId,displayState.bankRefundLinks??[])} onSave={expenseId=>updateRefundLink(modal.refundId,expenseId)} onCancel={()=>setModal(undefined)}/></DialogFrame>:null}
       {modal?.type==='invoice_link'?<InvoiceLinkDialog state={displayState} owner={userId} server={serverId??'local'} today={today} eventId={modal.eventId} readState={async()=>({...await readState(),bankRefundLinks:readBankRefundLinks(localStorage,classificationScope)})} onClose={()=>setModal(undefined)} onCards={openCards} onSaved={()=>{setNotice('Pagamento vinculado à fatura manual. Saldo da obrigação atualizado, sem novo lançamento.');setModal(undefined);}}/>:null}
+      {modal?.type==='apply_earlier'?<DialogFrame title="Mudar os anteriores?" onClose={()=>setModal(undefined)}><div className="stack-form"><p>{modal.ids.length===1?'Há 1 lançamento anterior igual':'Há '+modal.ids.length+' lançamentos anteriores iguais'} em outra categoria. Mudar para <strong>{state.categories.find(c=>c.id===modal.categoryId)?.name}</strong> também?</p><footer className="dialog-actions"><button type="button" className="button button--ghost" onClick={()=>setModal(undefined)}>Só este</button><button type="button" className="button button--primary" onClick={()=>void applyEarlier(modal.ids,modal.categoryId)}>{modal.ids.length===1?'Mudar também':'Mudar os '+modal.ids.length}</button></footer></div></DialogFrame>:null}
       {modal?.type==='reclassify'?<DialogFrame title="Alterar categoria" onClose={()=>setModal(undefined)}><ReclassifyForm events={displayState.events.filter(e=>modal.ids.includes(e.id))} categories={state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],userId,'category',c.id))} onSave={saveReclassification} onCancel={()=>setModal(undefined)}/></DialogFrame>:null}
       {modal?.type === 'reverse' ? <DialogFrame title="Confirmar estorno" onClose={() => setModal(undefined)}><div className="confirm-dialog"><p>O lançamento <strong>{modal.event.description}</strong> não será apagado. Uma contrapartida inversa será adicionada para preservar o histórico.</p><div className="dialog-actions"><button className="button button--ghost" onClick={() => setModal(undefined)}>Cancelar</button><button className="button button--danger" disabled={busy} onClick={() => void confirmReverse()}>{busy ? 'Estornando…' : 'Estornar lançamento'}</button></div></div></DialogFrame> : null}
     </main>

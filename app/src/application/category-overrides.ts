@@ -51,3 +51,9 @@ export function restoreCategoryOverrides(json:string,scope:string,existing:Categ
  }
  return validateOverrides([...merged.values()]);
 }
+
+/** Lançamentos anteriores iguais ao que acabou de ser classificado e que ainda estão em outra categoria. */
+export function earlierMatches(state:LocalFinancialState,owner:string,source:FinancialEvent,categoryId:string,matches:(description:string)=>boolean){
+ const active=activeEventIds(state);
+ return state.events.filter(e=>e.userId===owner&&e.id!==source.id&&active.has(e.id)&&canReclassify(e)&&e.kind===source.kind&&e.accountId===source.accountId&&e.categoryId!==categoryId&&e.competenceDate<=source.competenceDate&&matches(e.description)).map(e=>e.id);
+}

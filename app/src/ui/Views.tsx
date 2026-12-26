@@ -1,5 +1,5 @@
 import {MobileHome,usePhone,homeBalances} from './MobileHome';
-import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon} from './PhoneLists';
+import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod} from './PhoneLists';
 import {TabMark as SegmentMark} from './tab-motion';
 import {SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
@@ -309,7 +309,7 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
   const cancelledCount=groups.filter(g=>g.cancelled).length;
   const filteredGroups = useMemo(()=>groups.filter(({ current: event, history, cancelled }) => {
     if(accountFilter!=='all'&&event.accountId!==accountFilter&&event.transferAccountId!==accountFilter)return false;
-    if(categoryFilter==='uncategorized'&&(cancelled||event.kind!=='expense'||event.categoryId||event.recurrenceJson))return false;
+    if(categoryFilter==='uncategorized'&&(cancelled||event.kind!=='expense'||event.categoryId||event.recurrenceJson||invoiceDescription(event.description)))return false;
     if(categoryFilter==='categorized'&&(cancelled||!event.categoryId))return false;
     if(categoryFilter.startsWith('category:')&&event.categoryId!==categoryFilter.slice(9))return false;
     if(groupFilter&&!groupFilter.includes(event.id))return false;
@@ -416,10 +416,12 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
         const spent=newDay?spentOn(date):0n;
         return <Fragment key={event.id}>
           {newDay?<h2 className="nx-day"><span>{date===today?'Hoje · ':''}{formatFinancialDate(date)}</span>{spent>0n?<span>− {formatBRL(spent)}</span>:null}</h2>:null}
-          <PhoneRow id={event.id} icon={look.icon} color={look.color} title={event.source==='opening_balance'?'Saldo inicial':event.description} subtitle={[event.source==='opening_balance'?accountById.get(event.accountId??'')?.name??look.label:look.label,
+          <PhoneRow id={event.id} icon={look.icon} color={look.color} title={event.source==='opening_balance'?'Saldo inicial':merchantName(event.description)}
+              subtitle={[event.source==='opening_balance'?accountById.get(event.accountId??'')?.name??look.label:look.label,
+              paymentMethod(event.description),
               event.ownTransfer||event.fixedBill?eventLabel(event):'',status==='Realizado'?'':status,
               invoiceStatuses[event.id]&&returned===0n?'Fatura vinculada':'',
-              returned===0n&&!cancelled&&!event.ownTransfer&&looksLikeBankRefund(event)?'Possível estorno':''].filter(Boolean).join(' · ')} value={(eventAmountSign(event)+' '+formatBRL(event.amountCents)).trim()} income={event.kind==='income'} onClick={()=>setOpenId(event.id)}/>
+              returned===0n&&!cancelled&&!event.ownTransfer&&looksLikeBankRefund(event)?'Possível estorno':''].filter(part=>part&&part!==merchantName(event.description)).join(' · ')} value={(eventAmountSign(event)+' '+formatBRL(event.amountCents)).trim()} income={event.kind==='income'} onClick={()=>setOpenId(event.id)}/>
         </Fragment>;
       })}{paging}</>}
       {cancelledNotice}

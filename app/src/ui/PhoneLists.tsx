@@ -1,9 +1,10 @@
 /* Gastos e Contas no celular (etapa 5 de docs/PLANO_LAYOUT_CELULAR.md). As ações de cada
    item continuam as mesmas; aqui fica só a forma de mostrar e de abrir. */
 import type {CSSProperties,ReactNode} from 'react';
-import {ArrowDownLeft,ArrowLeftRight,Landmark,PiggyBank,Tag,Wallet,WalletCards,type LucideIcon} from 'lucide-react';
+import {ArrowDownLeft,ArrowLeftRight,CreditCard,Landmark,PiggyBank,Tag,Wallet,WalletCards,type LucideIcon} from 'lucide-react';
 import {calculateCashTotals,formatBRL,type FinancialEvent,type LocalFinancialState} from '../domain';
 import {categoryStyle} from './category-style';
+import {invoiceDescription} from '../application/keyword-rules';
 import {DialogFrame} from './Forms';
 import {AnimatedMetric} from './motion';
 import './phone-lists.css';
@@ -25,10 +26,15 @@ export function movementLook(state:LocalFinancialState,event:FinancialEvent):{ic
   if(event.kind==='transfer')return {icon:ArrowLeftRight,color:'var(--muted)',label:'Transferência'};
   if(event.kind!=='expense')return {icon:ArrowLeftRight,color:'var(--muted)',label:event.source==='opening_balance'?'Saldo inicial':'Ajuste'};
   const category=state.categories.find(c=>c.id===event.categoryId);
+  if(!category&&invoiceDescription(event.description))return {icon:CreditCard,color:'var(--muted)',label:'Pagamento de fatura'};
   if(!category)return {icon:Tag,color:'var(--muted)',label:'Sem categoria'};
   const style=categoryStyle(category,state.categories);
   return {icon:style.Icon,color:style.color,label:category.name};
 }
+
+/* "Compra no débito|LOJA": o nome de quem recebeu vai no título e a forma de pagar, embaixo. */
+export const merchantName=(description:string)=>description.split('|').pop()!.trim()||description;
+export const paymentMethod=(description:string)=>description.includes('|')?description.split('|')[0]!.trim():'';
 
 export const accountIcon=(kind:string):LucideIcon=>kind==='checking'||kind==='digital'?Landmark:kind==='savings'?PiggyBank:kind==='cash'?Wallet:WalletCards;
 

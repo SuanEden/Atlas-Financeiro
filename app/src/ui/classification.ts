@@ -1,5 +1,6 @@
 import {isEntitySelectable,type FinancialDataset,type FinancialEvent} from '../domain';
 import {activeEventIds} from './financial-view';
+import {invoiceDescription} from '../application/keyword-rules';
 
 import {classificationKey,isAmbiguousExpenseDescription,suggestExpenseCategory} from './category-suggestions';
 export {classificationKey} from './category-suggestions';
@@ -14,7 +15,8 @@ export function classificationQueue(state:FinancialDataset){
   const key=classificationKey(e.description);if(isAmbiguousExpenseDescription(e.description))continue;
   const categories=evidence.get(key)??new Set<string>();categories.add(e.categoryId);evidence.set(key,categories);
  }
- const pending=events.filter(e=>!e.categoryId);
+ /* pagamento de fatura não é uma compra: não entra na fila de "sem categoria" */
+ const pending=events.filter(e=>!e.categoryId&&!invoiceDescription(e.description));
  const groups=new Map<string,FinancialEvent[]>();
  for(const e of pending){const key=classificationKey(e.description);const items=groups.get(key)??[];items.push(e);groups.set(key,items);}
  return [...groups.entries()].map(([key,items])=>{
