@@ -843,8 +843,9 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
   const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
   const phone=usePhone();
   const phoneOverview=phone&&tab==='overview';
+  const phoneHeadless=phone&&(tab==='overview'||tab==='budget');
   return <section className="page-content planning-page" aria-label="Planejamento financeiro">
-    {phoneOverview?<h1 className="sr-only">Planejamento financeiro</h1>:<PageHeading title="Planejamento financeiro" subtitle="Organize previsões, compromissos, metas e reservas." />}
+    {phoneHeadless?<h1 className="sr-only">Planejamento financeiro</h1>:<PageHeading title="Planejamento financeiro" subtitle="Organize previsões, compromissos, metas e reservas." />}
     <div className="planning-tabs planning-primary-tabs" role="tablist" aria-label="Grupos do planejamento" onKeyDown={event=>{
       const i=groups.findIndex(g=>g.id===group.id),next=event.key==='ArrowRight'?(i+1)%groups.length:event.key==='ArrowLeft'?(i+groups.length-1)%groups.length:event.key==='Home'?0:event.key==='End'?groups.length-1:-1;
       if(next>=0){event.preventDefault();const id=groups[next]!.id;selectGroup(id);document.getElementById('planning-group-'+id)?.focus();}

@@ -12,3 +12,8 @@
 .app-shell[data-theme] .nx-plan-sheet .forecast-grid>div{display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:8px 16px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field);box-shadow:none}
 .app-shell[data-theme] .nx-plan-sheet .forecast-grid>div>span{flex:1;min-width:0;color:var(--muted)}
 .app-shell[data-theme] .nx-plan-sheet .forecast-grid>div>strong{flex:none;margin:0;font-size:1.05rem}
+/* Orçamento: mês no topo e formulário dentro da janela. */
+.nx-planning .period-filter{min-width:0}
+.app-shell[data-theme] .nx-plan-sheet .budget-editor{display:grid;grid-template-columns:1fr;gap:12px;margin:0;padding:0;border:0;background:none}
+.app-shell[data-theme] .nx-planning.monthly-budget .period-filter{display:block;width:100%;max-width:none}
+.app-shell[data-theme] .nx-planning.monthly-budget .period-filter>*{width:100%;max-width:none}

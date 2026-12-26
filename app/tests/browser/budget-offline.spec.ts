@@ -25,6 +25,8 @@ test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia c
  await expect(page.getByText('Histórico local recebido',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).expireAndDisconnect();});
  await expect(page.getByText('Cópia local · offline',{exact:true})).toBeVisible();
+ const phone=(page.viewportSize()?.width??1280)<761;
+ if(phone)await page.getByRole('button',{name:'Novo limite',exact:true}).click();
  await page.getByLabel('Categoria do orçamento').selectOption({label:'Mercado sintético'});
  await page.getByLabel('Limite mensal',{exact:true}).fill('250,00');
  await page.getByRole('button',{name:'Salvar limite',exact:true}).click();
@@ -39,7 +41,9 @@ test('orçamento na nuvem: fila offline persiste, reconecta e exporta a cópia c
  await expect(page.locator('.budget-pending')).toContainText('R$ 250,00');
  await page.evaluate(async()=>{const path='/tests/auth-browser-entry.tsx';await (await import(/* @vite-ignore */path) as typeof import('../auth-browser-entry')).reconnect();});
  await expect(page.locator('.budget-pending')).toHaveCount(0);
+ if(phone)await page.getByRole('button',{name:/^Detalhes por categoria/}).click();
  await expect(page.locator('.budget-rows')).toContainText('R$ 250,00');
+ if(phone)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
  await navigate(page,'Central de dados');
  await page.locator('.data-action--export > summary').click();
  await page.locator('.budget-backup > summary').filter({hasText:/^Backup de orçamentos$/}).click();

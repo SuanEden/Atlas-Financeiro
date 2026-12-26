@@ -35,6 +35,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, Planejamento · Visão geral (26/12/2026, desenho aprovado, v1.0.43):** no celular (`ui/PhonePlanning.tsx`): um número, período em janela e uma linha por bloco, que abre o mesmo conteúdo do computador. Faltam as abas Organização, Compromissos e Crédito, Investimentos e Central de dados.
 
+**Etapa 5, Planejamento · Orçamentos (26/12/2026, v1.0.44):** no celular o anel e a lista continuam (`ui/LimitsOverview.tsx`); o formulário, os detalhes e o histórico passam para janelas. Computador não muda.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
