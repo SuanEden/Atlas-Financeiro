@@ -256,7 +256,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
 }
 
 interface MovementsProps {
-  invoiceStatuses?:Record<string,{paid:bigint;names:string[]}>;
+  invoiceStatuses?:Record<string,{paid:bigint;names:string[];connected?:boolean}>;
   intelligence?:ReactNode;
   onInvoice?:(id:string)=>void;
   refundError?:string;
@@ -500,7 +500,7 @@ function MovementHistoryArticle({
   onUndoBill?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
   onInvoice?:(id:string)=>void;
-  invoiceStatus?:{paid:bigint;names:string[]}|undefined;
+  invoiceStatus?:{paid:bigint;names:string[];connected?:boolean}|undefined;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = `movement-history-${event.id}`;
@@ -521,7 +521,7 @@ function MovementHistoryArticle({
     {returnedCents>0n?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>{returnedCents === event.amountCents ? 'Estornada integralmente' : 'Estornada parcialmente'}<small>Impacto líquido da compra · {formatBRL(event.amountCents-returnedCents)}</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
     <div className="history-actions">
       {event.fixedBill&&onUndoBill?<button className="text-button nexo-undo-bill" onClick={()=>onUndoBill(event.id)}>Não é essa conta</button>:null}
-      {event.ownTransfer?(onUndoTransfer?<button className="text-button" onClick={()=>onUndoTransfer(event.id)}>Não é transferência</button>:null):returnedCents>0n?null:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
+      {event.ownTransfer?(onUndoTransfer?<button className="text-button" onClick={()=>onUndoTransfer(event.id)}>Não é transferência</button>:null):returnedCents>0n?null:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&!invoiceStatus?.connected&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
     </div></div>
     {refundCredits.length > 0 ? <ul className="nexo-refund-credits" aria-label="Estornos bancários confirmados">
       {refundCredits.map(credit => <li key={credit.id}>

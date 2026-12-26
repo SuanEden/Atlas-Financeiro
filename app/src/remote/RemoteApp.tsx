@@ -1,3 +1,4 @@
+import {useAutoBillLinks} from './use-auto-bill-links';
 import {FactoryResetPanel} from './FactoryResetPanel';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
 import {eligibleBankAccounts} from '../application/bank-destination';
@@ -163,6 +164,7 @@ function RemoteWorkspace({controller}:{controller:RemoteController}) {
    writeLocal:rows=>{writeConfirmedBillPaymentsSnapshot(localStorage,paymentScope,rows);window.dispatchEvent(new Event('atlas:card-payment-links-changed'));},
    validate:validateConfirmedBillPayments,identity:row=>row.cardId+':'+row.paymentId,
   }),[paymentScope]);
+  useAutoBillLinks(controller,snapshot.session.onlineVerified,paymentScope,finance.state);
   const assetSync=useAuxiliarySnapshotSync(controller,finance.userId,controller.serverId,'asset_positions',assetAdapter,'atlas:asset-positions-changed');
   const paymentSync=useAuxiliarySnapshotSync(controller,finance.userId,controller.serverId,'card_payment_links',paymentAdapter,'atlas:card-payment-links-changed');
   // Foreground-only synchronization. Never run while closed, offline, signed

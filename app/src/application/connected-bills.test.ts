@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {loadConnectedBills,parseConnectedBills,suggestConnectedBillPayment} from './connected-bills';
+import {loadConnectedBills,parseConnectedBills,suggestConnectedBillPayment,planAutoBillPayments} from './connected-bills';
 import type {FinancialDataset} from '../domain';
 const bill={id:'bill',dueDate:'2026-12-05T00:00:00',totalAmount:100.25,totalAmountCurrencyCode:'BRL',minimumPaymentAmount:10,payments:[{id:'payment',paymentDate:'2026-12-01',amount:100.25,currencyCode:'BRL',valueType:'FULL_PAYMENT'}]};
 it('parses exact BRL, rejects other currencies and invalid dates, loads pages',async()=>{
@@ -33,4 +33,12 @@ it('reconhece descrição genérica somente quando a conta pertence ao mesmo ban
  const data:FinancialDataset={accounts:[{id:'a',userId:'u',name:'Nubank',kind:'checking',availability:'free'}],categories:[],events:[{id:'e',userId:'u',accountId:'a',description:'Pagamento de fatura',amountCents:10025n,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',competenceDate:'2026-12-01'}],settlements:[{id:'s',userId:'u',eventId:'e',amountCents:10025n,paymentDate:'2026-12-01',settlementDate:'2026-12-01'}],postings:[]};
  const payment=parseConnectedBills({totalPages:1,results:[bill]}).bills[0]!.payments[0]!;
  expect(suggestConnectedBillPayment(payment,'Nubank',data)?.id).toBe('e');expect(suggestConnectedBillPayment(payment,'Outro',data)).toBeUndefined();expect(suggestConnectedBillPayment({...payment,date:'2026-12-02'},'Nubank',data)).toBeUndefined();
+});
+it('vincula sozinho só quando a correspondência é única e não foi desfeita',()=>{
+ const data:FinancialDataset={accounts:[{id:'a',userId:'u',name:'Nubank',kind:'checking',availability:'free'}],categories:[],events:[{id:'e',userId:'u',accountId:'a',description:'Pagamento de fatura',amountCents:10025n,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',competenceDate:'2026-12-01'}],settlements:[{id:'s',userId:'u',eventId:'e',amountCents:10025n,paymentDate:'2026-12-01',settlementDate:'2026-12-01'}],postings:[]};
+ const payment=parseConnectedBills({totalPages:1,results:[bill]}).bills[0]!.payments[0]!,row={cardId:'c',bank:'Nubank',payment};
+ expect(planAutoBillPayments([row,row],[],new Set(),data)).toMatchObject([{eventId:'e',cardId:'c'}]);
+ expect(planAutoBillPayments([row,{...row,cardId:'outro'}],[],new Set(),data)).toEqual([]);
+ expect(planAutoBillPayments([row],[],new Set(['c:payment']),data)).toEqual([]);
+ expect(planAutoBillPayments([row],[{cardId:'c',paymentId:'payment',eventId:'e',date:'2026-12-01',amountCents:'10025'}],new Set(),data)).toEqual([]);
 });

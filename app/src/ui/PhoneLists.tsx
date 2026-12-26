@@ -41,7 +41,7 @@ export const paymentMethod=(description:string)=>description.includes('|')?descr
 
 /* Janela de um lançamento. As condições de cada ação são as mesmas da lista do computador. */
 export function MovementDetail({state,event,history,cancelled,editable,refundCredits,returnedCents,invoiceStatus,onSimilar,onEdit,onReverse,onReclassify,onBankRefund,onUnlinkRefund,onUndoTransfer,onUndoBill,onInvoice}:{
-  state:LocalFinancialState;event:FinancialEvent;history:FinancialEvent[];cancelled:boolean;editable:boolean;refundCredits:FinancialEvent[];returnedCents:bigint;invoiceStatus?:{paid:bigint;names:string[]}|undefined;
+  state:LocalFinancialState;event:FinancialEvent;history:FinancialEvent[];cancelled:boolean;editable:boolean;refundCredits:FinancialEvent[];returnedCents:bigint;invoiceStatus?:{paid:bigint;names:string[];connected?:boolean}|undefined;
   onSimilar:()=>void;onEdit:(event:FinancialEvent)=>void;onReverse:(event:FinancialEvent)=>void;onReclassify?:((ids:string[])=>void)|undefined;onBankRefund?:((id:string)=>void)|undefined;onUnlinkRefund?:((id:string)=>void)|undefined;onUndoTransfer?:((id:string)=>void)|undefined;onUndoBill?:((id:string)=>void)|undefined;onInvoice?:((id:string)=>void)|undefined;
 }){
   const [historyOpen,setHistoryOpen]=useState(false);
@@ -50,7 +50,7 @@ export function MovementDetail({state,event,history,cancelled,editable,refundCre
   const status=returnedCents>0n?'':eventStatusLabel(event,category);
   const info=[formatFinancialDate(event.competenceDate),account?.name??'Conta',paymentMethod(event.description)||eventLabel(event),
     status==='Realizado'?'':status,event.dueDate&&event.certainty==='confirmed'?'Vence '+formatFinancialDate(event.dueDate):''].filter(Boolean).join(' · ');
-  const special=event.ownTransfer||returnedCents>0n?false:editable&&looksLikeBankRefund(event)&&!!onBankRefund?'refund':editable&&event.kind==='expense'&&invoiceDescription(event.description)&&!!onInvoice?'invoice':false;
+  const special=event.ownTransfer||returnedCents>0n?false:editable&&looksLikeBankRefund(event)&&!!onBankRefund?'refund':editable&&!invoiceStatus?.connected&&event.kind==='expense'&&invoiceDescription(event.description)&&!!onInvoice?'invoice':false;
   const plain=!event.ownTransfer&&returnedCents===0n&&!special&&editable;
   const reclassify=plain&&onReclassify&&canReclassify(event)?onReclassify:undefined;
   const style={'--cat':look.color} as CSSProperties;

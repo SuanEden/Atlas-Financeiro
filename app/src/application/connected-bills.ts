@@ -63,3 +63,24 @@ export function confirmBillPayment(storage:Storage,scope:string,cardId:string,pa
 export function removeBillPaymentLink(storage:Storage,scope:string,cardId:string,paymentId:string){
  const rows=readConfirmedBillPayments(storage,scope).filter(r=>r.cardId!==cardId||r.paymentId!==paymentId);storage.setItem(paymentKey(scope),JSON.stringify(rows));return rows;
 }
+
+/* Vínculo automático: só quando um único pagamento informado pelo banco aponta para um único lançamento.
+   O que a pessoa desfez à mão não volta sozinho. */
+export type ReportedPayment={cardId:string;bank:string;payment:Payment};
+export function planAutoBillPayments(reported:readonly ReportedPayment[],links:readonly ConfirmedBillPayment[],dismissed:ReadonlySet<string>,data:FinancialDataset){
+ const unique=new Map(reported.map(r=>[r.cardId+':'+r.payment.id,r]));
+ const byEvent=new Map<string,ReportedPayment[]>();
+ for(const row of unique.values()){const match=suggestConnectedBillPayment(row.payment,row.bank,data);if(match)byEvent.set(match.id,[...(byEvent.get(match.id)??[]),row]);}
+ return [...byEvent].flatMap(([eventId,rows])=>{
+  const row=rows[0]!,key=row.cardId+':'+row.payment.id;
+  return rows.length>1||dismissed.has(key)||links.some(l=>l.eventId===eventId||l.cardId+':'+l.paymentId===key)?[]:[{...row,eventId}];
+ });
+}
+const dismissedKey=(scope:string)=>'atlas:card-payment-dismissed:v1:'+scope;
+export function readDismissedBillPayments(storage:Pick<Storage,'getItem'>,scope:string):Set<string>{
+ const value:unknown=JSON.parse(storage.getItem(dismissedKey(scope))??'[]');
+ return new Set(Array.isArray(value)?value.filter((v):v is string=>typeof v==='string'):[]);
+}
+export function dismissBillPayment(storage:Pick<Storage,'getItem'|'setItem'>,scope:string,cardId:string,paymentId:string){
+ storage.setItem(dismissedKey(scope),JSON.stringify([...readDismissedBillPayments(storage,scope).add(cardId+':'+paymentId)].slice(-1000)));
+}

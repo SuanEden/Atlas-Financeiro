@@ -1,7 +1,7 @@
 import { confirmUnallocatedConnectedPayment } from '../application/payment-allocation';
 import {AuxiliarySyncControls} from '../ui/AuxiliarySyncControls';
 import type {AuxiliarySnapshotSyncView} from '../ui/use-auxiliary-sync';
-import {loadConnectedBills,suggestConnectedBillPayment,readConfirmedBillPayments,confirmBillPayment,removeBillPaymentLink,type ConfirmedBillPayment,type Payment} from '../application/connected-bills';
+import {loadConnectedBills,suggestConnectedBillPayment,readConfirmedBillPayments,confirmBillPayment,removeBillPaymentLink,dismissBillPayment,type ConfirmedBillPayment,type Payment} from '../application/connected-bills';
 import type {FinancialDataset} from '../domain';
 import {useEffect,useState,useRef,useCallback} from 'react';
 import {CreditCard,RefreshCw,Receipt,ShoppingBag,Settings} from 'lucide-react';
@@ -72,7 +72,7 @@ function ConnectedBills({controller,card,scope,online,financialData}:{controller
  const [links,setLinks]=useState<ConfirmedBillPayment[]>([]),[linkError,setLinkError]=useState('');
  useEffect(()=>{const read=()=>{try{setLinks(readConfirmedBillPayments(localStorage,scope));setLinkError('');}catch{setLinkError('Não foi possível abrir os vínculos locais de pagamento.');}};read();window.addEventListener('storage',read);window.addEventListener('atlas:card-payment-links-changed',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('atlas:card-payment-links-changed',read);};},[scope]);
  async function confirmPayment(payment:Payment,eventId:string){if(!financialData||!online||!window.confirm('Confirmar que este pagamento informado pelo banco corresponde ao lançamento existente? Nenhum saldo será alterado.'))return;try{const run=()=>{setLinks(confirmBillPayment(localStorage,scope,card.id,payment,card.bank,financialData,eventId));window.dispatchEvent(new Event('atlas:card-payment-links-changed'));};await confirmUnallocatedConnectedPayment(scope,eventId,run);}catch(e){setLinkError(e instanceof Error?e.message:'Vínculo não confirmado.');}}
- async function unlink(paymentId:string){if(!window.confirm('Remover apenas a conferência do pagamento, preservando todos os lançamentos?'))return;try{const run=()=>{setLinks(removeBillPaymentLink(localStorage,scope,card.id,paymentId));window.dispatchEvent(new Event('atlas:card-payment-links-changed'));};if(navigator.locks)await navigator.locks.request('atlas-card-payment-links:'+scope,run);else run();}catch(e){setLinkError(e instanceof Error?e.message:'Não foi possível remover.');}}
+ async function unlink(paymentId:string){if(!window.confirm('Remover apenas a conferência do pagamento, preservando todos os lançamentos?'))return;try{const run=()=>{dismissBillPayment(localStorage,scope,card.id,paymentId);setLinks(removeBillPaymentLink(localStorage,scope,card.id,paymentId));window.dispatchEvent(new Event('atlas:card-payment-links-changed'));};if(navigator.locks)await navigator.locks.request('atlas-card-payment-links:'+scope,run);else run();}catch(e){setLinkError(e instanceof Error?e.message:'Não foi possível remover.');}}
  const currentMonth=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit'}).format(new Date());
  const [billFilter,setBillFilter]=useState<'month'|'all'>('month');
  const [data,setData]=useState<Awaited<ReturnType<typeof loadConnectedBills>>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);

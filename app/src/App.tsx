@@ -1,4 +1,5 @@
 import {animateThemeChange,trackCardLight,useRecordHighlights} from './ui/motion';
+import {readConfirmedBillPayments,type ConfirmedBillPayment} from './application/connected-bills';
 import {pluggyMappingKey} from './application/pluggy-mapping-key';
 import {liabilityPosition} from './domain/liabilities';
 import {IntelligencePanel,InvoiceLinkDialog,useInvoiceRecords} from './ui/IntelligencePanel';
@@ -352,8 +353,12 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   const openCards=()=>{setModal(undefined);setPlanningEntry({section:'cards',backup:false});setPage('planning');};
   const invoiceRecords=useInvoiceRecords(userId,serverId??'local');
   const automation=useAutomation({ready:!loading&&!testMode&&classification.scope===classificationScope&&refundState.scope===classificationScope&&ownTransfers.scope===classificationScope&&fixedBills.scope===classificationScope,state:displayState,owner:userId,serverId:serverId??'local',today,records:invoiceRecords.records});
-  const invoiceStatuses=useMemo(()=>{const position=liabilityPosition(invoiceRecords.records,displayState,today);const result:Record<string,{paid:bigint;names:string[]}>=Object.create(null);
-   for(const r of invoiceRecords.records){if(r.kind!=='allocation'||position.invalid.includes(r.id))continue;const due=position.dues.find(d=>d.id===r.target&&d.kind==='card');if(!due)continue;const prev=result[r.eventId]??{paid:0n,names:[]};result[r.eventId]={paid:prev.paid+BigInt(r.amountCents),names:[...new Set([...prev.names,due.name+' · '+due.date])]};}return result;},[invoiceRecords.records,displayState,today]);
+  const [connectedLinks,setConnectedLinks]=useState<ConfirmedBillPayment[]>([]);
+  useEffect(()=>{const load=()=>{try{setConnectedLinks(readConfirmedBillPayments(localStorage,classificationScope));}catch{setConnectedLinks([]);}};load();window.addEventListener('storage',load);window.addEventListener('atlas:card-payment-links-changed',load);return()=>{window.removeEventListener('storage',load);window.removeEventListener('atlas:card-payment-links-changed',load);};},[classificationScope]);
+  const invoiceStatuses=useMemo(()=>{const position=liabilityPosition(invoiceRecords.records,displayState,today);const result:Record<string,{paid:bigint;names:string[];connected?:boolean}>=Object.create(null);
+   for(const r of invoiceRecords.records){if(r.kind!=='allocation'||position.invalid.includes(r.id))continue;const due=position.dues.find(d=>d.id===r.target&&d.kind==='card');if(!due)continue;const prev=result[r.eventId]??{paid:0n,names:[]};result[r.eventId]={paid:prev.paid+BigInt(r.amountCents),names:[...new Set([...prev.names,due.name+' · '+due.date])]};}
+   for(const link of connectedLinks)result[link.eventId]={paid:BigInt(link.amountCents),names:['cartão do banco'],connected:true};
+   return result;},[invoiceRecords.records,displayState,today,connectedLinks]);
   const intelligence=<IntelligencePanel records={invoiceRecords.records} state={displayState} owner={userId} server={serverId??'local'} today={today} onApply={applyKeywordCategories} onReview={()=>{setReviewExpenses(true);setPage('movements');}} onRefund={id=>setModal({type:'bank_refund',refundId:id})} onCards={openCards} onInvoice={eventId=>setModal({type:'invoice_link',eventId})}/>;
   const openTransaction = () => setModal({ type: 'transaction' });
 
