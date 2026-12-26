@@ -1,6 +1,6 @@
 import {assertIsoDate,type FinancialDataset} from '../domain';
 export type Payment={id:string;date:string;amountCents:bigint;valueType:string|null};
-export type ConnectedBill={id:string;dueDate:string;totalCents:bigint;closingDate:string|null;minimumCents:bigint|null;payments:Payment[]};
+export type ConnectedBill={id:string;dueDate:string;totalCents:bigint|null;closingDate:string|null;minimumCents:bigint|null;payments:Payment[]};
 const obj=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 function day(value:unknown){if(typeof value!=='string')return null;const d=value.slice(0,10);try{assertIsoDate(d);return d;}catch{return null;}}
 function cents(v:unknown){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>999999999.99)return null;const n=Math.round(v*100);return Number.isSafeInteger(n)&&Math.abs(v*100-n)<0.0001?BigInt(n):null;}
@@ -11,8 +11,10 @@ export function parseConnectedBills(payload:unknown){
  /* o cartão consultado já é em reais: moeda ausente não é outra moeda */
  const real=(code:unknown)=>code===undefined||code===null||code==='BRL';
  for(const item of body.results){const r=obj(item),id=r.id,dueDate=day(r.dueDate),totalCents=cents(r.totalAmount);
-  if(typeof id!=='string'||!id||seen.has(id)||!dueDate||totalCents===null||!real(r.totalAmountCurrencyCode)){
-   partial=true;refused.add(!dueDate?'sem data de vencimento':totalCents===null?'sem valor válido':!real(r.totalAmountCurrencyCode)?'em outra moeda':'sem identificação própria');continue;}
+  if(typeof id!=='string'||!id||seen.has(id)||!dueDate||!real(r.totalAmountCurrencyCode)){
+   partial=true;refused.add(!dueDate?'sem data de vencimento':!real(r.totalAmountCurrencyCode)?'em outra moeda':'sem identificação própria');continue;}
+  /* sem valor legível, a fatura continua na lista: o mês e os pagamentos ainda servem */
+  if(totalCents===null){partial=true;refused.add(r.totalAmount===undefined||r.totalAmount===null?'valor não enviado pelo banco':typeof r.totalAmount!=='number'?'valor em formato de texto':r.totalAmount<0?'valor negativo':'valor com casas a mais');}
   seen.add(id);const payments:Payment[]=[];const ids=new Set<string>();
   if(!Array.isArray(r.payments))partial=true;
   for(const item of Array.isArray(r.payments)?r.payments:[]){const p=obj(item),date=day(p.paymentDate),amountCents=cents(p.amount);

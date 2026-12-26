@@ -56,5 +56,7 @@ it('usa o "Pagamento recebido" do cartão quando não há fatura detalhada',()=>
 it('aceita fatura sem moeda informada e diz por que recusou as outras',()=>{
  const {totalAmountCurrencyCode:_,...semMoeda}=bill;
  expect(parseConnectedBills({totalPages:1,results:[semMoeda]}).bills).toHaveLength(1);
- expect(parseConnectedBills({totalPages:1,results:[{...bill,dueDate:null},{...bill,id:'b',totalAmount:-1}]}).refused).toEqual(['sem data de vencimento','sem valor válido']);
+ const lidas=parseConnectedBills({totalPages:1,results:[{...bill,dueDate:null},{...bill,id:'b',totalAmount:null}]});
+ expect(lidas.refused).toEqual(['sem data de vencimento','valor não enviado pelo banco']);
+ expect(lidas.bills).toMatchObject([{id:'b',totalCents:null}]);
 });
