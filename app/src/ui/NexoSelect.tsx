@@ -168,6 +168,8 @@ export function NexoSelect({variant='default', children, onKeyDown, onFocus, onC
       <span className="nexo-select-trigger-text">{selected?.label ?? 'Selecione'}</span><ChevronDown size={17} className="nexo-select-chevron"/>
     </span>
     {open && portal ? createPortal(<div ref={popup} popover="manual" className="nexo-select-popup" data-theme={theme} style={position}
+      /* dentro de uma janela, o toque passaria o foco a ela e a lista fecharia antes de escolher */
+      onMouseDown={e=>{if(!(e.target instanceof HTMLInputElement))e.preventDefault();}}
       onBlur={e=>{if(e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget) && e.relatedTarget!==native.current)close();}}>
       <div className="nexo-select-search"><Search size={18} aria-hidden="true"/><input ref={search} type="text" role="combobox" aria-label="Buscar opções" aria-expanded="true" aria-autocomplete="list" aria-controls={id+'-list'} aria-activedescendant={activeItem ? id+'-option-'+activeItem.index : undefined} placeholder={variant==='account'?'Buscar conta...':variant==='card'?'Buscar cartão...':variant==='category'?'Buscar categoria...':'Buscar opção...'} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={searchKeys} autoComplete="off" data-nexo-search="" inputMode={quiet?'none':'search'} onPointerDown={()=>setTyping(true)}/></div>
       <div className="nexo-select-options" id={id+'-list'} role="listbox" aria-label="Opções disponíveis">
