@@ -35,3 +35,7 @@
 - O cartão compacto da lamparina e a estrutura transparente atrás dele ficam fora das animações de página. Não use captura de dados privados como fundo da autenticação.
 
 - Título da aba do navegador: somente NEXO Bank, sem versão ou hash. Manter versão/commit dentro da interface, em metadados HTML e release.txt para atualização e verificação de publicação. Intensificar motion com feedback finito em navegação, listas, abas, detalhes, ícones, gráficos e elementos decorativos, respeitando movimento reduzido e sem modificar o carregamento ou a identidade visual.
+
+## Conversas longas (pedido do proprietário em 26/12/2026)
+
+Quando a conversa ficar longa a ponto de gastar tokens sem necessidade por causa do contexto acumulado (já houve resumo de contexto, muitas etapas ou imagens, ou mudou o assunto), avisar o proprietário em uma frase e gerar um arquivo TXT curto, para baixar ou copiar, com só o necessário para continuar em uma conversa nova: projetos, estado atual, forma de trabalhar e pendências. Sem segredos nem dados financeiros. Escrever em português simples.
