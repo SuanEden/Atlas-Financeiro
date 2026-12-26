@@ -15,8 +15,8 @@ test('shell e outbox de produção reabrem offline e permitem novos lançamentos
 
   await context.setOffline(true);
   // Verify the external opening asset is present in the active offline shell.
-  const art=await page.evaluate(async()=>{const url=new URL('opening-celeiro.svg',location.href);const response=await fetch(url);const blob=await response.blob();return {ok:response.ok,type:blob.type,size:blob.size};});
-  expect(art.ok).toBe(true);expect(art.type).toMatch(/^image\/svg/);expect(art.size).toBe(19665);
+  const art=await page.evaluate(async()=>{const url=new URL('opening-mark.svg',location.href);const response=await fetch(url);const blob=await response.blob();return {ok:response.ok,type:blob.type,size:blob.size};});
+  expect(art.ok).toBe(true);expect(art.type).toMatch(/^image\/svg/);expect(art.size).toBe(1854);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
   await expect(page.getByText('R$ 50,00').first()).toBeVisible();

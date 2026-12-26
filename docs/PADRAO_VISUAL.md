@@ -33,7 +33,7 @@ Desenhos de referência (valores inventados, não são cópia fiel do app final)
 - Apagar ou remover é vermelho e pede confirmação.
 
 ## Carregamentos
-- Abertura e lamparina continuam como estão.
+- Abertura: celeiro de José (Gênesis 41), grãos de ouro que viram o N, em tela cheia. Recargas: só o N iluminado. Substituem as barras e a lamparina a pedido do proprietário.
 - Carregamento de só uma parte: barras cinzas no lugar, resto utilizável.
 - Nunca mostrar zero ou valor falso enquanto carrega.
 - Falha: uma frase e "Tentar de novo".

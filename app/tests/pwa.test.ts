@@ -33,9 +33,9 @@ describe('PWA local', () => {
 });
 
 it('usa um único desenho animado no shell inicial e no React',()=>{
- const asset=readFileSync(new URL('../public/opening-celeiro.svg',import.meta.url),'utf8');
+ const asset=readFileSync(new URL('../public/opening-mark.svg',import.meta.url),'utf8');
  expect(asset).toContain('<svg');expect(asset).toContain('@keyframes');
  expect(asset).not.toMatch(/<script|href=|https?:\/\/(?!www\.w3\.org)/);
- expect(readFileSync(new URL('../index.html',import.meta.url),'utf8')).toContain('%BASE_URL%opening-celeiro.svg');
+ expect(readFileSync(new URL('../index.html',import.meta.url),'utf8')).toContain('%BASE_URL%opening-mark.svg');
  for(const name of ['AccessShell','OpeningScreen','WorkspaceLoading'])expect(readFileSync(new URL('../src/ui/'+name+'.tsx',import.meta.url),'utf8')).not.toContain('data:image/gif;base64');
 });
