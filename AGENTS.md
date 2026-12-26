@@ -39,3 +39,7 @@
 ## Conversas longas (pedido do proprietário em 26/12/2026)
 
 Quando a conversa ficar longa a ponto de gastar tokens sem necessidade por causa do contexto acumulado (já houve resumo de contexto, muitas etapas ou imagens, ou mudou o assunto), avisar o proprietário em uma frase e gerar um arquivo TXT curto, para baixar ou copiar, com só o necessário para continuar em uma conversa nova: projetos, estado atual, forma de trabalhar e pendências. Sem segredos nem dados financeiros. Escrever em português simples.
+
+## Padrão visual do celular (26/12/2026)
+
+Antes de mexer em telas, ler `docs/PADRAO_VISUAL.md` e `docs/PLANO_LAYOUT_CELULAR.md`.
