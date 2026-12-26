@@ -672,3 +672,22 @@
 /* Keep the isolated-test disclosure fully readable alongside the desktop sidebar. */
 @media(min-width:981px) {.test-environment-banner {padding-inline-start:274px}}
 @media(min-width:761px) and (max-width:980px) {.test-environment-banner {padding-inline-start:228px}}
+
+/* Topo no celular: versão embaixo do nome, sem cortar, e o sinal de nuvem ao lado. */
+.nx-cloud{display:none!important}
+@media(max-width:760px){
+  .app-shell[data-theme] .nx-cloud{display:grid!important;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;color:var(--accent)}
+  .app-shell[data-theme] .nx-cloud.is-offline{color:var(--muted)}
+  .app-shell[data-theme="light"] .nx-cloud{color:var(--ink)}
+  .app-shell .nx-cloud~.atlas-inline-sync,.app-shell .topbar:has(.nx-cloud) .atlas-inline-sync{display:none}
+  .app-shell[data-theme] .topbar .mobile-brand{flex:1;min-width:0}
+  .app-shell[data-theme] .topbar .brand-mark{width:44px;height:44px}
+  .app-shell[data-theme] .topbar .brand-share-trigger{align-items:center;min-height:46px}
+  .app-shell[data-theme] .topbar .brand-copy{padding-bottom:18px}
+  .app-shell[data-theme] .topbar .build-version{position:absolute;left:66px;top:50%;margin-top:2px;max-width:calc(100% - 190px);min-height:20px;padding:0;border:0;background:none;font-size:.75rem;line-height:20px;gap:5px}
+  .app-shell[data-theme] .topbar .build-version>span:first-child:not(:only-child){display:inline}
+  .app-shell[data-theme] .topbar .brand-commit{display:none}
+  .app-shell[data-theme] .topbar{justify-content:flex-end;gap:10px}
+  .app-shell[data-theme] .topbar .mobile-brand{margin-right:auto}
+}
+@media(prefers-reduced-motion:no-preference){.nx-cloud.is-busy svg{animation:atlas-ring 1.2s linear infinite}}
