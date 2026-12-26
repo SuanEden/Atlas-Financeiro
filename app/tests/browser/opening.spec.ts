@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('abertura exibe GIF da lamparina antes do carregamento e libera a interface ao concluir',async({page})=>{
+test('abertura exibe o celeiro animado antes do carregamento e libera a interface ao concluir',async({page})=>{
   let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/src/main.tsx',async route=>{await gate;await route.continue();});
   try{
@@ -20,11 +20,11 @@ test('abertura exibe GIF da lamparina antes do carregamento e libera a interface
     expect(await preview.evaluate(el=>el.querySelectorAll('button,input,a,[tabindex]').length)).toBe(0);
     expect(await preview.textContent()).not.toContain('R$');
     const image=opening.locator('.atlas-opening-art img');
-    await expect(image).toHaveAttribute('src',/\/opening-art\.gif$/);
+    await expect(image).toHaveAttribute('src',/\/opening-celeiro\.svg$/);
     await expect(image).toBeVisible();
-    expect((await image.boundingBox())!.width).toBeLessThanOrEqual(144);
+    expect((await image.boundingBox())!.width).toBeLessThanOrEqual(280);
     await expect(page.locator('.atlas-premium-card')).toHaveCount(0);
-    await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===960&&img.naturalHeight===600)).toBe(true);
+    await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===300&&img.naturalHeight===310)).toBe(true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(image).toBeHidden();
     await page.emulateMedia({reducedMotion:'no-preference'});
