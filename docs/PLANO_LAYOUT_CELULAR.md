@@ -1,6 +1,6 @@
 # Plano: novo layout do celular
 
-Iniciado em 26/12/2026. Segue `PADRAO_VISUAL.md`. Nenhuma tela foi alterada ainda. O computador não muda.
+Iniciado em 26/12/2026. Segue `PADRAO_VISUAL.md`. Etapas 0 a 2 feitas; abas e barra publicadas. O computador não muda.
 
 ## Etapas
 | Etapa | Entrega | Pronto quando |
@@ -19,7 +19,7 @@ Em cada etapa: imagem, aprovação, implementação, teste e, só com autorizaç
 ## Barra de baixo (aprovada em 26/12/2026)
 Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Mais" e ganham atalho no Início. Substitui a barra atual (Início, Extrato, Adicionar, Bancos ou Contas, Mais).
 
-**Etapa 2 feita (26/12/2026, não publicada):** barra Início, Gastos, +, Limites, Mais; atalhos "Minhas contas" e "Bancos" no Início. Limites abre Planejamento > Organização > Orçamentos (a tela própria é a etapa 4).
+**Etapa 2 feita e publicada (26/12/2026):** barra Início, Gastos, +, Limites, Mais; atalhos "Minhas contas" e "Bancos" no Início. Limites abre Planejamento > Organização > Orçamentos (a tela própria é a etapa 4).
 
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
@@ -55,7 +55,7 @@ Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem 
 ## Peças comuns (etapa 1; só as abas já estão nas telas)
 - `ui/category-style.ts`: cor e ícone por categoria. Fora das seis fixas: ícone de etiqueta e uma de seis cores extras escolhida pelo identificador (renomear não muda). Subcategoria herda da principal.
 - `ui/CommonPieces.tsx`: linha de categoria, rosca, botão salvar (normal, salvando, salvo, falta algo), barras de carregamento e "Tentar de novo".
-- `ui/tab-motion.tsx`: animação dos títulos das abas. **Já nas telas** (26/12/2026, a pedido): Planejamento, Investimentos, Categorias/Central de dados e Novo lançamento. Só no celular; não publicado.
+- `ui/tab-motion.tsx`: animação dos títulos das abas. **Já nas telas** (26/12/2026, a pedido): Planejamento, Investimentos, Categorias/Central de dados e Novo lançamento. Só no celular; publicado em 26/12/2026.
 - `DialogFrame` (`ui/Forms.tsx`): opção `dirty` pergunta antes de descartar. Nenhuma tela liga a opção ainda.
 
 ## Diferenças entre o desenho e o app
