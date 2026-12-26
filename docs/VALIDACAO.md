@@ -1,5 +1,11 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Layout celular: inventário e peças comuns (26/12/2026)
+- Testes unitários e build: passaram (unitários rodados antes da peça de abas; typecheck e build depois).
+- Navegador: 163 passaram, 7 pulados, com o Chromium do ambiente no lugar do Edge (execução iniciada antes da peça de abas, que nenhuma tela usa).
+- PWA offline: 3 passaram, já com a peça de abas.
+- Janela com `dirty`: conferida por roteiro temporário (Esc, fechar, voltar e descartar); sem teste permanente e sem aparelho Android real.
+
 ## Recuperação JSON I3 neste ambiente — 28/10/2026
 
 `npm run test -- --maxWorkers=2`: **269 aprovados, 1 ignorado, 20 arquivos**; `npm run build` incluindo typecheck: aprovado. O ignorado continua sendo o manifesto privado original ausente. São 17 casos unitários adicionais (16 de recuperação/arquivo e um de controle de acesso) em relação à base de 252. Configurações e dependências do projeto preservadas. Rodada anterior concorrente teve SIGKILL de worker e não foi aprovada; a rodada final acima concluiu sem erro.
