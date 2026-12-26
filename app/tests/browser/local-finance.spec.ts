@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {openItem,closeItem} from './phone-lists';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -55,10 +56,12 @@ test('conta, categoria, despesa, correção e backup sobrevivem à recarga', asy
 
   await navigate(page, testInfo, 'Movimentações');
   await expect(page.getByText('Compra de teste').first()).toBeVisible();
+  await openItem(page,testInfo,'Compra de teste');
   await page.getByRole('button', { name: 'Editar' }).click();
   await page.getByLabel('Valor em reais').fill('20,00');
   await page.getByRole('button', { name: 'Salvar correção' }).click();
   const correctedPurchase = page.locator('.history-row').filter({ has: page.locator('.movement-main strong').getByText('Compra de teste', { exact: true }) });
+  await openItem(page,testInfo,'Compra de teste');
   await expect(correctedPurchase).toHaveCount(1);
   await expect(correctedPurchase.locator('.movement-amount')).toContainText('R$ 20,00');
   await expect(correctedPurchase.getByText('Estorno: Compra de teste')).toBeHidden();
@@ -73,6 +76,7 @@ test('conta, categoria, despesa, correção e backup sobrevivem à recarga', asy
   await expect(historyButton).toHaveAttribute('aria-expanded', 'true');
   await expect(correctedPurchase.getByText('Estorno: Compra de teste')).toBeVisible();
   await expect(correctedPurchase.locator('.movement-history li')).toHaveCount(2);
+  await closeItem(page,testInfo);
 
   await navigate(page, testInfo, 'Início');
   await expect(page.getByText('R$ 30,00').first()).toBeVisible();
@@ -104,7 +108,7 @@ test('transferência para reserva mantém o total entre contas', async ({ page }
   await accountDialog.getByPlaceholder('R$ 0,00').fill('0,00');
   await accountDialog.getByRole('button', { name: 'Criar conta' }).click();
 
-  await page.getByRole('button', { name: 'Transferir ou separar reserva' }).click();
+  await page.getByRole('button', { name: /Transferir ou (separar reserva|guardar)/ }).click();
   const transactionDialog = page.getByRole('dialog');
   await transactionDialog.getByRole('button', { name: 'Transferência' }).click();
   await transactionDialog.getByLabel('Valor em reais').fill('10,00');
@@ -128,9 +132,11 @@ test('conta e categoria sem dependências podem ser editadas e excluídas com co
 
   await navigate(page,testInfo,'Contas');
   const card=page.locator('.account-card').filter({hasText:'Conta antiga'});
+  await openItem(page,testInfo,'Conta antiga');
   await card.getByRole('button',{name:'Editar'}).click();
   await page.getByRole('dialog').getByLabel('Nome').fill('Conta renomeada');
   await page.getByRole('dialog').getByRole('button',{name:'Salvar alterações'}).click();
+  await openItem(page,testInfo,'Conta renomeada');
   await expect(page.locator('.account-card')).toContainText('Conta renomeada');
   await page.locator('.account-card').getByRole('button',{name:'Excluir'}).click();
   await expect(page.getByRole('dialog')).toContainText('Conta renomeada');
@@ -171,15 +177,20 @@ test('reclassificação local preserva valor e não cria estorno',async({page},t
  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
  await navigate(page,testInfo,'Movimentações');
  const row=page.locator('.history-row').filter({has:page.getByText('Despesa reclassificável',{exact:true})});
+ await openItem(page,testInfo,'Despesa reclassificável');
  await row.getByRole('button',{name:'Alterar categoria'}).click();
  await dialog.getByRole('combobox').selectOption({label:'Categoria de revisão'});
  await dialog.getByRole('button',{name:'Salvar classificação'}).click();
  await expect(dialog).toHaveCount(0);
+ await openItem(page,testInfo,'Despesa reclassificável');
  await expect(row).toContainText('Categoria de revisão');
  await expect(row.locator('.movement-amount')).toContainText('R$ 20,00');
  await expect(row.getByRole('button',{name:/Histórico de alterações/})).toHaveCount(0);
+ await closeItem(page,testInfo);
  await page.reload();await navigate(page,testInfo,'Movimentações');
+ await openItem(page,testInfo,'Despesa reclassificável');
  await expect(row).toContainText('Categoria de revisão');
+ await closeItem(page,testInfo);
  await navigate(page,testInfo,'Início');
  await expect(page.getByText('R$ 80,00').first()).toBeVisible();
 });

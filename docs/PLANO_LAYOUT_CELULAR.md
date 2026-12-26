@@ -25,6 +25,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Regra dos saldos (aprovada em 26/12/2026):** "Você tem hoje" soma contas disponíveis; "Guardado", reservadas; restritas fora; sem saldo conferido, sem número. Início já mostra os dois e "Guardar dinheiro" (abre transferência); publicado na v1.0.28.
 
+**Etapa 5, primeira entrega (26/12/2026, desenho aprovado, ainda não publicada):** Gastos e Contas no celular (`ui/PhoneLists.tsx`). Tocar no item abre a janela com as mesmas ações de antes. Contas ganhou as abas Disponível/Guardado (e Restrito, se houver). O computador não muda. Faltam as demais telas.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 

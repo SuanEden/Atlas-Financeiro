@@ -1,4 +1,7 @@
-import {MobileHome,usePhone} from './MobileHome';
+import {MobileHome,usePhone,homeBalances} from './MobileHome';
+import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon} from './PhoneLists';
+import {TabMark as SegmentMark} from './tab-motion';
+import {SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
 import {SpendingAlert} from './SpendingAlert';
 import {MonthReport} from './MonthReport';
@@ -18,6 +21,7 @@ import { NexoSelect } from './NexoSelect';
 import {FinancialSearch} from './FinancialSearch';
 import {SmartPeriodPicker} from './SmartPeriodPicker';
 import {dateInPeriod,periodLabel,presetPeriod} from './smart-period';
+import {financialMonthPeriod} from './financial-view';
 import type {DatePeriod} from '../domain';
 import {PersonalPlanning,type PersonalPlanningTab} from '../planning/PersonalPlanning';
 import {PlanningRegistrySummary} from '../planning/PlanningRegistrySummary';
@@ -57,6 +61,7 @@ import {
   Trash2,
   RefreshCcw,
   ShieldCheck,
+  PiggyBank,
   WalletCards,
   LayoutDashboard,
   Target,
@@ -66,7 +71,7 @@ import {
   Search,
   RotateCcw,
 } from 'lucide-react';
-import {useEffect,useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import {Fragment,useEffect,useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
@@ -286,9 +291,13 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
   const [accountFilter,setAccountFilter]=useState('all');
   const [reviewOpen,setReviewOpen]=useState(initialReview);
   const [groupFilter,setGroupFilter]=useState<string[]|undefined>();
+  const phone=usePhone();
+  const [month,setMonth]=useState(today.slice(0,7));
+  const [filtersOpen,setFiltersOpen]=useState(false);
+  const [openId,setOpenId]=useState<string>();
   const hasFilters=movementPeriod!==null||statusFilter!=='all'||categoryFilter!=='all'||accountFilter!=='all'||query!==''||!!groupFilter;
   function clearFilters(){
-    setMovementPeriod(null);setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPagination({key:'',page:1});
+    setMovementPeriod(null);setStatusFilter('all');setCategoryFilter('all');setAccountFilter('all');setQuery('');setGroupFilter(undefined);setPagination({key:'',page:1});setMonth(today.slice(0,7));
   }
   const queue=useMemo(()=>classificationQueue(state),[state]);
   const pendingCount=queue.reduce((sum,g)=>sum+g.items.length,0);
@@ -334,6 +343,8 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
     visibleGroups.set(parent.current.id, entry);
   }
   const visibleRows = [...visibleGroups.values()];
+  /* no celular a lista é separada por dia, do mais novo para o mais antigo */
+  if(phone)visibleRows.sort((a,b)=>b.group.current.competenceDate.localeCompare(a.group.current.competenceDate));
   const refundedCentsByPurchase = new Map<string, bigint>();
   for (const [refundId, purchase] of refunds) {
     const credit = groupsById.get(refundId)?.current;
@@ -342,52 +353,99 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
   const totalPages=Math.max(1,Math.ceil(visibleRows.length/pageSize));
   const currentPage=Math.min(requestedPage,totalPages),pageStart=(currentPage-1)*pageSize;
   function goToPage(page:number){setPagination({key:filterKey,page});document.getElementById('movement-results')?.scrollIntoView({block:'start'});}
-  return (
-    <div className="page-content">
-      <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
-      {intelligence}
-      <div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>
-      {refundError?<p role="alert">{refundError}</p>:null}{classificationError?<p role="alert">{classificationError}</p>:null}{onReclassify?<details className="flow-section"><summary>Classificações locais · {classificationCount}</summary><p className="form-note">Alterações de categoria ficam neste navegador e não integram a cópia financeira principal. Exporte uma cópia própria antes de limpar dados ou trocar de dispositivo. A importação exige o mesmo perfil e os lançamentos originais, e recusa conflitos.</p><button type="button" className="button button--secondary" disabled={!classificationCount||!!classificationError} onClick={onExportClassification}>Exportar classificações</button><label>Importar cópia de classificações<input type="file" accept=".json,application/json" disabled={!!classificationError} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&onImportClassification)void onImportClassification(file);}}/></label></details>:null}<section className="flow-section classification-review" aria-labelledby="classification-title">
+  const errors=<>{refundError?<p role="alert">{refundError}</p>:null}{classificationError?<p role="alert">{classificationError}</p>:null}</>;
+  const localStatus=<div className="local-status"><span><ShieldCheck size={17} />{state.outbox.length} {state.outbox.length === 1 ? 'operação local pendente' : 'operações locais pendentes'}</span><small>{integration?'Confira o envio e eventuais conflitos no painel de sincronização.':'Sincronização remota ainda não disponível.'}</small></div>;
+  const classificationBox=onReclassify?<details className="flow-section"><summary>Classificações locais · {classificationCount}</summary><p className="form-note">Alterações de categoria ficam neste navegador e não integram a cópia financeira principal. Exporte uma cópia própria antes de limpar dados ou trocar de dispositivo. A importação exige o mesmo perfil e os lançamentos originais, e recusa conflitos.</p><button type="button" className="button button--secondary" disabled={!classificationCount||!!classificationError} onClick={onExportClassification}>Exportar classificações</button><label>Importar cópia de classificações<input type="file" accept=".json,application/json" disabled={!!classificationError} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&onImportClassification)void onImportClassification(file);}}/></label></details>:null;
+  const review=<section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
         {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>
         {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');}}>Conferir grupo</button>{onReclassify&&group.items.length<=200?<button type="button" className="text-button" onClick={()=>onReclassify(group.items.map(e=>e.id))}>Classificar grupo</button>:null}</article>)}</div>}
         <button type="button" className="button button--secondary" disabled={!queue.length} onClick={()=>{const report=JSON.stringify({titulo:'Revisão de categorias — NEXO Bank',grupos:queue.map(g=>({descricao:g.description,quantidade:g.items.length,sugestao:g.suggestedCategoryId?state.categories.find(c=>c.id===g.suggestedCategoryId)?.name??null:null,divergente:g.ambiguous}))},null,2);const url=URL.createObjectURL(new Blob([report],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='nexo-revisao-financeira.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Exportar revisão para gestor financeiro</button><p className="form-note">A exportação contém descrições e sugestões, sem valores, contas ou identificadores bancários. Confira antes de compartilhar. Não há envio automático.</p><p className="form-note">Use Alterar categoria ou Classificar grupo para mudar somente a classificação local. Os registros financeiros originais e o histórico de caixa são preservados. Estas alterações ainda não sincronizam; use Exportar classificações para a cópia própria.</p></>:null}
-      </section>
-      <section className="movement-filters movement-filters--premium" aria-labelledby="movement-filters-title">
-        <header className="movement-filter-header">
-          <h2 id="movement-filters-title">Encontrar movimentações</h2>
-          <p>Pesquise e refine seus lançamentos financeiros.</p>
-        </header>
-        <label className="movement-search">
+      </section>;
+  const search=<label className="movement-search">
           <span className="sr-only">Buscar</span>
-          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Descrição, conta ou categoria..." /></span>
-        </label>
-        <div className="movement-filter-controls">
+          <span className="movement-search-field"><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phone?'Buscar gasto':'Descrição, conta ou categoria...'} /></span>
+        </label>;
+  const controls=<div className="movement-filter-controls">
         <SmartPeriodPicker today={today} label="Período das movimentações" value={movementPeriod} onChange={setMovementPeriod} onAll={()=>setMovementPeriod(null)}/>
         <label>Status<NexoSelect variant="filter" aria-label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">Ativos (padrão)</option><option value="history-all">Todos, inclusive cancelados</option><option value="realized">Realizados</option><option value="pending">Obrigações pendentes</option><option value="planned">Previstos</option><option value="recurring">Regras recorrentes</option><option value="cancelled">Cancelados</option><option value="superseded">Versões substituídas</option></NexoSelect></label>
         <label>Categoria<NexoSelect variant="category" aria-label="Filtrar por categoria" value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setGroupFilter(undefined);}}><option value="all">Todas</option><option value="uncategorized">Despesas sem categoria</option><option value="categorized">Classificados</option>{state.categories.map(c=><option data-nexo-kind={c.kind} key={c.id} value={'category:'+c.id}>{c.name}</option>)}</NexoSelect></label>
         <label>Conta<NexoSelect variant="account" aria-label="Filtrar por conta" value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="all">Todas</option>{state.accounts.map(a=><option data-nexo-kind={a.kind} key={a.id} value={a.id}>{a.name}</option>)}</NexoSelect></label>
           <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
-        </div>
-      </section>
-      {statusFilter==='all'&&cancelledCount>0?<div className="section-heading"><p className="form-note">{cancelledCount} lançamento(s) estornado(s) ou cancelado(s) oculto(s). O histórico permanece preservado.</p><button type="button" className="button button--secondary" onClick={()=>{clearFilters();setStatusFilter('cancelled');}}>Ver estornados e cancelados</button></div>:null}
-      {groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null}
-      {groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." /> : (
-        <><p id="movement-results" className="form-note" aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,visibleRows.length)+' de '+visibleRows.length+' movimentações'}</p><div className="history-list">{visibleRows.slice(pageStart,pageStart+pageSize).map(({group: { current: event, history, cancelled }, credits}) => (
-          <MovementHistoryArticle
+        </div>;
+  const cancelledNotice=statusFilter==='all'&&cancelledCount>0?<div className="section-heading"><p className="form-note">{cancelledCount} lançamento(s) estornado(s) ou cancelado(s) oculto(s). O histórico permanece preservado.</p><button type="button" className="button button--secondary" onClick={()=>{clearFilters();setStatusFilter('cancelled');}}>Ver estornados e cancelados</button></div>:null;
+  const groupNotice=groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null;
+  const emptyState=groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." />:null;
+  const pageRows=visibleRows.slice(pageStart,pageStart+pageSize);
+  const counter=<p id="movement-results" className={'form-note'+(totalPages>1?' is-paged':'')} aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,visibleRows.length)+' de '+visibleRows.length+' movimentações'}</p>;
+  const paging=totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null;
+  const article=({group:{current:event,history,cancelled},credits}:typeof visibleRows[number],close?:()=>void)=>{
+    const after=<T,>(action:(value:T)=>void)=>(value:T)=>{close?.();action(value);};
+    return <MovementHistoryArticle
             key={event.id}
             event={event}
             history={history}
             cancelled={cancelled}
             editable={!cancelled && activeIds.has(event.id) && event.status !== 'cancelled' && event.kind !== 'adjustment' && event.reversesEventId === undefined}
             state={state}
-            onEdit={onEdit}
-            onReverse={onReverse}
-            refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})} {...(onUndoTransfer?{onUndoTransfer}:{})} {...(onUndoBill?{onUndoBill}:{})}
-            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]}
-          />
-        ))}</div>{totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null}</>
-      )}
+            onEdit={after(onEdit)}
+            onReverse={after(onReverse)}
+            refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund:after(onBankRefund)}:{})} {...(onUnlinkRefund?{onUnlinkRefund:after(onUnlinkRefund)}:{})} {...(onUndoTransfer?{onUndoTransfer:after(onUndoTransfer)}:{})} {...(onUndoBill?{onUndoBill:after(onUndoBill)}:{})}
+            {...(onReclassify?{onReclassify:after(onReclassify)}:{})} {...(onInvoice?{onInvoice:after(onInvoice)}:{})} invoiceStatus={invoiceStatuses[event.id]}
+          />;
+  };
+  if(phone){
+    const months=[...new Set([today.slice(0,7),...groups.map(g=>g.current.competenceDate.slice(0,7))])].sort().reverse();
+    const monthName=(value:string)=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z'));
+    const spentOn=(date:string)=>visibleRows.reduce((sum,{group:{current:e,cancelled}})=>e.competenceDate===date&&e.kind==='expense'&&e.status==='confirmed'&&!cancelled?sum+e.amountCents-(refundedCentsByPurchase.get(e.id)??0n):sum,0n);
+    const open=openId?visibleRows.find(row=>row.group.current.id===openId):undefined;
+    return <div className="page-content nx-phone">
+      <h1 className="sr-only">Movimentações</h1>
+      <MonthHero state={state} month={month} today={today} picker={<NexoSelect aria-label="Mês do resumo" value={month} onChange={e=>{const value=e.target.value;setMonth(value);setMovementPeriod(financialMonthPeriod(value+'-01'));}}>{months.map(value=><option key={value} value={value}>{monthName(value)}</option>)}</NexoSelect>}/>
+      {errors}
+      <div className="nx-find">{search}<button type="button" className="button button--secondary" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={18} aria-hidden="true"/>Filtros</button></div>
+      {filtersOpen?<section className="movement-filters movement-filters--premium nx-reveal" aria-label="Filtros">{controls}</section>:hasFilters?<button type="button" className="text-button" onClick={clearFilters}>Limpar filtros</button>:null}
+      {pendingCount||reviewOpen?<button type="button" className="nx-notice" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}><span><CategoryActionIcon size={20} aria-hidden="true"/><b>{pendingCount} {pendingCount===1?'gasto':'gastos'} sem categoria</b></span><b>{reviewOpen?'Fechar':'Arrumar'}</b></button>:null}
+      {reviewOpen?<div className="nx-reveal">{review}</div>:null}
+      {groupNotice}
+      {emptyState??<>{counter}{pageRows.map((row,index)=>{
+        const {current:event,cancelled}=row.group,date=event.competenceDate,look=movementLook(state,event);
+        const newDay=index===0||pageRows[index-1]!.group.current.competenceDate!==date;
+        const returned=refundedCentsByPurchase.get(event.id)??0n;
+        const status=returned>0n?(returned===event.amountCents?'Estornada':'Estornada em parte'):eventStatusLabel(event,state.categories.find(c=>c.id===event.categoryId));
+        const spent=newDay?spentOn(date):0n;
+        return <Fragment key={event.id}>
+          {newDay?<h2 className="nx-day"><span>{date===today?'Hoje · ':''}{formatFinancialDate(date)}</span>{spent>0n?<span>− {formatBRL(spent)}</span>:null}</h2>:null}
+          <PhoneRow id={event.id} icon={look.icon} color={look.color} title={event.source==='opening_balance'?'Saldo inicial':event.description} subtitle={[event.source==='opening_balance'?accountById.get(event.accountId??'')?.name??look.label:look.label,
+              event.ownTransfer||event.fixedBill?eventLabel(event):'',status==='Realizado'?'':status,
+              invoiceStatuses[event.id]&&returned===0n?'Fatura vinculada':'',
+              returned===0n&&!cancelled&&!event.ownTransfer&&looksLikeBankRefund(event)?'Possível estorno':''].filter(Boolean).join(' · ')} value={(eventAmountSign(event)+' '+formatBRL(event.amountCents)).trim()} income={event.kind==='income'} onClick={()=>setOpenId(event.id)}/>
+        </Fragment>;
+      })}{paging}</>}
+      {cancelledNotice}
+      {intelligence}
+      {classificationBox}
+      {localStatus}
+      {open?<Sheet title="Detalhes" onClose={()=>setOpenId(undefined)}>{article(open,()=>setOpenId(undefined))}</Sheet>:null}
+    </div>;
+  }
+  return (
+    <div className="page-content">
+      <PageHeading title="Movimentações" subtitle="Lançamentos atuais, com correções e estornos preservados dentro de cada histórico." action={<button className="button button--primary" onClick={onAdd} disabled={state.accounts.length === 0}><Plus size={18} />Novo lançamento</button>} />
+      {intelligence}
+      {localStatus}
+      {errors}{classificationBox}{review}
+      <section className="movement-filters movement-filters--premium" aria-labelledby="movement-filters-title">
+        <header className="movement-filter-header">
+          <h2 id="movement-filters-title">Encontrar movimentações</h2>
+          <p>Pesquise e refine seus lançamentos financeiros.</p>
+        </header>
+        {search}
+        {controls}
+      </section>
+      {cancelledNotice}
+      {groupNotice}
+      {emptyState??<>{counter}<div className="history-list">{pageRows.map(row=>article(row))}</div>{paging}</>}
     </div>
   );
 }
@@ -465,18 +523,13 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   const viewContent=useRef<HTMLDivElement>(null);
   useTabSlide(()=>viewContent.current,investmentTab==='planning'?1:0);
-  return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
-    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
-    {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}><TabMark/>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
-    <div {...(investmentsOnly?{id:'investment-content',role:'tabpanel','aria-labelledby':'investment-tab-'+investmentTab}:{})} ref={viewContent} className="nexo-view-content">
-    {investmentsOnly&&investmentTab==='planning'&&ownerId&&today?<PersonalPlanning ownerId={ownerId} serverId={serverId??'local'} accounts={state.accounts} categories={state.categories} ledger={state} section="investments" {...(planningCloud?{cloud:planningCloud}:{})}/>:<>
-    {importPanel}
-    {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
-    {removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} conta(s) excluída(s) da lista neste dispositivo</summary><p className="form-note">Histórico preservado. As contas continuam arquivadas na nuvem; esta preferência não sincroniza.</p><button type="button" className="button button--secondary" disabled={!!removalError} onClick={()=>{if(window.confirm('Voltar a mostrar todas as contas excluídas da lista neste dispositivo, sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}
-    {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
-    {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
-    {archivedCount>0?<div className="nexo-archive-toolbar"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><div className="nexo-archive-actions"><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div></div>:null}
-    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>{
+  const phone=usePhone()&&!investmentsOnly&&!!today;
+  const [availability,setAvailability]=useState<'free'|'reserved'|'restricted'>('free');
+  const [openId,setOpenId]=useState<string>();
+  const phoneList=useRef<HTMLDivElement>(null);
+  const segments=([{id:'free',label:'Disponível',Icon:WalletCards},{id:'reserved',label:'Guardado',Icon:PiggyBank},{id:'restricted',label:'Restrito',Icon:ShieldCheck}] as const).filter(t=>t.id!=='restricted'||allAccounts.some(a=>a.availability==='restricted'));
+  useTabSlide(()=>phoneList.current,segments.findIndex(t=>t.id===availability));
+  const card=(account:LocalFinancialState['accounts'][number],close?:()=>void)=>{
       const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
       const opening=getAccountReconciliation(state,account.id),confirmed=opening?.certainty==='confirmed',estimated=opening?.certainty==='estimated',openingAmount=opening?.balanceCents??0n;
       return <article data-nexo-record={account.id} className={'account-card'+(archived?' account-card--archived':'')} key={account.id}>
@@ -484,14 +537,62 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
         <h2>{account.name}</h2><p>{accountKindLabels[account.kind]}</p>
         <strong>{confirmed?<AnimatedMetric value={calculateAccountBalance(state,account.id)}/>:estimated?`Estimado: ${formatBRL(openingAmount)}`:'A conciliar'}</strong>
         <p>{confirmed?`Saldo confirmado em ${formatFinancialDate(opening?.referenceDate??'0001-01-01')}`:estimated?'Saldo informado como estimativa':'Saldo inicial ainda não informado'}</p>
-        {!archived&&!confirmed?<button className="text-button" onClick={()=>onReconcile(account)}>{estimated?'Confirmar saldo':'Conciliar saldo'}</button>:null}
+        {!archived&&!confirmed?<button className="text-button" onClick={()=>{close?.();onReconcile(account);}}>{estimated?'Confirmar saldo':'Conciliar saldo'}</button>:null}
         <div className="entity-card-actions">
-          <button type="button" className="entity-action" disabled={!canManage||archived} title={archived?'Reative a conta para editar':'Editar conta'} onClick={()=>onEdit?.(account)}><Pencil size={15}/>Editar</button>
-          {archived?<><button type="button" className="entity-action" disabled={!canManage} onClick={()=>onRestore?.(account)}><RefreshCcw size={15}/>Reativar</button>{onRemoveArchived?<button type="button" className="entity-action entity-action--danger" disabled={!!removalError} onClick={()=>onRemoveArchived([account.id])}><Trash2 size={15}/>Excluir da lista</button>:null}</>
-            :<button type="button" className="entity-action entity-action--danger" disabled={!canManage} title={integration?'Arquivar conta e preservar histórico':'Excluir conta sem lançamentos'} onClick={()=>onDelete?.(account)}><Trash2 size={15}/>{integration?'Arquivar':'Excluir'}</button>}
+          <button type="button" className="entity-action" disabled={!canManage||archived} title={archived?'Reative a conta para editar':'Editar conta'} onClick={()=>{close?.();onEdit?.(account);}}><Pencil size={15}/>Editar</button>
+          {archived?<><button type="button" className="entity-action" disabled={!canManage} onClick={()=>{close?.();onRestore?.(account);}}><RefreshCcw size={15}/>Reativar</button>{onRemoveArchived?<button type="button" className="entity-action entity-action--danger" disabled={!!removalError} onClick={()=>{close?.();onRemoveArchived([account.id]);}}><Trash2 size={15}/>Excluir da lista</button>:null}</>
+            :<button type="button" className="entity-action entity-action--danger" disabled={!canManage} title={integration?'Arquivar conta e preservar histórico':'Excluir conta sem lançamentos'} onClick={()=>{close?.();onDelete?.(account);}}><Trash2 size={15}/>{integration?'Arquivar':'Excluir'}</button>}
         </div>
       </article>;
-    })}</div>}
+  };
+  const extras=<>    {importPanel}
+    {removalError?<p role="alert" className="form-error">{removalError}</p>:null}
+    {removedCount>0&&onUndoRemoval?<details className="flow-section"><summary>{removedCount} conta(s) excluída(s) da lista neste dispositivo</summary><p className="form-note">Histórico preservado. As contas continuam arquivadas na nuvem; esta preferência não sincroniza.</p><button type="button" className="button button--secondary" disabled={!!removalError} onClick={()=>{if(window.confirm('Voltar a mostrar todas as contas excluídas da lista neste dispositivo, sem reativá-las?'))onUndoRemoval();}}>Restaurar lista de arquivadas</button></details>:null}
+  </>;
+  const archive=archivedCount>0?<div className="nexo-archive-toolbar"><p className="form-note">Contas arquivadas preservam o histórico financeiro.</p><div className="nexo-archive-actions"><button type="button" className="button button--secondary" aria-pressed={showArchived} onClick={()=>setShowArchived(x=>!x)}>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas ('+archivedCount+')'}</button>{showArchived&&onRemoveArchived?<button type="button" className="button button--danger" disabled={!!removalError} onClick={()=>onRemoveArchived(archivedAccounts.map(a=>a.id))}>Excluir arquivadas da lista</button>:null}</div></div>:null;
+  if(phone){
+    const {free,reserved}=homeBalances(state,today!);
+    const shown=accounts.filter(a=>a.availability===availability);
+    const open=openId?accounts.find(a=>a.id===openId):undefined;
+    const part=(cents:bigint|undefined)=>cents!==undefined&&cents>0n?cents:0n;
+    const total=part(free.cents)+part(reserved.cents);
+    const canTransfer=state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],row.userId,'account',row.id)).length>1;
+    return <div className="page-content nx-phone">
+      <h1 className="sr-only">Contas</h1>
+      <section className="nx-hero" aria-label="Resumo das contas">
+        <div className="nx-hero-top"><span>Você tem hoje</span></div>
+        {free.count>0&&free.cents!==undefined?<strong><AnimatedMetric value={free.cents}/></strong>:<strong className="is-pending">{free.count?'Falta conferir o saldo':'Sem conta disponível'}</strong>}
+        <p>Guardado <b>{reserved.cents===undefined?'Falta conferir':formatBRL(reserved.cents)}</b></p>
+        {total>0n?<div className="nx-split" aria-hidden="true">{part(free.cents)>0n?<span style={{flexGrow:Number(part(free.cents)*1000n/total)}}/>:null}{part(reserved.cents)>0n?<span style={{flexGrow:Number(part(reserved.cents)*1000n/total),background:'var(--nexo-cat-transporte)'}}/>:null}</div>:null}
+      </section>
+      {accounts.length?<div className="nx-seg" role="tablist" aria-label="Tipos de saldo"><SegmentMark/>{segments.map(({id,label,Icon})=><button key={id} type="button" role="tab" aria-selected={availability===id} onClick={()=>setAvailability(id)}><Icon size={19} aria-hidden="true"/>{label}</button>)}</div>:null}
+      <div className="nx-slide-host"><div ref={phoneList} className="nx-phone">
+        {accounts.length===0?<p className="compact-empty">Crie sua primeira conta para acompanhar seu dinheiro.</p>
+          :shown.length===0?<p className="compact-empty">{availability==='reserved'?'Nada guardado em conta separada ainda.':'Nenhuma conta aqui.'}</p>
+          :shown.map(account=>{
+            const archived=!isEntitySelectable(state.entityLifecycles??[],account.userId,'account',account.id);
+            const opening=getAccountReconciliation(state,account.id);
+            const note=archived?'Arquivada':opening?.certainty==='confirmed'?'Conferida em '+formatFinancialDate(opening.referenceDate):opening?.certainty==='estimated'?'Saldo estimado · falta conferir':'Falta conferir o saldo';
+            return <PhoneRow key={account.id} id={account.id} icon={accountIcon(account.kind)} color={availability==='reserved'?'var(--nexo-cat-transporte)':'var(--accent)'} title={account.name} subtitle={note} value={accountBalanceLabel(state,account.id)} onClick={()=>setOpenId(account.id)}/>;
+          })}
+      </div></div>
+      {canTransfer?<button type="button" className="button button--secondary nx-wide" onClick={onTransfer}><ArrowLeftRight size={18} aria-hidden="true"/>Transferir ou guardar</button>:null}
+      <button type="button" className="button button--primary nx-wide" onClick={onAdd}><Plus size={18} aria-hidden="true"/>Nova conta</button>
+      {archive}
+      {extras}
+      {open?<Sheet title={open.name} onClose={()=>setOpenId(undefined)}>{card(open,()=>setOpenId(undefined))}</Sheet>:null}
+    </div>;
+  }
+  return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
+    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+    {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}><TabMark/>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
+    <div {...(investmentsOnly?{id:'investment-content',role:'tabpanel','aria-labelledby':'investment-tab-'+investmentTab}:{})} ref={viewContent} className="nexo-view-content">
+    {investmentsOnly&&investmentTab==='planning'&&ownerId&&today?<PersonalPlanning ownerId={ownerId} serverId={serverId??'local'} accounts={state.accounts} categories={state.categories} ledger={state} section="investments" {...(planningCloud?{cloud:planningCloud}:{})}/>:<>
+    {extras}
+    {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
+    {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
+    {archive}
+    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>card(account))}</div>}
     {state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],row.userId,'account',row.id)).length>1?<button className="button button--secondary reserve-action" onClick={onTransfer}><ArrowLeftRight size={18}/>Transferir ou separar reserva</button>:null}
     </>}
     </div>

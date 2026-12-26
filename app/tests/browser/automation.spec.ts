@@ -52,6 +52,7 @@ test('Pix entre contas próprias não vira gasto nem receita e pode ser desfeito
   await expect(page.getByText('Entre suas contas').first()).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('transferencia.png'),fullPage:true});
   if(process.env.SHOT){await page.getByText('Entre suas contas').first().evaluate(el=>el.closest('article')!.scrollIntoView({block:'start'}));await page.evaluate(()=>window.scrollBy(0,-90));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});};
+  if(testInfo.project.name==='mobile-edge')await page.locator('.nx-item',{hasText:'Entre suas contas'}).first().click();
   await page.getByRole('button',{name:'Não é transferência'}).first().click();
   await expect(page.getByRole('button',{name:'Não é transferência'})).toHaveCount(0);
 });
@@ -84,6 +85,7 @@ test('pagamento com o nome da conta fixa dá baixa nela e pode ser desfeito',asy
   await nav().getByRole('button',{name:/Movimentações|Gastos/}).click();
   await expect(page.getByText('Conta fixa paga').first()).toBeVisible();
   if(process.env.SHOT){await page.getByText('Conta fixa paga').first().evaluate(el=>el.closest('article')!.scrollIntoView({block:'start'}));await page.evaluate(()=>window.scrollBy(0,-90));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
+  if(testInfo.project.name==='mobile-edge')await page.locator('.nx-item',{hasText:'Conta fixa paga'}).first().click();
   await page.getByRole('button',{name:'Não é essa conta'}).click();
   await expect(page.getByRole('button',{name:'Não é essa conta'})).toHaveCount(0);
 });

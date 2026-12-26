@@ -1,5 +1,8 @@
 # Validação — I3 local e histórico de I1/I2
 
+## 26/12/2026 — Gastos e Contas no celular (etapa 5, sem publicação)
+Chromium local no lugar do Edge (configuração temporária, não versionada): unitários 639 aprovados e 1 ignorado; typecheck e build; navegador 162 aprovados, 7 ignorados e 1 falha intermitente em `planning-import` (desktop), que passou 8 de 8 na repetição; PWA 3 aprovados. Conferência visual em 390 px com dados inventados. Sem nuvem, banco ligado ou aparelho físico.
+
 ## Valor digitado na divisão do dinheiro (26/12/2026)
 - Unitários: 639 passaram, 1 ignorado; build aprovado; PWA: 3 passaram.
 - Navegador: 162 passaram, 7 pulados e 1 falhou (`planning-import` desktop, espera de download); o caso repetido 3 vezes passou.

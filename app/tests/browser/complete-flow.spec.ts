@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import {openItem,closeItem,openFilters,isPhone} from './phone-lists';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -70,6 +71,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await expect(page.locator('.flow-band')).toContainText('R$ 5,02');
   await navigate(page, 'Movimentações');
   const forecast = page.locator('.history-row').filter({ has: page.getByText('Despesa prevista sintética', { exact: true }) });
+  await openItem(page,info,'Despesa prevista sintética');
   await forecast.getByRole('button', { name: 'Editar' }).click();
   await page.getByLabel('Valor em reais').fill('13,00');
   await page.getByText('Mais detalhes', { exact: true }).click();
@@ -77,6 +79,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await page.getByRole('button', { name: 'Salvar correção' }).click();
   for (const description of ['Despesa sintética', 'Receita sintética', 'Receita prevista sintética']) {
     const row = page.locator('.history-row').filter({ has: page.getByText(description, { exact: true }) });
+    await openItem(page,info,description);
     await row.getByRole('button', { name: 'Estornar' }).click();
     await expect(page.getByRole('dialog')).toContainText('não será apagado');
     await page.screenshot({ path: join(tmpdir(), `atlas-i2-confirm-${info.project.name}.png`), fullPage: true });
@@ -87,14 +90,18 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   const reversedExpense = page.locator('.history-row').filter({ has: page.locator('.movement-main strong').getByText('Despesa sintética', { exact: true }) });
   await expect(reversedExpense).toHaveCount(0);
   await page.getByRole('button',{name:'Ver estornados e cancelados'}).click();
+  await openItem(page,info,'Despesa sintética');
   await expect(reversedExpense).toHaveCount(1);
   await reversedExpense.getByRole('button', { name: /Histórico de alterações de/ }).click();
   await expect(reversedExpense.locator('.movement-history li').filter({ hasText: 'Estorno: Despesa sintética' })).toBeVisible();
+  await closeItem(page,info);
   const cancelledIncome = page.locator('.history-row').filter({ has: page.locator('.movement-main strong').getByText('Cancelamento: Receita prevista sintética', { exact: true }) });
+  await openItem(page,info,'Cancelamento: Receita prevista sintética');
   await expect(cancelledIncome).toHaveCount(1);
   await expect(cancelledIncome).toContainText('Estornado ou cancelado');
   await cancelledIncome.getByRole('button', { name: /Histórico de alterações de/ }).click();
   await expect(cancelledIncome.locator('.movement-history li').filter({ hasText: 'Receita prevista sintética' })).toBeVisible();
+  await closeItem(page,info);
   await page.screenshot({ path: join(tmpdir(), `atlas-i2-history-${info.project.name}.png`), fullPage: true });
   await navigate(page, 'Início');
   await expect(page.getByLabel('Resumo dos saldos')).toContainText('R$ 87,00');
@@ -119,10 +126,11 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await navigate(reopened, 'Movimentações');
   await expect(reopened.getByText('10 operações locais pendentes', { exact: true })).toBeVisible();
   // Cinco grupos visuais; os nove eventos permanecem íntegros no backup.
-  await expect(reopened.locator('.history-row')).toHaveCount(2);
-  await reopened.getByRole('region',{name:'Encontrar movimentações'}).getByLabel('Status',{exact:true}).selectOption('history-all');
-  await expect(reopened.locator('.history-row')).toHaveCount(5);
-  await expect(reopened.locator('.movement-history')).toHaveCount(4);
+  const entries=reopened.locator(isPhone(info)?'.nx-item':'.history-row');
+  await expect(entries).toHaveCount(2);
+  await (await openFilters(reopened,info)).getByLabel('Status',{exact:true}).selectOption('history-all');
+  await expect(entries).toHaveCount(5);
+  if(!isPhone(info))await expect(reopened.locator('.movement-history')).toHaveCount(4);
   const otherTab = await context.newPage();
   await otherTab.goto('/');
   await navigate(otherTab, 'Contas');
