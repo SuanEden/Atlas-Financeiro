@@ -14,6 +14,12 @@ test('mostra cartões do banco automaticamente e preserva cadastro manual',async
  await expect(panel.getByText('Cartão sintético conectado',{exact:true})).toBeVisible();
  await expect(panel.getByText('R$ 749,81',{exact:true})).toBeVisible();
  await expect(panel.getByText('Não informado',{exact:true})).toBeVisible();
+ if((page.viewportSize()?.width??1280)<761){
+  for(const name of ['Faturas','Compras','Ajustar'])await expect(panel.getByRole('button',{name,exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'Compras',exact:true}).click();
+  await expect(panel.getByRole('button',{name:'Compras',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByText('Cartões e dívidas que eu cadastrei').click();
+ }
  await expect(page.getByRole('button',{name:'Novo cartão',exact:true})).toBeEnabled();
  await expect(page.getByText('Nenhum cartão manual cadastrado.',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

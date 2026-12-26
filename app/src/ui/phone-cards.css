@@ -1,0 +1,41 @@
+/* Cartões no celular (docs/PADRAO_VISUAL.md). */
+.nx-cards{display:flex;flex-direction:column;gap:14px;padding:0}
+.app-shell[data-theme] .nx-cards-title{margin:0;font-size:1.5rem}
+.app-shell[data-theme] .nx-bank-cards{display:flex;flex-direction:column;gap:14px;border:0;background:none;padding:0;margin:0}
+.app-shell[data-theme] .nx-bank-cards .nx-bank-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:0;border:0;background:none;box-shadow:none}
+.app-shell[data-theme] .nx-bank-cards .card-activity{display:flex;flex-direction:column;gap:12px;border:0;background:none;padding:0;margin:0}
+.nx-plastic{display:grid;gap:6px;padding:18px;border-radius:20px;border:1px solid var(--line);background:var(--atlas-surface,var(--atlas-field));color:var(--ink)}
+.nx-plastic p{margin:0}
+.nx-plastic-name{display:flex;align-items:center;gap:10px;margin-bottom:8px!important;overflow-wrap:anywhere}
+.nx-plastic>span,.nx-plastic small{color:var(--muted)}
+.nx-plastic-total{font-size:2.5rem;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.nx-limit{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}
+.nx-limit i{display:block;height:100%;border-radius:5px}
+.nx-plastic-limits{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--muted)}
+.nx-plastic-limits b{color:var(--ink)}
+.nx-card-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px;border-radius:var(--atlas-radius-card);background:var(--atlas-surface,var(--atlas-field))}
+.app-shell[data-theme] .nx-card-tabs button{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;min-width:0;padding:4px;border:0;border-radius:12px;background:none;color:var(--muted);font:inherit;font-weight:700}
+.app-shell[data-theme] .nx-card-tabs button[aria-pressed="true"]{color:var(--ink)}
+.app-shell[data-theme] .nx-bill,.app-shell[data-theme] .nx-manual,.nx-about{border-radius:var(--atlas-radius-card);background:var(--atlas-field);padding:0 14px}
+.nx-bill{margin-bottom:10px;border:2px solid transparent}
+.app-shell[data-theme] .nx-bill.is-now{border-color:var(--accent)}
+.nx-bill summary,.nx-manual>summary,.nx-about summary{display:flex;align-items:center;gap:10px;min-height:56px;cursor:pointer;list-style:none;font-weight:700}
+.nx-bill summary::-webkit-details-marker,.nx-manual>summary::-webkit-details-marker,.nx-about summary::-webkit-details-marker{display:none}
+.nx-bill summary>span{display:grid;gap:2px;flex:1;min-width:0;padding:10px 0}
+.nx-bill summary b{display:block}
+.nx-bill summary b::first-letter{text-transform:uppercase}
+.nx-bill summary small{color:var(--muted);font-weight:500}
+.nx-bill summary strong{white-space:nowrap;font-size:1.1rem}
+.nx-bill[open] summary>svg,.nx-about[open] summary>svg{transform:rotate(180deg)}
+.nx-about summary{justify-content:space-between}
+.nx-manual>summary::after{content:'+';margin-left:auto;font-size:1.4rem;color:var(--muted)}
+.nx-manual[open]>summary::after{content:'−'}
+.app-shell[data-theme] .nx-manual[open]{background:none;padding:0}
+@media(prefers-reduced-motion:no-preference){
+  .nx-plastic{animation:nx-card-in 340ms cubic-bezier(.2,.75,.25,1) backwards}
+  .nx-limit i{animation:nx-limit-in 600ms cubic-bezier(.2,.75,.25,1) backwards}
+  .nx-bill{animation:nx-card-in 300ms cubic-bezier(.2,.75,.25,1) backwards}
+  @keyframes nx-card-in{from{opacity:0;transform:translateY(10px)}}
+  @keyframes nx-limit-in{from{width:0}}
+  .app-shell[data-theme] .nx-card-tabs button:active{transform:scale(.95)}
+}
