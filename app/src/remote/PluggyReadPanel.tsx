@@ -1,4 +1,6 @@
 import {BankConnectPanel} from './BankConnectPanel';
+import {PhoneBanks} from './PhoneBanks';
+import {usePhone} from '../ui/use-phone';
 import type {BankConnectSession} from '../auth/supabase-adapter';
 import {eligibleBankAccounts} from '../application/bank-destination';
 import { NexoSelect } from '../ui/NexoSelect';
@@ -24,7 +26,7 @@ export type CloudBankImport = {
   reconciliationScope?:string;
   syncReconciliations?:()=>Promise<{total:number;pending:number}>;
 };
-type BankRow = { id?:string; name?:string; status?:string; type?:string; subtype?:string; currencyCode?:string; itemId?:string; description?:string; amount?:number; date?:string };
+export type BankRow = { id?:string; name?:string; status?:string; type?:string; subtype?:string; currencyCode?:string; itemId?:string; description?:string; amount?:number; date?:string };
 
 function rows(payload:unknown):BankRow[]{
   if(!payload||typeof payload!=='object'||!Array.isArray((payload as {results?:unknown}).results))
@@ -44,9 +46,10 @@ function thirtyDaysAgo(today:string):string{
   return date.toISOString().slice(0,10);
 }
 const money=(amount:number)=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Review={preview:BankImportPreview;preflight:BankImportPreflight;link:BankLink;accountName:string;period:string;linked:number};
+export type Review={preview:BankImportPreview;preflight:BankImportPreflight;link:BankLink;accountName:string;period:string;linked:number};
 export function PluggyReadPanel({controller,importTarget,online}:{controller:BankReader;importTarget?:CloudBankImport;online:boolean}){
   const [autoLinks,setAutoLinks]=useState<ApprovedBankLink[]>(()=>{try{return importTarget?readApprovedBankLinks(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local'):[];}catch{return [];}});
+  const phone=usePhone();
   const [autoConsent,setAutoConsent]=useState(false);
   const [item,setItem]=useState<{id:string;name:string;status:string}|null>(null);
   const [accounts,setAccounts]=useState<BankRow[]>([]);
@@ -162,8 +165,8 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
       if(importTarget.syncReconciliations){try{const status=await importTarget.syncReconciliations();setNotice(status.pending?'Vínculo salvo. Envio à nuvem pendente.':'Vínculo confirmado na nuvem, sem alterar o saldo.');}catch{setNotice('Vínculo salvo localmente. A nuvem não confirmou o envio; confira antes de importar em outro dispositivo.');}}
     });
   }
-  async function activateAutomatic(){
-    if(!importTarget?.canWrite||!importTarget.canTransmit||!item||!selected||!mapping||!autoConsent||busy)return;
+  async function activateAutomatic(consent=autoConsent){
+    if(!importTarget?.canWrite||!importTarget.canTransmit||!item||!selected||!mapping||!consent||busy)return;
     await run('commit',async()=>{
       const current=await importTarget.readState();
       if(!eligibleBankAccounts(current,importTarget.context.userId).some(a=>a.id===mapping))throw new Error('Selecione uma conta de caixa válida.');
@@ -180,6 +183,21 @@ export function PluggyReadPanel({controller,importTarget,online}:{controller:Ban
   }
   useEffect(()=>{if(mapping&&importTarget&&!importTarget.accounts.some(a=>a.id===mapping)){setMapping('');setReview(null);setConfirmed(false);setAutoConsent(false);}},[mapping,importTarget?.accounts]);
   const selectedBankAccount=accounts.find(a=>a.id===selected);
+  if(phone){
+    const view=(connect:import('react').ReactNode,care:import('react').ReactNode)=><PhoneBanks importTarget={importTarget} online={online} banks={banks} loading={connectionLoading} connectionError={connectionError} onRetry={()=>setConnectionCheck(n=>n+1)}
+      item={item} accounts={accounts} selected={selected} transactions={transactions} autoLinks={importTarget?autoLinks:[]} mapping={mapping} fromDate={fromDate} review={review} confirmed={confirmed} distinct={distinct}
+      busy={busy} progress={progress} error={error} notice={notice} probes={probes} probing={probing} connect={connect} care={care}
+      onProbe={()=>void probeConnections()} onBank={chooseBank} onAccount={chooseAccount}
+      onCloseBank={()=>{if(busy)return;invalidate();setItem(null);setAccounts([]);}}
+      onCloseAccount={()=>{if(busy)return;invalidate();setSelected('');setTransactions([]);setMapping('');}}
+      onCloseReview={()=>{if(busy)return;invalidate();}}
+      onMapping={value=>{setMapping(value);invalidate();}} onFromDate={value=>{setFromDate(value);invalidate();}} onAnalyze={()=>void analyze()}
+      onActivate={()=>{if(window.confirm('Autorizar a importação automática nesta conta? Entram as movimentações confirmadas a partir de amanhã, com o NEXO Bank aberto, online e com envio liberado. Confira antes o saldo atual. Possíveis repetidas ficam para você conferir.'))void activateAutomatic(true);}}
+      onDeactivate={id=>{if(window.confirm('Desligar a importação automática desta conta? O histórico continua salvo.'))deactivateAutomatic(id);}}
+      onConfirmed={setConfirmed} onDistinct={(key,value)=>{setConfirmed(false);setDistinct(old=>value?[...old,key]:old.filter(k=>k!==key));}}
+      onLink={(candidate,eventId)=>void linkExisting(candidate,eventId)} onCommit={()=>void commit()}/>;
+    return controller.canConnectBank&&controller.beginBankConnect&&controller.completeBankConnect?<BankConnectPanel online={online&&!!importTarget?.canTransmit} controller={controller as Required<Pick<BankReader,'beginBankConnect'|'completeBankConnect'>>&Pick<BankReader,'linkExistingBank'>} onConnected={()=>setConnectionCheck(n=>n+1)} phone={view}/>:view(null,null);
+  }
   return <section className="sync-panel bank-import-workspace" aria-label="Importação bancária Pluggy">
     <div className="bank-import-heading"><div><p className="section-kicker">Integração bancária</p><h2>Bancos conectados</h2><p>Consulte, confira e importe movimentações com segurança. A consulta não altera seus lançamentos.</p></div><Landmark size={27} aria-hidden="true" /></div>
     <div className="bank-import-steps" aria-label="Etapas da importação">

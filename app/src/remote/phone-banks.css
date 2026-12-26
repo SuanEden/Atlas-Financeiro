@@ -1,0 +1,26 @@
+/* Só é usado no celular (usePhone). */
+.banks-page:has(.nx-banks)>.page-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.nx-banks .nx-bank-go,.nx-banks dialog .nx-bank-go{flex:none;color:var(--muted)}
+.nx-banks .nx-item-icon .nexo-bank-logo{width:100%;height:100%;border-radius:50%;overflow:hidden}
+.nx-banks .nx-item-icon .nexo-bank-logo img{width:100%;height:100%;object-fit:contain}
+.nx-banks .nx-item:disabled{opacity:.6}
+.nx-bank-sheet{display:grid;gap:12px}
+.nx-bank-sheet h3,.nx-banks .nx-detail h3{margin:0;font-size:1.05rem}
+.nx-bank-field{display:grid;gap:6px;min-width:0}
+.nx-bank-field>span{color:var(--muted)}
+.nx-bank-link{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.nx-bank-link>span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.nx-bank-link small{color:var(--muted);font-size:.85rem}
+.nx-bank-duplicate{display:grid;gap:10px}
+.app-shell[data-theme] .nx-banks button.nx-bank-switch{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:68px;padding:10px 16px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field);color:var(--ink);font:inherit;text-align:left}
+.nx-bank-switch>span{display:grid;gap:2px}
+.nx-bank-switch small{color:var(--muted);font-size:.85rem}
+.nx-bank-switch i{position:relative;flex:none;width:52px;height:30px;border-radius:30px;background:var(--line)}
+.nx-bank-switch i::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:transform var(--atlas-duration) var(--atlas-ease)}
+.nx-bank-switch[aria-checked="true"] i{background:var(--accent)}
+.nx-bank-switch[aria-checked="true"] i::after{transform:translateX(22px);background:var(--atlas-on-accent)}
+.app-shell[data-theme] .nx-banks .nx-bank-check{display:flex;gap:14px;align-items:center;justify-content:space-between;min-height:60px;margin:0;padding:10px 16px;border-radius:var(--atlas-radius-card);background:var(--atlas-field)}
+.app-shell[data-theme] .nx-banks .nx-bank-check input{flex:none;width:28px;height:28px;min-height:0;margin:0;accent-color:var(--accent)}
+.nx-banks>.bank-import-match,.nx-bank-sheet>.bank-import-match{margin:0}
+/* Janelas compridas: o fechar não pode ficar por cima da lista que rola. */
+.app-shell[data-theme] .nx-banks .dialog-sheet:has(.nx-detail) .dialog-header{background:var(--surface)}

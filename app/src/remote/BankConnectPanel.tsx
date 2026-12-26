@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {Plus} from 'lucide-react';
 import type {BankConnectSession} from '../auth/supabase-adapter';
 type ConnectOptions={connectToken:string;includeSandbox:boolean;connectorIds:number[];products:string[];language:string;onSuccess:(value:{item?:{id?:string}})=>void;onError:()=>void;onClose:()=>void};
 type Widget={init():void;destroy?:()=>void};
@@ -18,7 +19,7 @@ function loadWidget():Promise<Constructor>{
  }).catch(error=>{sdk=undefined;throw error;});
  return sdk;
 }
-export function BankConnectPanel({online,controller,onConnected}:{online:boolean;controller:{linkExistingBank?():Promise<void>;beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
+export function BankConnectPanel({online,controller,onConnected,phone}:{phone?:(connect:ReactNode,care:ReactNode)=>ReactNode;online:boolean;controller:{linkExistingBank?():Promise<void>;beginBankConnect():Promise<BankConnectSession>;completeBankConnect(attemptId:string,itemId:string):Promise<void>};onConnected:()=>void}){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState<{attemptId:string;itemId:string}|null>(null);
  const lock=useRef(false),live=useRef(false),widget=useRef<Widget|null>(null),run=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;widget.current?.destroy?.();widget.current=null;};},[]);
@@ -52,6 +53,11 @@ export function BankConnectPanel({online,controller,onConnected}:{online:boolean
     onError:()=>{if(live.current&&!completing&&run.current===epoch)setError('A Pluggy não confirmou a conexão. Confira a autorização na instituição.');end();},onClose:end});
    widget.current.init();
   }catch(e){if(live.current){setError(e instanceof Error?e.message:'Não foi possível abrir o consentimento.');setBusy(false);}lock.current=false;}
+ }
+ if(phone){
+  const status=<>{notice?<p role="status" className="nx-detail-note">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}{pending?<button type="button" className="button button--secondary nx-wide" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}</>;
+  return phone(<><button className="button button--primary nx-wide" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}><Plus size={20} aria-hidden="true"/>{busy?'Aguardando consentimento…':'Conectar banco'}</button>{status}</>,
+   <>{controller.linkExistingBank?<button type="button" className="button button--secondary nx-wide" disabled={!online||busy||!!pending} onClick={()=>void linkExisting()}>Vincular conexão já autorizada</button>:null}<a className="button button--secondary nx-wide" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Autorizações no Meu Pluggy</a>{status}</>);
  }
  return <section className="bank-import-match" aria-label="Conectar novo banco"><div className="liability-toolbar"><div><strong>Conectar novo banco</strong><p className="form-note">Conecte pelo MeuPluggy (uso pessoal) ou por um banco Open Finance habilitado. A conexão não importa movimentações automaticamente.</p><a className="text-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Gerenciar autorizações no Meu Pluggy</a></div><button className="button button--primary" type="button" disabled={!online||busy||!!pending} onClick={()=>void start()}>{busy?'Aguardando consentimento…':'Conectar banco'}</button></div>{controller.linkExistingBank?<button type="button" className="button button--secondary" disabled={!online||busy||!!pending} onClick={()=>void linkExisting()}>Vincular conexão já autorizada</button>:null}{pending?<button type="button" className="button button--secondary" disabled={!online||busy} onClick={()=>void confirm(pending)}>Conferir novo vínculo</button>:null}{notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}</section>;
 }

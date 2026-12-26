@@ -1,5 +1,8 @@
 # Validação — I3 local e histórico de I1/I2
 
+## 26/12/2026 — Bancos no celular (etapa 5, v1.0.40)
+Chromium local no lugar do Edge (configuração temporária, não versionada): unitários 643 aprovados e 1 ignorado; typecheck e build; navegador 167 aprovados e 11 ignorados; PWA 3 aprovados. Fluxo da tela Bancos percorrido em 390 px com componente real e banco simulado (conexões, contas, ligar/desligar automática, conferência, duplicidade e importação). Sem Pluggy real, nuvem real ou aparelho físico.
+
 ## 26/12/2026 — Gastos e Contas no celular (etapa 5, publicado na v1.0.30)
 Chromium local no lugar do Edge (configuração temporária, não versionada): unitários 639 aprovados e 1 ignorado; typecheck e build; navegador 162 aprovados, 7 ignorados e 1 falha intermitente em `planning-import` (desktop), que passou 8 de 8 na repetição; PWA 3 aprovados. Conferência visual em 390 px com dados inventados. Sem nuvem, banco ligado ou aparelho físico.
 

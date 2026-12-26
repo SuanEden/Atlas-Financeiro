@@ -27,6 +27,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, primeira entrega (26/12/2026, desenho aprovado, publicada na v1.0.30):** Gastos e Contas no celular (`ui/PhoneLists.tsx`). Tocar no item abre a janela com as mesmas ações de antes. Contas ganhou as abas Disponível/Guardado (e Restrito, se houver). O computador não muda. Faltam as demais telas.
 
+**Etapa 5, Bancos (26/12/2026, desenho aprovado, v1.0.40):** no celular com nuvem (`remote/PhoneBanks.tsx`): lista de bancos, "Conectar banco", "Cuidar das conexões" (testar, vincular, Meu Pluggy, desligar automáticas) e janelas do banco, da conta e da conferência. Estado e ações continuam em `PluggyReadPanel.tsx`; o computador não muda. Testado em 390 px com banco simulado, não com a Pluggy real. Faltam as demais telas.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
