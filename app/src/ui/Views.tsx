@@ -404,6 +404,14 @@ export function MovementsView({ onUndoBill,onUseCategory,onUnlinkInvoice, onUndo
   const pageRows=visibleRows.slice(pageStart,pageStart+pageSize);
   const counter=<p id="movement-results" className={'form-note'+(totalPages>1?' is-paged':'')} aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,visibleRows.length)+' de '+visibleRows.length+' movimentações'}</p>;
   const paging=totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null;
+  /* a lista vai do mais novo ao mais antigo: sem lançamento no dia, para no anterior mais próximo */
+  function goToDay(date:string){
+    const index=visibleRows.findIndex(row=>row.group.current.competenceDate<=date);
+    if(index<0)return;
+    const target=visibleRows[index]!.group.current.competenceDate;
+    setPagination({key:filterKey,page:Math.floor(index/pageSize)+1});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>(document.querySelector('.nx-day[data-date="'+target+'"]')??document.getElementById('movement-results'))?.scrollIntoView({block:'start',behavior:'smooth'})));
+  }
   const article=({group:{current:event,history,cancelled},credits}:typeof visibleRows[number])=><MovementHistoryArticle
             key={event.id}
             event={event}
@@ -423,7 +431,7 @@ export function MovementsView({ onUndoBill,onUseCategory,onUnlinkInvoice, onUndo
     const open=openId?visibleRows.find(row=>row.group.current.id===openId):undefined;
     return <div className="page-content nx-phone">
       <h1 className="sr-only">Movimentações</h1>
-      <MonthHero state={state} month={month} today={today} picker={<NexoSelect aria-label="Mês do resumo" value={month} onChange={e=>{const value=e.target.value;setMonth(value);setMovementPeriod(financialMonthPeriod(value+'-01'));}}>{months.map(value=><option key={value} value={value}>{monthName(value)}</option>)}</NexoSelect>}/>
+      <MonthHero state={state} month={month} today={today} onPickDay={goToDay} picker={<NexoSelect aria-label="Mês do resumo" value={month} onChange={e=>{const value=e.target.value;setMonth(value);setMovementPeriod(financialMonthPeriod(value+'-01'));}}>{months.map(value=><option key={value} value={value}>{monthName(value)}</option>)}</NexoSelect>}/>
       {errors}
       <div className="nx-find">{search}<button type="button" className="button button--secondary" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={18} aria-hidden="true"/>Filtros</button></div>
       {filtersOpen?<section className="movement-filters movement-filters--premium nx-reveal" aria-label="Filtros">{controls}</section>:hasFilters?<button type="button" className="text-button" onClick={clearFilters}>Limpar filtros</button>:null}
@@ -436,7 +444,7 @@ export function MovementsView({ onUndoBill,onUseCategory,onUnlinkInvoice, onUndo
         const status=returned>0n?(returned===event.amountCents?'Estornada':'Estornada em parte'):eventStatusLabel(event,state.categories.find(c=>c.id===event.categoryId));
         const spent=newDay?spentOn(date):0n;
         return <Fragment key={event.id}>
-          {newDay?<h2 className="nx-day"><span>{date===today?'Hoje · ':''}{formatFinancialDate(date)}</span>{spent>0n?<span>− {formatBRL(spent)}</span>:null}</h2>:null}
+          {newDay?<h2 className="nx-day" data-date={date}><span>{date===today?'Hoje · ':''}{formatFinancialDate(date)}</span>{spent>0n?<span>− {formatBRL(spent)}</span>:null}</h2>:null}
           <PhoneRow id={event.id} icon={look.icon} color={look.color} title={event.source==='opening_balance'?'Saldo inicial':merchantName(event.description)}
               subtitle={[event.source==='opening_balance'?accountById.get(event.accountId??'')?.name??look.label:look.label,
               paymentMethod(event.description),

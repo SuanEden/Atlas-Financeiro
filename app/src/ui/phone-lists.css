@@ -150,3 +150,10 @@
   .app-shell[data-theme] .nx-chips button:active,.app-shell[data-theme] .nx-group button:active{transform:scale(.95)}
   .app-shell[data-theme] .nx-switch input::after{transition:left 180ms}
 }
+
+/* barras do mês: deslizar o dedo escolhe o dia */
+.nx-days{position:relative}
+.nx-days .nx-bars{height:64px;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none}
+.nx-bars>span.is-picked{background:var(--ink)}
+.nx-day-tip{position:absolute;bottom:calc(100% + 4px);white-space:nowrap;background:var(--ink);color:var(--surface);border-radius:999px;padding:5px 12px;font-size:.85rem;font-weight:700;pointer-events:none;z-index:2}
+.nx-day{scroll-margin-top:84px}

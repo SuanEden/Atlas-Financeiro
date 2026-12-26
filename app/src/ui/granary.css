@@ -1,0 +1,13 @@
+/* Atualização de versão: celeiro de José. Decorativa: não mostra dados e não interfere no carregamento. */
+.nexo-granary{--ink:#f5f7fa;--muted:#8d8a80;position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:radial-gradient(75% 45% at 50% 42%,#1b1608,#09090a 70%);color:var(--ink);cursor:pointer;transition:opacity .45s,transform .45s}
+.nexo-granary[data-theme=light]{--ink:#14210a;--muted:#6b6450;background:radial-gradient(75% 45% at 50% 42%,#f6ecce,#f9f8f1 70%)}
+.nexo-granary.is-leaving{opacity:0;transform:scale(1.04);pointer-events:none}
+.nexo-granary .ng-stage{position:absolute;left:50%;top:50%;width:390px;height:780px;transform:translate(-50%,-50%) scale(var(--ng-scale,1));text-align:center}
+.nexo-granary canvas{position:absolute;left:0;top:0;width:390px;height:780px}
+.nexo-granary strong,.nexo-granary small{position:absolute;left:0;width:100%;opacity:0;transition:opacity .9s,letter-spacing 1.3s cubic-bezier(.2,.8,.2,1)}
+.nexo-granary strong{top:540px;font-size:25px;font-weight:700;letter-spacing:.42em;text-indent:.42em}
+.nexo-granary strong span{font-weight:300}
+.nexo-granary small{top:588px;font-size:13px;letter-spacing:.08em;color:var(--muted)}
+.nexo-granary.is-named strong{opacity:1;letter-spacing:.22em;text-indent:.22em}
+.nexo-granary.is-named small{opacity:1}
+@media (prefers-reduced-motion:reduce){.nexo-granary,.nexo-granary strong,.nexo-granary small{transition:none}}

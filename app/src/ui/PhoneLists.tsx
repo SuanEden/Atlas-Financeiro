@@ -94,10 +94,12 @@ export const shortMethod=(description:string)=>{const method=paymentMethod(descr
 export const accountIcon=(kind:string):LucideIcon=>kind==='checking'||kind==='digital'?Landmark:kind==='savings'?PiggyBank:kind==='cash'?Wallet:WalletCards;
 
 /* Total do mês escolhido e um risco por dia; o último dia com dados fica em verde. */
-export function MonthHero({state,month,today,picker}:{state:LocalFinancialState;month:string;today:string;picker:ReactNode}){
+export function MonthHero({state,month,today,picker,onPickDay}:{state:LocalFinancialState;month:string;today:string;picker:ReactNode;onPickDay:(date:string)=>void}){
+  const [scrub,setScrub]=useState<number>();
   const current=month===today.slice(0,7);
   const last=current?Number(today.slice(8)):new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).getUTCDate();
   const day=(n:number)=>month+'-'+String(n).padStart(2,'0');
+  const dayAt=(e:{clientX:number;currentTarget:HTMLElement})=>{const box=e.currentTarget.getBoundingClientRect();return Math.min(last-1,Math.max(0,Math.floor((e.clientX-box.left)/box.width*last)));};
   const totals=calculateCashTotals(state,{start:day(1),end:day(last)});
   const days=Array.from({length:last},(_,i)=>calculateCashTotals(state,{start:day(i+1),end:day(i+1)}).expenseCents);
   const top=days.reduce((max,c)=>c>max?c:max,0n);
@@ -106,6 +108,16 @@ export function MonthHero({state,month,today,picker}:{state:LocalFinancialState;
     <div className="nx-hero-top"><span>Saiu em {name}</span>{picker}</div>
     <strong><AnimatedMetric value={totals.expenseCents}/></strong>
     <p>Entrou <b className="is-income">{formatBRL(totals.incomeCents)}</b></p>
-    <div className="nx-bars" key={month} aria-hidden="true">{days.map((cents,i)=><span key={i} className={current&&i===last-1?'is-today':''} style={{height:Math.max(6,top>0n&&cents>0n?Number(cents*100n/top):0)+'%',animationDelay:i*12+'ms'}}/>)}</div>
+    <div className="nx-days">
+      {scrub!==undefined&&scrub<last?<output className="nx-day-tip" style={{left:((scrub+.5)/last*100)+'%',transform:'translateX(-'+((scrub+.5)/last*100)+'%)'}}>{formatFinancialDate(day(scrub+1)).slice(0,5)} · {formatBRL(days[scrub]!)}</output>:null}
+      <div className="nx-bars" key={month} role="slider" tabIndex={0} aria-label="Gastos por dia" aria-valuemin={1} aria-valuemax={last} aria-valuenow={(scrub??last-1)+1} aria-valuetext={formatFinancialDate(day((scrub??last-1)+1))+', '+formatBRL(days[scrub??last-1]??0n)}
+        onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setScrub(dayAt(e));}}
+        onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setScrub(dayAt(e));}}
+        onPointerUp={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const i=dayAt(e);setScrub(i);onPickDay(day(i+1));}}
+        onPointerCancel={()=>setScrub(undefined)}
+        onKeyDown={e=>{const from=scrub??last-1;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setScrub(Math.min(last-1,Math.max(0,from+(e.key==='ArrowLeft'?-1:1))));}else if(e.key==='Enter'){e.preventDefault();onPickDay(day(from+1));}}}>
+        {days.map((cents,i)=><span key={i} className={i===scrub?'is-picked':current&&i===last-1?'is-today':''} style={{height:Math.max(6,top>0n&&cents>0n?Number(cents*100n/top):0)+'%',animationDelay:i*12+'ms'}}/>)}
+      </div>
+    </div>
   </section>;
 }

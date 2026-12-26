@@ -39,6 +39,7 @@ import { RefreshCw, CloudCheck, CloudOff, CloudUpload,
 } from 'lucide-react';
 import { useRef, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { refreshAtlas } from './pwa/refresh';
+import { queueGranary } from './ui/granary';
 import {DiagnosticsPanel} from './ui/DiagnosticsPanel';
 import {AutomaticBackupPanel} from './ui/AutomaticBackupPanel';
 import {serializeLocalBackup} from './backup/local-backup';
@@ -147,8 +148,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   async function refreshVersion(){
     if(refreshLock.current||blockedRef.current)return;
     refreshLock.current=true;setRefreshing(true);setRefreshError('');
-    try{await refreshAtlas(()=>!blockedRef.current);}
-    catch(reason){setRefreshError(reason instanceof Error?reason.message:'Não foi possível atualizar. Tente novamente.');}
+    try{queueGranary();await refreshAtlas(()=>!blockedRef.current);}
+    catch(reason){queueGranary(false);setRefreshError(reason instanceof Error?reason.message:'Não foi possível atualizar. Tente novamente.');}
     finally{refreshLock.current=false;setRefreshing(false);}
   }
   const refreshProps={onRefresh:()=>void refreshVersion(),refreshing,refreshDisabled:refreshBlocked||refreshing};

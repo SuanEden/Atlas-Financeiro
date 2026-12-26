@@ -4,24 +4,26 @@ export type ConnectedBill={id:string;dueDate:string;totalCents:bigint|null;closi
 const obj=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 function day(value:unknown){if(typeof value!=='string')return null;const d=value.slice(0,10);try{assertIsoDate(d);return d;}catch{return null;}}
 function cents(v:unknown){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>999999999.99)return null;const n=Math.round(v*100);return Number.isSafeInteger(n)&&Math.abs(v*100-n)<0.0001?BigInt(n):null;}
+/* valor de fatura: o banco pode mandar fração de centavo ou negativo (saldo a favor); os dois são mostrados */
+function billCents(v:unknown){return typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=999999999.99?BigInt(Math.round(v*100)):null;}
 export function parseConnectedBills(payload:unknown){
  const body=obj(payload);
  if(!Array.isArray(body.results)||!Number.isInteger(body.totalPages)||typeof body.totalPages!=='number'||body.totalPages<0)throw new Error('Resposta de faturas inválida.');
  const bills:ConnectedBill[]=[];const seen=new Set<string>();let partial=false;const refused=new Set<string>();
  /* o cartão consultado já é em reais: moeda ausente não é outra moeda */
  const real=(code:unknown)=>code===undefined||code===null||code==='BRL';
- for(const item of body.results){const r=obj(item),id=r.id,dueDate=day(r.dueDate),totalCents=cents(r.totalAmount);
+ for(const item of body.results){const r=obj(item),id=r.id,dueDate=day(r.dueDate),totalCents=billCents(r.totalAmount);
   if(typeof id!=='string'||!id||seen.has(id)||!dueDate||!real(r.totalAmountCurrencyCode)){
    partial=true;refused.add(!dueDate?'sem data de vencimento':!real(r.totalAmountCurrencyCode)?'em outra moeda':'sem identificação própria');continue;}
   /* sem valor legível, a fatura continua na lista: o mês e os pagamentos ainda servem */
-  if(totalCents===null){partial=true;refused.add(r.totalAmount===undefined||r.totalAmount===null?'valor não enviado pelo banco':typeof r.totalAmount!=='number'?'valor em formato de texto':r.totalAmount<0?'valor negativo':'valor com casas a mais');}
+  if(totalCents===null){partial=true;refused.add(r.totalAmount===undefined||r.totalAmount===null?'valor não enviado pelo banco':typeof r.totalAmount!=='number'?'valor em formato de texto':'valor fora do limite');}
   seen.add(id);const payments:Payment[]=[];const ids=new Set<string>();
   if(!Array.isArray(r.payments))partial=true;
   for(const item of Array.isArray(r.payments)?r.payments:[]){const p=obj(item),date=day(p.paymentDate),amountCents=cents(p.amount);
    if(typeof p.id!=='string'||!p.id||ids.has(p.id)||!date||amountCents===null||amountCents===0n||!real(p.currencyCode)){partial=true;continue;}
    ids.add(p.id);payments.push({id:p.id,date,amountCents,valueType:typeof p.valueType==='string'?p.valueType:null});
   }
-  bills.push({id,dueDate,totalCents,closingDate:day(r.billClosingDate),minimumCents:cents(r.minimumPaymentAmount),payments});
+  bills.push({id,dueDate,totalCents,closingDate:day(r.billClosingDate),minimumCents:billCents(r.minimumPaymentAmount),payments});
  }
  return {bills,partial,refused:[...refused],totalPages:body.totalPages};
 }

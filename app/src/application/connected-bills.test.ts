@@ -60,3 +60,9 @@ it('aceita fatura sem moeda informada e diz por que recusou as outras',()=>{
  expect(lidas.refused).toEqual(['sem data de vencimento','valor não enviado pelo banco']);
  expect(lidas.bills).toMatchObject([{id:'b',totalCents:null}]);
 });
+
+it('mostra fatura com fração de centavo ou valor negativo em vez de recusar',()=>{
+ const lidas=parseConnectedBills({totalPages:1,results:[{...bill,totalAmount:421.13499},{...bill,id:'b',totalAmount:-12.5}]});
+ expect(lidas.bills.map(b=>b.totalCents)).toEqual([42113n,-1250n]);
+ expect(lidas.refused).toEqual([]);
+});

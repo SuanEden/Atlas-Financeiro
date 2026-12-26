@@ -1,13 +1,25 @@
-/* Abertura do NEXO Bank: celeiro de José. Decorativa: não mostra dados e não interfere no carregamento. */
-.nexo-entrance{--ink:#f5f7fa;--muted:#8d8a80;position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:radial-gradient(75% 45% at 50% 42%,#1b1608,#09090a 70%);color:var(--ink);cursor:pointer;transition:opacity .45s,transform .45s}
-.nexo-entrance[data-theme=light]{--ink:#14210a;--muted:#6b6450;background:radial-gradient(75% 45% at 50% 42%,#f6ecce,#f9f8f1 70%)}
-.nexo-entrance.is-leaving{opacity:0;transform:scale(1.04);pointer-events:none}
-.nexo-entrance .ne-stage{position:absolute;left:50%;top:50%;width:390px;height:780px;transform:translate(-50%,-50%) scale(var(--ne-scale,1));text-align:center}
-.nexo-entrance canvas{position:absolute;left:0;top:0;width:390px;height:780px}
-.nexo-entrance strong,.nexo-entrance small{position:absolute;left:0;width:100%;opacity:0;transition:opacity .9s,letter-spacing 1.3s cubic-bezier(.2,.8,.2,1)}
-.nexo-entrance strong{top:540px;font-size:25px;font-weight:700;letter-spacing:.42em;text-indent:.42em}
-.nexo-entrance strong span{font-weight:300}
-.nexo-entrance small{top:588px;font-size:13px;letter-spacing:.08em;color:var(--muted)}
-.nexo-entrance.is-named strong{opacity:1;letter-spacing:.22em;text-indent:.22em}
-.nexo-entrance.is-named small{opacity:1}
-@media (prefers-reduced-motion:reduce){.nexo-entrance,.nexo-entrance strong,.nexo-entrance small{transition:none}}
+/* Animação de entrada do NEXO Bank. Decorativa: não mostra dados e não interfere no carregamento. */
+.nexo-entrance{--bg:#0e0e10;--glow:#1c2a08;--ink:#f5f7fa;--muted:#9aa0a6;--lime:#a6ff00;--deep:#5f9400;--card:#ffffff10;position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;background:radial-gradient(90% 55% at 50% 40%,var(--glow),var(--bg) 75%);color:var(--ink);cursor:pointer;transition:opacity .45s,transform .45s}
+.nexo-entrance[data-theme=light]{--bg:#f7faf2;--glow:#e4f4c8;--ink:#14210a;--muted:#5b6650;--lime:#5f9400;--deep:#3f6600;--card:#00000008}
+.nexo-entrance.is-leaving{opacity:0;transform:scale(1.06);pointer-events:none}
+.nexo-entrance svg{width:min(84vw,340px);height:auto;overflow:visible}
+.nexo-entrance .ne-bars,.nexo-entrance .ne-net{transform-box:view-box;transform-origin:140px 130px;animation:ne-go .45s 1.65s cubic-bezier(.6,0,.8,.4) forwards}
+.nexo-entrance .ne-bar{fill:url(#ne-grad);transform-box:fill-box;transform-origin:bottom;transform:scaleY(0);animation:ne-rise .5s cubic-bezier(.2,.9,.3,1.35) forwards}
+.nexo-entrance .ne-b1{animation-delay:.1s}.nexo-entrance .ne-b2{animation-delay:.22s}.nexo-entrance .ne-b3{animation-delay:.34s}.nexo-entrance .ne-b4{animation-delay:.46s}
+.nexo-entrance .ne-base{stroke:var(--muted);stroke-width:2;stroke-linecap:round;opacity:.4}
+.nexo-entrance .ne-line{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:240;stroke-dashoffset:240;animation:ne-draw .7s .75s ease-in-out forwards}
+.nexo-entrance .ne-node{fill:var(--bg);stroke:var(--lime);stroke-width:3.5;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:ne-pop .3s forwards}
+.nexo-entrance .ne-n1{animation-delay:.75s}.nexo-entrance .ne-n2{animation-delay:.95s}.nexo-entrance .ne-n3{animation-delay:1.15s}.nexo-entrance .ne-n4{animation-delay:1.35s}
+.nexo-entrance .ne-logo{opacity:0;transform-box:view-box;transform-origin:140px 130px;transform:scale(.2) rotate(-25deg);animation:ne-logo .55s 1.95s cubic-bezier(.2,.9,.25,1.4) forwards}
+.nexo-entrance .ne-ring{fill:none;stroke:var(--lime);stroke-width:2;opacity:0;transform-box:view-box;transform-origin:140px 130px;animation:ne-ring .8s 2.3s ease-out forwards}
+.nexo-entrance strong{font-size:30px;font-weight:800;letter-spacing:-.5px;opacity:0;animation:ne-up .45s 2.25s forwards}
+.nexo-entrance strong span{color:var(--lime)}
+.nexo-entrance small{margin-top:6px;font-size:14px;color:var(--muted);opacity:0;animation:ne-up .45s 2.4s forwards}
+@keyframes ne-rise{to{transform:scaleY(1)}}
+@keyframes ne-draw{to{stroke-dashoffset:0}}
+@keyframes ne-pop{0%{transform:scale(0)}70%{transform:scale(1.4)}100%{transform:scale(1)}}
+@keyframes ne-go{to{opacity:0;transform:scale(.15)}}
+@keyframes ne-logo{to{opacity:1;transform:none}}
+@keyframes ne-ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+@keyframes ne-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.nexo-entrance *{animation:none!important}.nexo-entrance .ne-bars,.nexo-entrance .ne-net,.nexo-entrance .ne-ring{display:none}.nexo-entrance .ne-logo,.nexo-entrance strong,.nexo-entrance small{opacity:1;transform:none}}
