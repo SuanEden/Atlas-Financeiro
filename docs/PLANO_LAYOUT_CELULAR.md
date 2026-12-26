@@ -23,7 +23,7 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapas 3 e 4, primeira entrega (26/12/2026, v1.0.27):** Início com rosca, linhas de categoria e aviso de limite; Limites com rosca de livre, grupos de atenção e "Novo limite" (os detalhes antigos ficam em "Detalhes por categoria"). Falta do desenho: "Você tem hoje" e "Guardado" (precisam da regra de contas), "Guardar dinheiro" e escolher o mês no topo do Início.
 
-**Regra dos saldos (aprovada em 26/12/2026):** "Você tem hoje" soma contas disponíveis; "Guardado", reservadas; restritas fora; sem saldo conferido, sem número. Início já mostra os dois e "Guardar dinheiro" (abre transferência); não publicado.
+**Regra dos saldos (aprovada em 26/12/2026):** "Você tem hoje" soma contas disponíveis; "Guardado", reservadas; restritas fora; sem saldo conferido, sem número. Início já mostra os dois e "Guardar dinheiro" (abre transferência); publicado na v1.0.28.
 
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
