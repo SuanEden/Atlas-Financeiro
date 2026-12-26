@@ -45,6 +45,7 @@ export function DialogFrame({ title, onClose, children, wide = false, dirty = fa
   return (
       <dialog ref={dialog} className={`dialog-sheet${wide ? ' dialog-sheet--wide' : ''}`} aria-modal="true" aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); if (event.target === event.currentTarget) requestClose(); }} onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
+        event.stopPropagation();
         const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex]')]
           .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('details:not([open]) > :not(summary)') && element.getClientRects().length > 0);
         const first = controls[0];

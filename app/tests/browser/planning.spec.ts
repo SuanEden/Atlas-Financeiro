@@ -47,7 +47,13 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
     await view.getByRole('tab',{name:tab,exact:true}).click();
     await expect(view.locator('.planning-tab-panel').getByRole('heading',{name:heading,exact:true})).toBeVisible();
     await expect(view.getByRole('tab',{name:tab,exact:true})).toHaveAttribute('aria-selected','true');
-    if(tab==='Dívidas'||tab==='Cartões'){await expect(view.getByLabel('Horizonte',{exact:true})).toHaveValue('12');await expect(view.getByText('Em aberto nos 12 meses selecionados',{exact:true})).toBeVisible();}
+    if(tab==='Dívidas'||tab==='Cartões'){
+      const sheet=page.getByRole('dialog');
+      if(mobile){await view.getByRole('button',{name:/^Período/}).click();await expect(sheet.getByLabel('Horizonte',{exact:true})).toHaveValue('12');await sheet.getByRole('button',{name:'Fechar',exact:true}).click();await view.getByRole('button',{name:/^Resumo d/}).click();}
+      else await expect(view.getByLabel('Horizonte',{exact:true})).toHaveValue('12');
+      await expect(view.getByText('Em aberto nos 12 meses selecionados',{exact:true})).toBeVisible();
+      if(mobile)await sheet.getByRole('button',{name:'Fechar',exact:true}).click();
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
   await view.getByRole('tab',{name:'Visão geral',exact:true}).click();

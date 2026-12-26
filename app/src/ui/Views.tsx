@@ -4,6 +4,8 @@ import {TabMark as SegmentMark} from './tab-motion';
 import { ArrowLeft,SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
 import {PhoneCategories} from './PhoneCategories';
+import {Fold} from './PhoneFold';
+import {Layers} from 'lucide-react';
 import {PhonePlanningOverview} from './PhonePlanning';
 import {SpendingAlert} from './SpendingAlert';
 import {MonthReport} from './MonthReport';
@@ -842,10 +844,9 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
   const obligations=forecast.items.filter(item=>item.obligation);
   const gross=forecast.recurringGrossIncomeCents>0n?forecast.recurringGrossIncomeCents:forecast.grossIncomeReferenceCents;
   const phone=usePhone();
-  const phoneOverview=phone&&tab==='overview';
-  const phoneHeadless=phone&&(tab==='overview'||tab==='budget');
+  const phoneOverview=phone&&(tab==='overview'||tab==='forecast');
   return <section className="page-content planning-page" aria-label="Planejamento financeiro">
-    {phoneHeadless?<h1 className="sr-only">Planejamento financeiro</h1>:<PageHeading title="Planejamento financeiro" subtitle="Organize previsões, compromissos, metas e reservas." />}
+    {phone?<h1 className="sr-only">Planejamento financeiro</h1>:<PageHeading title="Planejamento financeiro" subtitle="Organize previsões, compromissos, metas e reservas." />}
     <div className="planning-tabs planning-primary-tabs" role="tablist" aria-label="Grupos do planejamento" onKeyDown={event=>{
       const i=groups.findIndex(g=>g.id===group.id),next=event.key==='ArrowRight'?(i+1)%groups.length:event.key==='ArrowLeft'?(i+groups.length-1)%groups.length:event.key==='Home'?0:event.key==='End'?groups.length-1:-1;
       if(next>=0){event.preventDefault();const id=groups[next]!.id;selectGroup(id);document.getElementById('planning-group-'+id)?.focus();}
@@ -856,14 +857,14 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
       if(next>=0){event.preventDefault();const id=group.sections[next]!.id;setTab(id);document.getElementById('planning-tab-'+id)?.focus();}
     }}><TabMark/>{group.sections.map(({id,label})=><button key={id} id={'planning-tab-'+id} type="button" role="tab" aria-selected={tab===id} aria-controls={'planning-panel-'+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)}>{label}</button>)}</div>:null}
     <div {...(group.id==='overview'?{}:{role:'tabpanel','aria-labelledby':'planning-tab-'+tab})} ref={tabPanel} id={'planning-panel-'+tab} className="planning-tab-panel">
-    {!phoneOverview&&(['overview','forecast','recurrences','cards','debt'] as PlanningSection[]).includes(tab)?<div className="section-heading insight-heading"><NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/><label>Horizonte<NexoSelect aria-label="Horizonte" value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></NexoSelect></label></div>:null}
+    {!phoneOverview&&(['overview','forecast','recurrences','cards','debt'] as PlanningSection[]).includes(tab)?<Fold title="Período" subtitle={monthLabel(month+'-01')+' · '+months+' meses'} icon={CalendarDays} color="var(--accent)"><div className="section-heading insight-heading"><NexoMonthField label="Mês inicial do planejamento" value={month} onChange={setMonth}/><label>Horizonte<NexoSelect aria-label="Horizonte" value={months} onChange={e=>setMonths(Number(e.target.value))}><option value={3}>3 meses</option><option value={6}>6 meses</option><option value={12}>12 meses</option></NexoSelect></label></div></Fold>:null}
     {liabilitySync&&(tab==='debt'||tab==='cards'||tab==='goals')?<LiabilitySyncPanel sync={liabilitySync}/>:null}
     {phoneOverview?<PhonePlanningOverview state={state} today={today} ownerId={ownerId} serverId={serverId} cloud={planningCloud} month={month} months={months} onMonth={setMonth} onMonths={setMonths} onMovements={onMovements} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}
       summary={<PlanningSummarySection forecast={forecast} obligations={obligations} gross={gross} month={month} months={months} onMovements={onMovements}/>}/>:null}
     {!phoneOverview&&(tab==='overview'||tab==='forecast')?<PlanningRegistrySummary key={ownerId+':'+(serverId??'local')} month={month} months={months} ownerId={ownerId} {...(serverId?{serverId}:{})} {...(planningCloud?{cloud:planningCloud}:{})} onGoals={()=>setTab('goals')} onRecurrences={()=>setTab('recurrences')}/>:null}
     {!phoneOverview&&(tab==='overview'||tab==='forecast')?<><PlanningSummarySection forecast={forecast} obligations={obligations} gross={gross} month={month} months={months} onMovements={onMovements}/><PlanningInsights months={months} month={month} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} onMovements={onMovements}/></>:tab==='budget'?<MonthlyBudget state={state} today={today} ownerId={ownerId} {...(budgetSync?{budgetSync}:{})} {...(serverId?{serverId}:{})}/>:tab==='debt'||tab==='cards'?<LiabilityPanel key={tab+':'+(serverId??'local')+':'+ownerId} mode={tab} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} syncAvailable={!!liabilitySync} state={state} today={today} month={month} months={months} ownerId={ownerId} {...(serverId?{serverId}:{})}/>:null}
     {personalTab?<PersonalPlanning key={(serverId??'local')+':'+ownerId} ownerId={ownerId} {...(serverId?{serverId}:{})} accounts={state.accounts} categories={state.categories} ledger={state} section={personalTab} projectionMonths={months} openBackup={openBackup&&tab==='goals'} {...(planningCloud?{cloud:planningCloud}:{})}/>:null}
-    {tab==='goals'?<details className="planning-backup"><summary>Aportes declarados (registros independentes)</summary><p className="form-note">Histórico separado de aportes declarados. Não soma nem substitui as metas e reservas acima; não cadastre a mesma meta duas vezes.</p><GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></details>:null}
+    {tab==='goals'?(phone?<div className="nx-phone"><Fold title="Aportes declarados" subtitle="Registros separados das metas" icon={Layers} color="var(--nexo-cat-comida)"><GoalsPanel key={'p'+(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></Fold></div>:<details className="planning-backup"><summary>Aportes declarados (registros independentes)</summary><p className="form-note">Histórico separado de aportes declarados. Não soma nem substitui as metas e reservas acima; não cadastre a mesma meta duas vezes.</p><GoalsPanel key={(serverId??'local')+':'+ownerId} ownerId={ownerId} syncAvailable={!!liabilitySync} today={today} {...(serverId?{serverId}:{})}/></details>):null}
     </div></div>
   </section>;
 }

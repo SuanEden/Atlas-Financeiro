@@ -17,3 +17,20 @@
 .app-shell[data-theme] .nx-plan-sheet .budget-editor{display:grid;grid-template-columns:1fr;gap:12px;margin:0;padding:0;border:0;background:none}
 .app-shell[data-theme] .nx-planning.monthly-budget .period-filter{display:block;width:100%;max-width:none}
 .app-shell[data-theme] .nx-planning.monthly-budget .period-filter>*{width:100%;max-width:none}
+/* Organização, Compromissos e Crédito. */
+.nx-planning .planning-section,.planning-embedded.nx-planning{display:grid;gap:10px;min-width:0}
+.nx-planning .planning-section>*{margin:0;min-width:0}
+.app-shell[data-theme] .nx-planning>.planning-section{margin:0;padding:0;border:0;background:none;box-shadow:none}
+.app-shell[data-theme] .nx-plan-sheet :is(.planning-section,.planning-cloud-panel){display:grid;gap:12px;margin:0;padding:0;border:0;background:none;box-shadow:none}
+.app-shell[data-theme] .nx-plan-sheet .planning-grid{grid-template-columns:1fr}
+.app-shell[data-theme] .nx-plan-sheet .button{width:100%;justify-content:center}
+.app-shell[data-theme] .nx-plan-sheet>.liability-action{display:grid;gap:10px;margin:0;padding:0;border:0;background:none}
+.app-shell[data-theme] .nx-planning.liabilities-panel{margin:0;padding:0;border:0;background:none;box-shadow:none}
+.nx-planning.liabilities-panel>*{margin:0;min-width:0}
+.app-shell[data-theme] .nx-planning.liabilities-panel .liability-toolbar>.button--primary{width:100%;min-height:54px;justify-content:center;border-radius:999px}
+.nx-need{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.app-shell[data-theme] .nx-need>button{min-height:48px;padding:0 4px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--muted);font:inherit;font-weight:700}
+.app-shell[data-theme] .nx-need>button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.app-shell[data-theme] .nx-planning input[type=search]{width:100%;min-height:52px;margin-top:6px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--atlas-field);color:var(--ink);font-size:16px}
+.planning-tab-panel>.nx-item,.planning-tab-panel>.nx-phone{margin-block:0 10px}
+.planning-tab-panel>.planning-embedded+.nx-phone{margin-top:10px}
