@@ -14,7 +14,7 @@ test('gasto em restaurante é classificado sozinho em Alimentação',async({page
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Valor em reais').fill('42,00');
   await dialog.getByLabel(/Descrição/).fill('Restaurante Bom Prato');
-  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+  await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
   await page.getByRole('navigation',{name:testInfo.project.name==='mobile-edge'?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
   await expect(page.locator('.automation-note')).toContainText('1 gasto(s) classificado(s)');
   if(testInfo.project.name==='mobile-edge')await expect(page.locator('.mobile-home')).toContainText('Alimentação');
@@ -41,7 +41,7 @@ test('Pix entre contas próprias não vira gasto nem receita e pode ser desfeito
     await dialog.getByLabel('Valor em reais').fill('50,00');
     await dialog.getByLabel(/Descrição/).fill('Pix transferência');
     await dialog.getByRole('combobox',{name:'Conta',exact:true}).selectOption({label:account});
-    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
     await expect(dialog).toBeHidden();
   };
   await add('Despesa','Banco Um');
@@ -108,8 +108,8 @@ test('avisa quando uma categoria gasta bem mais que no mês passado',async({page
     const dialog=page.getByRole('dialog');
     await dialog.getByLabel('Valor em reais').fill(value);
     await dialog.getByLabel(/Descrição/).fill('Restaurante');
-    await dialog.getByRole('combobox',{name:'Categoria opcional'}).selectOption({label:'Alimentação'});
-    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    {const chip=dialog.getByRole('group',{name:'Categoria'}).getByRole('button',{name:'Alimentação',exact:true});if(await chip.count())await chip.click();else await await dialog.getByRole('combobox',{name:'Categoria opcional'}).selectOption({label:'Alimentação'});}
+    await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
     await expect(dialog).toBeHidden();
   };
   await add('200,00');
@@ -140,7 +140,7 @@ test('mostra a assinatura cobrada em três meses seguidos',async({page},testInfo
     const dialog=page.getByRole('dialog');
     await dialog.getByLabel('Valor em reais').fill('39,90');
     await dialog.getByLabel(/Descrição/).fill('Netflix');
-    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
     await expect(dialog).toBeHidden();
   }
   const card=page.locator('.subscriptions-card');
@@ -164,8 +164,10 @@ test('mostra na tela inicial a conta que vence nos próximos dias',async({page},
   await dialog.locator('summary').click();
   await dialog.getByRole('combobox',{name:'Status'}).selectOption('planned');
   await dialog.getByLabel('Repetir mensalmente').check();
+  const rules=dialog.getByText('Regras da repetição');
+  if(await rules.count())await rules.click();
   await dialog.getByLabel(/Dia do vencimento/).fill('10');
-  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+  await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
   await expect(dialog).toBeHidden();
   const card=page.locator('.due-soon');
   await expect(card).toContainText('vence em 10/12');

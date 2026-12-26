@@ -17,7 +17,7 @@ test('ao memorizar um padrão, pergunta se muda os anteriores iguais',async({pag
     const form=page.getByRole('dialog');
     await form.getByLabel('Valor em reais').fill('10,00');
     await form.getByLabel(/Descrição/).fill(description);
-    await form.getByRole('button',{name:'Salvar lançamento'}).click();
+    await form.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
     await expect(form).toHaveCount(0);
   }
   await nav.getByRole('button',{name:'Gastos',exact:true}).click();

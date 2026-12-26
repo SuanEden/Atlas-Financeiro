@@ -14,7 +14,7 @@ test('tocar ou deslizar nas barras leva ao dia, e o número da versão toca o ce
     const form=page.getByRole('dialog');
     await form.getByLabel('Valor em reais').fill(day+',00');
     await form.getByLabel(/Descrição/).fill('Compra no débito|Loja do dia '+day);
-    await form.getByRole('button',{name:'Salvar lançamento'}).click();
+    await form.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
     await expect(form).toHaveCount(0);
   }
   await page.clock.setFixedTime(new Date(2026,11,20,12));

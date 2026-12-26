@@ -25,7 +25,7 @@ async function record(page: Page, kind: string, amount: string, description: str
     await dialog.getByRole('combobox', { name: 'Certeza', exact: true }).selectOption('estimated');
   }
   if (repeated) await dialog.locator('form').evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
-  else await dialog.getByRole('button', { name: 'Salvar lançamento' }).click();
+  else await dialog.getByRole('button', { name: /^Salvar (lançamento|despesa|receita|transferência|previsão)$/ }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -54,7 +54,7 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   }
   await dialog.getByLabel('Valor em reais').fill('1,234');
-  await dialog.getByRole('button', { name: 'Salvar lançamento' }).click();
+  await dialog.getByRole('button', { name: /^Salvar (lançamento|despesa|receita|transferência|previsão)$/ }).click();
   await expect(dialog.getByRole('alert')).toContainText('formato brasileiro');
   await page.screenshot({ path: join(tmpdir(), `atlas-i2-error-${info.project.name}.png`), fullPage: true });
   await page.keyboard.press('Escape');

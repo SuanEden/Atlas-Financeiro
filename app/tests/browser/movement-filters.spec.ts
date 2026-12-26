@@ -11,7 +11,7 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Valor em reais').fill('18,00');
  await dialog.getByLabel(/Descrição/).fill('Compra sintética filtro');
- await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+ await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
  await expect(dialog).toHaveCount(0);
  const mobile=info.project.name==='mobile-edge';
  await page.getByRole('navigation',{name:mobile?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:mobile?'Gastos':'Movimentações',exact:true}).click();

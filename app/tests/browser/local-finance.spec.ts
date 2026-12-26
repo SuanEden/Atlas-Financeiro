@@ -44,10 +44,10 @@ test('conta, categoria, despesa, correção e backup sobrevivem à recarga', asy
   const transactionDialog = page.getByRole('dialog');
   await transactionDialog.getByLabel('Valor em reais').fill('18,00');
   await expect(transactionDialog.getByRole('combobox').first()).not.toHaveValue('');
-  await transactionDialog.getByRole('combobox').nth(1).selectOption({ label: 'Mercado de teste' });
+  {const chip=transactionDialog.getByRole('group',{name:'Categoria'}).getByRole('button',{name:'Mercado de teste',exact:true});if(await chip.count())await chip.click();else await await transactionDialog.getByRole('combobox').nth(1).selectOption({ label: 'Mercado de teste' });}
   await transactionDialog.getByLabel(/Descrição/).fill('Compra de teste');
   await page.screenshot({ path: join(tmpdir(), `atlas-i2-form-${testInfo.project.name}.png`), fullPage: true });
-  await transactionDialog.getByRole('button', { name: 'Salvar lançamento' }).click();
+  await transactionDialog.getByRole('button', { name: /^Salvar (lançamento|despesa|receita|transferência|previsão)$/ }).click();
 
   await navigate(page, testInfo, 'Início');
   await expect(page.getByText('R$ 32,00').first()).toBeVisible();
@@ -110,11 +110,11 @@ test('transferência para reserva mantém o total entre contas', async ({ page }
 
   await page.getByRole('button', { name: /Transferir ou (separar reserva|guardar)/ }).click();
   const transactionDialog = page.getByRole('dialog');
-  await transactionDialog.getByRole('button', { name: 'Transferência' }).click();
+  await transactionDialog.getByRole('button', { name: /^Transfer(ência|ir)$/ }).click();
   await transactionDialog.getByLabel('Valor em reais').fill('10,00');
   await transactionDialog.getByRole('combobox').nth(0).selectOption({ label: 'Conta livre' });
   await transactionDialog.getByRole('combobox').nth(1).selectOption({ label: 'Reserva de teste' });
-  await transactionDialog.getByRole('button', { name: 'Salvar lançamento' }).click();
+  await transactionDialog.getByRole('button', { name: /^Salvar (lançamento|despesa|receita|transferência|previsão)$/ }).click();
 
   await navigate(page, testInfo, 'Início');
   const summary = page.getByLabel('Resumo dos saldos');
@@ -174,7 +174,7 @@ test('reclassificação local preserva valor e não cria estorno',async({page},t
  const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Valor em reais').fill('20,00');
  await dialog.getByLabel(/Descrição/).fill('Despesa reclassificável');
- await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+ await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
  await navigate(page,testInfo,'Movimentações');
  const row=page.locator('.history-row').filter({has:page.getByText('Despesa reclassificável',{exact:true})});
  await openItem(page,testInfo,'Despesa reclassificável');

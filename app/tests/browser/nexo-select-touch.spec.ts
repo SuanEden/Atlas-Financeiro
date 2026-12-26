@@ -13,9 +13,10 @@ test('no celular, tocar numa opção dentro de uma janela escolhe e mantém a es
   await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
   await page.getByRole('button',{name:'Novo lançamento'}).last().click();
   const dialog=page.getByRole('dialog');
-  const select=dialog.locator('.nexo-select').filter({has:page.locator('option',{hasText:'Categoria do toque'})});
+  const select=dialog.locator('.nexo-select').filter({has:page.locator('option',{hasText:'Previsto / pendente'})});
+  await dialog.locator('summary').first().tap();
   await select.locator('.nexo-select-trigger').tap();
-  await page.locator('.nexo-select-option',{hasText:'Categoria do toque'}).tap();
-  await expect(select.locator('.nexo-select-trigger-text')).toHaveText('Categoria do toque');
+  await page.locator('.nexo-select-option',{hasText:'Previsto / pendente'}).tap();
+  await expect(select.locator('.nexo-select-trigger-text')).toHaveText('Previsto / pendente');
   await expect(page.locator('.nexo-select-popup')).toHaveCount(0);
 });

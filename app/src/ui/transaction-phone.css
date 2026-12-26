@@ -1,0 +1,46 @@
+/* Novo lançamento no celular (.nx-form só existe com usePhone). */
+.app-shell[data-theme] .transaction-form.nx-form{display:flex;flex-direction:column;gap:10px;padding:10px 18px 0}
+.nx-form>*{flex:none;margin:0;min-width:0}
+.app-shell[data-theme] .nx-form .segment-control{position:relative;display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:999px}
+.app-shell[data-theme] .nx-form .segment-control>button{position:relative;z-index:1;flex:1;min-height:46px;border:0;border-radius:999px;background:none;color:var(--muted);font-size:.95rem}
+.app-shell[data-theme] .nx-form .segment-control>button.is-active{color:var(--atlas-on-accent);background:var(--accent)}
+.app-shell[data-theme] .nx-form .segment-control.nx-has-mark>button.is-active{background:none}
+.app-shell[data-theme] .nx-form .segment-control>.nx-tab-mark{border-radius:999px;background:var(--accent)}
+
+.app-shell[data-theme] .transaction-form.nx-form .amount-field{gap:0;font-size:0}
+.app-shell[data-theme] .transaction-form.nx-form .amount-field>span{justify-content:center;border:0;font-size:2.6rem}
+.app-shell[data-theme] .transaction-form.nx-form .amount-field .currency-prefix{border:0;padding:0 8px 0 0;font-size:2.6rem;font-weight:800}
+.app-shell[data-theme] .transaction-form.nx-form .amount-field input{max-width:74%;min-height:64px;padding:0 4px;border:0;border-radius:var(--atlas-radius-control);background:none;box-shadow:none;font-size:2.9rem;font-weight:800;letter-spacing:-.03em}
+.app-shell[data-theme] .transaction-form.nx-form .amount-field input:focus-visible{outline:0;box-shadow:inset 0 -3px 0 var(--accent)}
+
+.nx-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}
+.app-shell[data-theme] .transaction-form.nx-form .nx-cats>button{display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;min-height:0;padding:0;border:0;border-radius:var(--atlas-radius-control);background:none;box-shadow:none;color:var(--muted);font:inherit;font-weight:500;font-size:.82rem;line-height:1.2;overflow-wrap:anywhere}
+.nx-cats>button>span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:var(--cat);background:color-mix(in srgb,var(--cat) 18%,transparent)}
+.app-shell[data-theme="light"] .nx-cats>button>span{color:color-mix(in srgb,var(--cat) 55%,#000)}
+.app-shell[data-theme] .transaction-form.nx-form .nx-cats>button[aria-pressed="true"]{background:none;border:0;box-shadow:none;color:var(--ink);font-weight:800}
+.app-shell[data-theme] .transaction-form.nx-form .nx-cats>button[aria-pressed="true"]>span{color:#0E0E10;background:var(--cat)}
+
+.app-shell[data-theme] .nx-form .nx-description>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app-shell[data-theme] .nx-form .nx-description input{min-height:52px;padding:0 16px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field)}
+
+.nx-tiles-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;align-items:end}
+.nx-tiles-row.is-single{grid-template-columns:1fr}
+.app-shell[data-theme] .nx-tiles-row .nexo-select-trigger{min-height:58px}
+.app-shell[data-theme] .nx-date-tile{display:flex;gap:10px;align-items:center;min-width:0;min-height:58px;padding:0 12px;border:1px solid var(--atlas-field-line);border-radius:var(--atlas-radius-control);background:var(--atlas-field);color:var(--ink);font:inherit;text-align:left}
+.nx-date-tile svg{flex:none;color:var(--muted)}
+.nx-date-tile span{display:grid}
+.nx-date-tile small{color:var(--muted)}
+
+.app-shell[data-theme] .nx-form .form-details{padding:0 14px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field)}
+.app-shell[data-theme] .nx-form .form-details>summary{display:flex;align-items:center;justify-content:space-between;min-height:54px;margin:0;list-style:none;color:var(--ink);font-size:1.02rem}
+.nx-form .form-details>summary::-webkit-details-marker{display:none}
+.nx-form .form-details>summary::after{content:"›";color:var(--muted);font-size:1.5rem}
+.nx-form .form-details[open]>summary::after{transform:rotate(90deg)}
+.nx-form .form-details[open]{padding-bottom:14px!important;display:block}
+.nx-form .form-details>*+*{margin-top:12px}
+.app-shell[data-theme] .nx-form .nx-rules{padding:0;background:none}
+
+.app-shell[data-theme] .nx-form .dialog-actions{margin:auto -18px 0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));border:0}
+.app-shell[data-theme] .nx-form .dialog-actions .button{width:100%;min-height:56px;justify-content:center;border-radius:999px;font-size:1.05rem}
+.app-shell[data-theme] .transaction-form.nx-form label.check-field{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:44px}
+.app-shell[data-theme] .transaction-form.nx-form label.check-field input{flex:none;width:26px;height:26px;min-height:0;margin:0}

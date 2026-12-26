@@ -243,9 +243,9 @@ test('porcentagem do gráfico abre somente o recorte selecionado',async({page},t
     await page.getByRole('button',{name:'Novo lançamento'}).last().click();
     const dialog=page.getByRole('dialog');
     await dialog.getByLabel('Valor em reais').fill(amount);
-    await dialog.getByRole('combobox').nth(1).selectOption({label:category});
+    {const chip=dialog.getByRole('group',{name:'Categoria'}).getByRole('button',{name:category,exact:true});if(await chip.count())await chip.click();else await await dialog.getByRole('combobox').nth(1).selectOption({label:category});}
     await dialog.getByLabel(/Descrição/).fill(description);
-    await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
+    await dialog.getByRole('button',{name:/^Salvar (lançamento|despesa|receita|transferência|previsão)$/}).click();
   }
   await page.getByRole('navigation',{name:testInfo.project.name==='mobile-edge'?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:'Início',exact:true}).click();
   await openFullReport(page);
