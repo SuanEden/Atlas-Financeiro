@@ -3,9 +3,12 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {calculateBudgetUsage,calculateCashTotals,calculateSafeSpend,formatBRL,type LocalFinancialState} from '../domain';
 import {load} from './MonthlyBudget';
-import {Landmark,WalletCards} from 'lucide-react';
+import {Bell,Landmark,WalletCards} from 'lucide-react';
 import type {BudgetSyncView} from './use-budget-sync';
 import './mobile-home.css';
+import {usePhone} from './use-phone';
+import {CategoryRow,Donut,limitStatus} from './CommonPieces';
+import {categoryStyle} from './category-style';
 
 export function monthSpending(state:LocalFinancialState,today:string,history:{categoryId:string;month:string;limitCents:string|null;recordedAt:string}[]){
   const month=today.slice(0,7),limits=new Map<string,bigint>();
@@ -18,13 +21,7 @@ export function monthSpending(state:LocalFinancialState,today:string,history:{ca
     .sort((a,b)=>{const over=(r:{spent:bigint;limit:bigint|undefined})=>r.limit!==undefined&&r.spent>r.limit?1:0;return over(b)-over(a)||(a.spent<b.spent?1:a.spent>b.spent?-1:0);});
 }
 
-/* A tela resumida só existe no celular; no computador o painel continua idêntico. */
-export function usePhone(){
-  const read=()=>typeof matchMedia==='function'&&matchMedia('(max-width:760px)').matches;
-  const [phone,setPhone]=useState(read);
-  useEffect(()=>{if(typeof matchMedia!=='function')return;const media=matchMedia('(max-width:760px)'),change=()=>setPhone(media.matches);change();media.addEventListener('change',change);return()=>media.removeEventListener('change',change);},[]);
-  return phone;
-}
+export {usePhone};
 
 type Props={state:LocalFinancialState;today:string;ownerId:string;serverId:string;budgetSync?:BudgetSyncView;pending:number;
   onAccounts:()=>void;onBanks?:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode;note?:ReactNode;subscriptions?:ReactNode};
@@ -36,7 +33,13 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
   const safe=calculateSafeSpend(state,today);
   const daysLeft=BigInt(Number(safe.through.slice(8))-Number(today.slice(8))+1);
   const cash=calculateCashTotals(state,{start:today.slice(0,7)+'-01',end:today});
-  const rows=monthSpending(state,today,history),top=rows.slice(0,4),biggest=top.reduce((max,r)=>r.spent>max?r.spent:max,1n);
+  const rows=monthSpending(state,today,history),top=rows.slice(0,4);
+  const styleOf=(id:string)=>categoryStyle(state.categories.find(c=>c.id===id)!,state.categories);
+  /* só as categorias principais, para a subcategoria não contar duas vezes; o resto vira "Outros" */
+  const roots=rows.filter(r=>!state.categories.find(c=>c.id===r.id)?.parentId&&r.spent>0n);
+  const rest=cash.expenseCents-roots.reduce((sum,r)=>sum+r.spent,0n);
+  const slices=[...roots.map(r=>({id:r.id,label:r.name,cents:r.spent,color:styleOf(r.id).color})),...(rest>0n?[{id:'other',label:'Outros',cents:rest,color:'var(--muted)'}]:[])];
+  const over=rows.find(r=>limitStatus(r.spent,r.limit)==='over');
   const until=safe.through.slice(8)+'/'+safe.through.slice(5,7);
   const short=safe.shortfallCents!==undefined&&safe.shortfallCents>0n;
   return <div className="mobile-home">
@@ -57,15 +60,12 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
       <button type="button" onClick={onAccounts}><WalletCards size={22} aria-hidden="true"/>Minhas contas</button>
       {onBanks?<button type="button" onClick={onBanks}><Landmark size={22} aria-hidden="true"/>Bancos</button>:null}
     </div>
+    {over?<button type="button" className="mobile-home-alert" onClick={onPlanning}><Bell size={22} aria-hidden="true"/><span><b>{over.name} passou do limite</b> em {formatBRL(over.spent-over.limit!)}. Quer ajustar?</span></button>:null}
     <section className="mobile-home-card" aria-label="Seu mês até agora">
       <h2>Seu mês até agora</h2>
       <div className="mobile-home-pair"><div><span>Entrou</span><b>{formatBRL(cash.incomeCents)}</b></div><div><span>Saiu</span><b>{formatBRL(cash.expenseCents)}</b></div></div>
-      {top.map(row=>{const over=row.limit!==undefined&&row.spent>row.limit,near=!over&&row.limit!==undefined&&row.spent*10n>=row.limit*8n;
-        const width=Number((row.spent<0n?0n:row.spent)*100n/(row.limit??biggest));
-        return <div className={'mobile-home-row'+(over?' is-over':near?' is-near':row.limit===undefined?' is-free':'')} key={row.id}>
-          <div><span>{row.name}{over?<em> passou do limite</em>:near?<em> perto do limite</em>:null}</span><span>{formatBRL(row.spent)}{row.limit!==undefined?' de '+formatBRL(row.limit):''}</span></div>
-          <i><i style={{width:Math.min(100,width)+'%'}}/></i>
-        </div>;})}
+      {slices.length?<Donut caption="Gastos no mês" slices={slices}/>:null}
+      {top.map(row=><CategoryRow key={row.id} name={row.name} style={styleOf(row.id)} spentCents={row.spent} limitCents={row.limit} onClick={onMovements}/>)}
       {!top.length?<p className="mobile-home-note">Nenhum gasto com categoria neste mês.</p>:null}
       <button type="button" className="button button--primary mobile-home-report" onClick={onReport}>Relatório do mês</button>
       <div className="mobile-home-links"><button type="button" className="text-button" onClick={onMovements}>Ver gastos</button><button type="button" className="text-button" onClick={onPlanning}>Definir limites</button></div>

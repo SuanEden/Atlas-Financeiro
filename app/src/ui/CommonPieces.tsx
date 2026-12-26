@@ -29,16 +29,18 @@ export function CategoryRow({name,style:{color,Icon},spentCents,limitCents,onCli
 
 export type DonutSlice={id:string;label:string;cents:bigint;color:string};
 /* Só valores positivos entram na rosca; o total no centro é o mesmo das fatias. */
-export function Donut({slices,caption}:{slices:readonly DonutSlice[];caption:string}){
+export function Donut({slices,caption,valueCents,ofCents}:{slices:readonly DonutSlice[];caption:string;valueCents?:bigint;ofCents?:bigint}){
   const rows=slices.filter(s=>s.cents>0n),total=rows.reduce((sum,s)=>sum+s.cents,0n);
+  /* com ofCents, as fatias são parte de um todo maior e o centro mostra valueCents */
+  const whole=ofCents!==undefined&&ofCents>total?ofCents:total,shown=valueCents??total;
   let start=0;
-  return <figure className="nx-donut" aria-label={caption+' '+formatBRL(total)+(rows.length?': '+rows.map(s=>s.label+' '+formatBRL(s.cents)).join(', '):'')} role="img">
+  return <figure className="nx-donut" aria-label={caption+' '+formatBRL(shown)+(rows.length?': '+rows.map(s=>s.label+' '+formatBRL(s.cents)).join(', '):'')} role="img">
     <svg viewBox="0 0 120 120" aria-hidden="true">
       <circle className="nx-donut-track" cx="60" cy="60" r="50"/>
-      {rows.map(s=>{const size=Number(s.cents*100000n/total)/1000,offset=start;start+=size;
+      {rows.map(s=>{const size=Number(s.cents*100000n/whole)/1000,offset=start;start+=size;
         return <circle key={s.id} cx="60" cy="60" r="50" pathLength="100" stroke={s.color} strokeDasharray={size+' '+(100-size)} strokeDashoffset={-offset}/>;})}
     </svg>
-    <figcaption aria-hidden="true"><small>{caption}</small><strong>{formatBRL(total)}</strong></figcaption>
+    <figcaption aria-hidden="true"><small>{caption}</small><strong>{formatBRL(shown)}</strong></figcaption>
   </figure>;
 }
 

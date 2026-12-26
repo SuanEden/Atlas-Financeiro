@@ -43,3 +43,18 @@
 .nx-confirm>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .app-shell[data-theme] .nx-confirm .button{min-height:48px;justify-content:center}
 .app-shell[data-theme] .nx-save:is(.is-saving,.is-saved){opacity:1}
+
+.nx-limits,.nx-limit-group{display:grid;gap:8px;min-width:0}
+.nx-limits-used{margin:0;text-align:center;color:var(--muted);font-size:1rem}
+.nx-limit-group h3{margin:8px 0 0;font-size:1.15rem}
+.nx-limit-group .nx-cat-row,.nx-cat-card{padding:12px;border-radius:var(--atlas-radius-card);background:var(--surface);border:1px solid var(--line)}
+.app-shell[data-theme] .nx-limits-new{min-height:52px;width:100%;justify-content:center;font-size:1.05rem}
+@media(prefers-reduced-motion:no-preference){
+  .nx-limit-group .nx-cat-row,.mobile-home>*,.mobile-home .nx-cat-row{animation:nx-row 360ms cubic-bezier(.2,.75,.25,1) backwards}
+  .mobile-home>:nth-child(2),.nx-cat-row:nth-of-type(2){animation-delay:70ms}
+  .mobile-home>:nth-child(3),.nx-cat-row:nth-of-type(3){animation-delay:140ms}
+  .mobile-home>:nth-child(n+4),.nx-cat-row:nth-of-type(n+4){animation-delay:200ms}
+  .nx-cat-bar>span{animation:nx-grow var(--nexo-motion-chart,650ms) ease-out backwards}
+  @keyframes nx-row{from{opacity:0;transform:translateY(12px)}}
+  @keyframes nx-grow{from{width:0}}
+}

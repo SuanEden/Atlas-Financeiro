@@ -1,6 +1,8 @@
 import {NexoMonthField} from './NexoMonthField';
 import { NexoSelect } from './NexoSelect';
-import {useState} from 'react';
+import {useRef,useState} from 'react';
+import {usePhone} from './use-phone';
+import {LimitsOverview} from './LimitsOverview';
 import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
 import {budgetConflict,type BudgetSyncView} from './use-budget-sync';
 import {financialMonthPeriod} from './financial-view';
@@ -45,6 +47,9 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
    localStorage.setItem(storageKey,JSON.stringify(next));setHistory(next);if(clear)setValue('');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o orçamento local.');}
  }
+ const phone=usePhone();
+ const form=useRef<HTMLFormElement>(null);
+ const goToForm=(id:string)=>{choose(id);form.current?.scrollIntoView({block:'center'});form.current?.querySelector('input')?.focus({preventScroll:true});};
  const rows=all.map(c=>({c,usage:calculateBudgetUsage(state,month,c.id,today),raw:current.get(c.id)}));
  const activeRows=rows.filter(({usage,raw})=>!!raw||usage.spentCents!==0n||usage.pendingCents!==0n);
  const inactiveRows=rows.filter(({usage,raw})=>!raw&&usage.spentCents===0n&&usage.pendingCents===0n);
@@ -56,22 +61,26 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
     <div className="budget-values"><span>Realizado <b>{formatBRL(usage.spentCents)}</b></span><span>Compromissos <b>{formatBRL(usage.pendingCents)}</b></span><span>Limite <b>{limit===undefined?'—':formatBRL(limit)}</b></span><span>Restante <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents)}</b></span><span>Após compromissos <b>{limit===undefined?'—':formatBRL(limit-usage.spentCents-usage.pendingCents)}</b></span></div>
    </article>;
  };
+ const limited=rows.flatMap(({c,usage,raw})=>raw?[{category:c,spentCents:usage.spentCents,pendingCents:usage.pendingCents,limitCents:BigInt(raw)}]:[]);
+ const daysLeft=month===today.slice(0,7)?new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).getUTCDate()-Number(today.slice(8))+1:undefined;
+ const details=all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{activeRows.map(renderRow)}{inactiveRows.length>0?<details className="budget-history"><summary>Categorias sem limite ou valores no mês · {inactiveRows.length}</summary>{inactiveRows.map(renderRow)}</details>:null}</div>;
  return <section className="flow-section monthly-budget" aria-labelledby="budget-title">
   <div className="section-heading"><div><p className="section-kicker">Planejamento · {sync?'nuvem':'local'}</p><h2 id="budget-title">Orçamento mensal</h2></div><div className="period-filter"><NexoMonthField label="Mês do orçamento" value={month} onChange={next=>{setMonth(next||today.slice(0,7));setCategory('');setValue('');}}/></div></div>
+  {phone&&(!sync||ready)?<LimitsOverview rows={limited} categories={state.categories} daysLeft={daysLeft} onPick={goToForm} onNew={()=>goToForm('')}/>:null}
   <p className="form-note">{sync?'Limites confirmados ficam disponíveis offline após a primeira consulta. Alterações locais aguardam confirmação da nuvem; conflitos exigem revisão.':'Limites são salvos apenas neste navegador, separados dos lançamentos.'} Categorias superiores incluem suas subcategorias: não some esses limites como se fossem independentes.</p>
   {sync?<div className="budget-cloud-status"><span role="status">{busy?'Conferindo nuvem…':!ready?'Aguardando primeira consulta':!sync.online?'Cópia local · offline':sync.snapshot?.pending.length?'Alterações de orçamento pendentes':'Histórico local recebido'}</span><button className="button button--secondary" type="button" disabled={busy||!sync.online} onClick={()=>void sync.refresh()}>Atualizar orçamento</button></div>:null}
   {sync?.error?<p role="alert" className="form-error">{sync.error}</p>:null}
   {sync?.snapshot?.pending.length?<section className="budget-pending"><h3>Alterações aguardando confirmação</h3>{sync.snapshot.pending.map(p=><div className="budget-row" key={p.id}><strong>{labelFor(p.categoryId)} · {p.month}</strong><p>{p.limitCents===null?'Remover limite':formatBRL(BigInt(p.limitCents))} · {budgetConflict(sync.snapshot!,p)?'Conflito: outro dispositivo alterou este limite':'Pendente de envio ou confirmação'}</p>{budgetConflict(sync.snapshot!,p)?<button type="button" className="button button--secondary" disabled={busy||!sync.online} onClick={()=>{if(window.confirm('Aceitar o limite remoto e guardar esta tentativa no histórico?'))void sync.acceptRemote(p.id).catch(e=>setError(e instanceof Error?e.message:'Não foi possível registrar a decisão.'));}}>Aceitar remoto e preservar tentativa</button>:null}</div>)}</section>:null}
   {sync?.snapshot?.dismissed.length?<details className="budget-history"><summary>Tentativas preservadas · {sync.snapshot.dismissed.length}</summary>{sync.snapshot.dismissed.map(p=><p key={p.id}>{p.month} · {labelFor(p.categoryId)} · {p.limitCents===null?'Remoção':formatBRL(BigInt(p.limitCents))}</p>)}</details>:null}
   {sync&&localHistory.length>0?<details className="budget-history"><summary>Histórico local anterior · {localHistory.length} alterações</summary><p>Os registros anteriores permanecem preservados. Para levar um limite à nuvem, selecione o mês e categoria e use o valor como referência; salve explicitamente.</p>{localHistory.slice().reverse().map((r,i)=><p key={i}>{r.month} · {labelFor(r.categoryId)} · {r.limitCents===null?'Removido':formatBRL(BigInt(r.limitCents))}</p>)}</details>:null}
-  <form className="budget-editor" onSubmit={e=>{e.preventDefault();void save();}}>
+  <form ref={form} className="budget-editor" onSubmit={e=>{e.preventDefault();void save();}}>
    <label>Categoria<NexoSelect variant="category" aria-label="Categoria do orçamento" value={category} onChange={e=>choose(e.target.value)}><option value="">Selecione</option>{selectable.map(c=><option data-nexo-kind={c.kind} value={c.id} key={c.id}>{labelFor(c.id)}</option>)}</NexoSelect></label>
    <label>Limite mensal (R$)<input aria-label="Limite mensal" inputMode="decimal" placeholder="0,00" value={value} onChange={e=>setValue(e.target.value)}/></label>
    <button className="button button--primary" disabled={!category||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))}>Salvar limite</button>
    <button className="button button--secondary" type="button" disabled={!category||!current.get(category)||(!sync&&!!initial.error)||!!sync&&(!ready||busy||!!sync.snapshot?.pending.some(p=>p.categoryId===category&&p.month===month))} onClick={()=>void save(true)}>Remover limite</button>
   </form>
   {error?<p className="form-error" role="alert">{error}</p>:null}
-  {all.length===0?<p className="compact-empty">Cadastre categorias de despesa para organizar o orçamento.</p>:<div className="budget-rows">{activeRows.map(renderRow)}{inactiveRows.length>0?<details className="budget-history"><summary>Categorias sem limite ou valores no mês · {inactiveRows.length}</summary>{inactiveRows.map(renderRow)}</details>:null}</div>}
+  {phone?<details className="budget-history"><summary>Detalhes por categoria</summary>{details}</details>:details}
   <details className="budget-history"><summary>Histórico de limites · {history.filter(r=>r.month===month).length} alterações</summary>{history.filter(r=>r.month===month).slice().reverse().map((r,i)=><p key={i}>{labelFor(r.categoryId)} · {r.limitCents===null?'Limite removido':formatBRL(BigInt(r.limitCents))} · {new Date(r.recordedAt).toLocaleString('pt-BR')}</p>)}</details>
   <p className="form-note">Exportação e recuperação disponíveis na Central de dados.</p>
  </section>;

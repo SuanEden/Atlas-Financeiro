@@ -21,6 +21,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 2 feita e publicada (26/12/2026):** barra Início, Gastos, +, Limites, Mais; atalhos "Minhas contas" e "Bancos" no Início. Limites abre Planejamento > Organização > Orçamentos (a tela própria é a etapa 4).
 
+**Etapas 3 e 4, primeira entrega (26/12/2026, v1.0.27):** Início com rosca, linhas de categoria e aviso de limite; Limites com rosca de livre, grupos de atenção e "Novo limite" (os detalhes antigos ficam em "Detalhes por categoria"). Falta do desenho: "Você tem hoje" e "Guardado" (precisam da regra de contas), "Guardar dinheiro" e escolher o mês no topo do Início.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
@@ -50,7 +52,7 @@ Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem 
 
 ### Problemas encontrados (corrigir nas etapas indicadas)
 - "Definir limites" no Início abria outra parte do Planejamento. **Corrigido na etapa 2** (26/12/2026).
-- Na tela de limites, a barra de uma categoria perto do limite fica verde; no Início fica amarela (etapa 4).
+- Barra perto do limite verde em Limites: no resumo do celular agora é amarela; nos detalhes antigos continua verde.
 
 ## Peças comuns (etapa 1; só as abas já estão nas telas)
 - `ui/category-style.ts`: cor e ícone por categoria. Fora das seis fixas: ícone de etiqueta e uma de seis cores extras escolhida pelo identificador (renomear não muda). Subcategoria herda da principal.

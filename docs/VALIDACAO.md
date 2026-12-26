@@ -1,5 +1,9 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Início e Limites no celular, v1.0.27 (26/12/2026)
+- Unitários: 636 passaram, 1 ignorado; build aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
+- Capturas a 390 px no tema escuro; sem aparelho Android real, sem letra aumentada e sem inspeção visual do tema claro nas telas.
+
 ## Barra de baixo do celular, etapa 2 (26/12/2026)
 - Unitários: 636 passaram, 1 ignorado; build com typecheck aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
 - Testes de navegador atualizados para os novos nomes e caminhos (Gastos; Bancos e Contas pelo "Mais").
