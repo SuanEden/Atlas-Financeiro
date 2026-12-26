@@ -24,7 +24,11 @@
   .mobile-home-note{margin:12px 0 0}
   .mobile-home-links{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
   .mobile-home-links button{min-height:44px}
+  .mobile-home-shortcuts{display:flex;gap:8px}
+  .mobile-home-shortcuts button{display:flex;flex:1;align-items:center;justify-content:center;gap:8px;min-height:52px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;font-weight:700;cursor:pointer}
+  .mobile-home-shortcuts svg{color:var(--accent)}
   .mobile-home-full,.mobile-home-back{width:100%;min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+  .app-shell .bottom-nav>button{font-size:.75rem!important}
   .build-version>span:first-child:not(:only-child){display:none}
   .dashboard-workspace[data-summary]>.page-heading p:not(.section-kicker){display:none}
 }

@@ -19,6 +19,8 @@ Em cada etapa: imagem, aprovação, implementação, teste e, só com autorizaç
 ## Barra de baixo (aprovada em 26/12/2026)
 Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Mais" e ganham atalho no Início. Substitui a barra atual (Início, Extrato, Adicionar, Bancos ou Contas, Mais).
 
+**Etapa 2 feita (26/12/2026, não publicada):** barra Início, Gastos, +, Limites, Mais; atalhos "Minhas contas" e "Bancos" no Início. Limites abre Planejamento > Organização > Orçamentos (a tela própria é a etapa 4).
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
@@ -47,7 +49,7 @@ Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem 
 **Limites** (Planejamento > Organização > Orçamentos, `ui/MonthlyBudget.tsx`): mês; salvar e remover limite; realizado, compromissos, limite, restante e "após compromissos"; subcategorias; categorias sem limite; nuvem, atualizar, pendências, conflitos, tentativas preservadas; histórico.
 
 ### Problemas encontrados (corrigir nas etapas indicadas)
-- "Definir limites" no Início não abre a tela de limites; abre outra parte do Planejamento (etapa 4).
+- "Definir limites" no Início abria outra parte do Planejamento. **Corrigido na etapa 2** (26/12/2026).
 - Na tela de limites, a barra de uma categoria perto do limite fica verde; no Início fica amarela (etapa 4).
 
 ## Peças comuns (etapa 1; só as abas já estão nas telas)

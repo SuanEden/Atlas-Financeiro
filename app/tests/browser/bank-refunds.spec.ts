@@ -11,7 +11,7 @@ test('agrupa estorno parcial sob a compra e encontra o crédito no mês seguinte
   await page.reload();
   const mobile = info.project.name === 'mobile-edge';
   await page.getByRole('navigation', {name: mobile ? 'Navegação móvel' : 'Navegação principal'})
-    .getByRole('button', {name: mobile ? 'Extrato' : 'Movimentações', exact: true}).click();
+    .getByRole('button', {name: mobile ? 'Gastos' : 'Movimentações', exact: true}).click();
   const rows = page.locator('.history-row');
   await expect(rows).toHaveCount(2);
   await rows.getByRole('button', {name: 'Vincular estorno', exact: true}).click();

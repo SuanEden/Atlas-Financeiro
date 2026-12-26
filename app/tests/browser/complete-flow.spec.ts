@@ -6,7 +6,7 @@ import { join } from 'node:path';
 async function navigate(page: Page, destination: string) {
   const mobile = (page.viewportSize()?.width ?? 1280) < 761;
   const nav = page.getByRole('navigation', { name: mobile ? 'Navegação móvel' : 'Navegação principal' });
-  const label = mobile ? ({ Movimentações: 'Extrato', Backup: 'Mais', Categorias: 'Mais', Contas: 'Mais' }[destination] ?? destination) : destination;
+  const label = mobile ? ({ Movimentações: 'Gastos', Backup: 'Mais', Categorias: 'Mais', Contas: 'Mais' }[destination] ?? destination) : destination;
   if (!mobile && destination === 'Backup') await page.getByRole('button',{name:'Central de dados',exact:true}).click();
   else await nav.getByRole('button', { name: label, exact: true }).click();
   if (mobile && (destination === 'Backup' || destination === 'Categorias' || destination === 'Contas')) await page.getByRole('button', { name: destination === 'Backup' ? 'Central de dados' : destination, exact: true }).click();

@@ -19,6 +19,7 @@ import { resolveLibrarySelection,findLibraryMatch } from './application/category
 import { WorkspaceLoading } from './ui/WorkspaceLoading';
 import {
   HardDrive,
+  Gauge,
   Cloud,
   Landmark,
   Home,
@@ -118,7 +119,9 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   const [page, setPage] = useState<Page | 'banks' | 'more' | 'investments' | 'planning'>(()=>{const view=new URLSearchParams(location.search).get('view');return view==='backup'?'backup':view==='banks'&&integration?'banks':'dashboard';});
   const settingsTabs=useRef<HTMLDivElement>(null);
   useTabSlide(()=>settingsTabs.current?.nextElementSibling,page==='categories'?0:page==='backup'?1:-1);
-  const [planningEntry,setPlanningEntry]=useState<{section:PlanningSection;backup:boolean}>({section:'overview',backup:false});
+  const [planningEntry,setPlanningEntry]=useState<{section:PlanningSection;backup:boolean;visit?:number}>({section:'overview',backup:false});
+  /* aba do Planejamento que está na tela, para a barra marcar "Limites" */
+  const [planningSection,setPlanningSection]=useState<PlanningSection>('overview');
   const [reviewExpenses,setReviewExpenses]=useState(false);
   const [modal, setModal] = useState<Modal>();
   const [notice, setNotice] = useState('');
@@ -316,6 +319,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
     const next=updateOverrides(prior,current,userId,ids,categoryId);writeOverrides(localStorage,classificationScope,next);setClassification({scope:classificationScope,rows:next,error:''});window.dispatchEvent(new Event(overridesChanged));};
    if(navigator.locks)await navigator.locks.request('nexo-category-overrides:'+classificationScope,work);else await work();
   }
+  const openLimits=()=>{setPlanningEntry(entry=>({section:'budget',backup:false,visit:(entry.visit??0)+1}));setPlanningSection('budget');setPage('planning');};
   const openCards=()=>{setModal(undefined);setPlanningEntry({section:'cards',backup:false});setPage('planning');};
   const invoiceRecords=useInvoiceRecords(userId,serverId??'local');
   const automation=useAutomation({ready:!loading&&!testMode&&classification.scope===classificationScope&&refundState.scope===classificationScope&&ownTransfers.scope===classificationScope&&fixedBills.scope===classificationScope,state:displayState,owner:userId,serverId:serverId??'local',today,records:invoiceRecords.records});
@@ -360,8 +364,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
               <NexoTasksLink placement="menu" />
               <button type="button" className="nexo-theme-toggle" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
             </div></section> : null}
-            {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={displayState} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
-            {page === 'dashboard' ? <Dashboard intelligence={intelligence} automationNote={<><DueSoonCard state={displayState} records={invoiceRecords.records} today={today}/><AutomationNote result={automation} onCategories={()=>setPage('categories')}/></>} integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={displayState} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}
+            {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup+':'+(planningEntry.visit??0)} onSection={setPlanningSection} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={displayState} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}
+            {page === 'dashboard' ? <Dashboard onLimits={openLimits} {...(integration || bankPanel !== undefined ? {onBanks:()=>setPage('banks')} : {})} intelligence={intelligence} automationNote={<><DueSoonCard state={displayState} records={invoiceRecords.records} today={today}/><AutomationNote result={automation} onCategories={()=>setPage('categories')}/></>} integration={integration} {...(serverId?{serverId}:{})} {...(budgetSync?{budgetSync}:{})} state={displayState} today={today} userId={userId} onAddAccount={() => setModal({ type: 'account' })} onAddTransaction={openTransaction} onNavigate={(next)=>{setReviewExpenses(false);setPage(next);}} onReviewExpenses={()=>{setReviewExpenses(true);setPage('movements');}} onFinancialAction={destination=>{setReviewExpenses(destination==='review');if(destination==='planning')setPlanningEntry({section:'forecast',backup:false});setPage(destination==='review'?'movements':destination);}} /> : null}
             {page === 'movements' ? <MovementsView onUndoBill={eventId=>{try{writeFixedBills(localStorage,classificationScope,dismissFixedBill(readFixedBills(localStorage,classificationScope),eventId));window.dispatchEvent(new Event(fixedBillsChanged));setNotice('Baixa desfeita. A conta fixa voltou a aparecer como pendente.');}catch{setNotice('Não foi possível desfazer a baixa.');}}} onUndoTransfer={eventId=>{try{writeOwnTransfers(localStorage,classificationScope,dismissOwnTransfer(readOwnTransfers(localStorage,classificationScope),eventId));window.dispatchEvent(new Event(ownTransfersChanged));setNotice('Marcação desfeita. Os dois lançamentos voltaram a contar.');}catch{setNotice('Não foi possível desfazer a marcação.');}}} invoiceStatuses={invoiceStatuses} intelligence={intelligence} onInvoice={eventId=>setModal({type:'invoice_link',eventId})} today={today} initialReview={reviewExpenses} integration={integration} state={displayState} refundError={refundState.error} onBankRefund={id=>setModal({type:'bank_refund',refundId:id})} onUnlinkRefund={id=>{if(window.confirm('Remover apenas o vínculo de estorno? Nenhum lançamento será apagado.'))void updateRefundLink(id).catch(reason=>setNotice(reason instanceof Error?reason.message:'Não foi possível desvincular.'));}} classificationError={classification.error} classificationCount={classification.scope===classificationScope?classification.rows.length:0} onExportClassification={downloadClassificationBackup} onImportClassification={importClassificationBackup} onReclassify={ids=>setModal({type:'reclassify',ids})} onAdd={openTransaction} onEdit={(event) => {const original=state.events.find(e=>e.id===event.id);if(original)setModal({type:'transaction',initial:original});}} onReverse={(event) => setModal({ type: 'reverse', event })} /> : null}
             {page === 'accounts' ? <AccountsView {...removalProps}  state={state} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
             {page === 'investments' ? <AccountsView {...removalProps} state={state} today={today} ownerId={userId} serverId={serverId??'local'} {...(assetSync?{assetSync}:{})} {...(planningCloud?{planningCloud}:{})} investmentsOnly={true} integration={integration} canManage={entityManagementEnabled} onAdd={() => setModal({ type: 'account' })} onEdit={(account)=>setModal({type:'edit_account',account})} onDelete={(account)=>{setDeleteFailure('');setModal({type:'delete_entity',entity:account,kind:'account'});}} onRestore={(account)=>void restoreEntity('account',account.id).catch(()=>setDeleteFailure('Não foi possível reativar a conta.'))} onReconcile={(account) => setModal({ type: 'reconcile', account })} onTransfer={() => setModal({ type: 'transaction', kind: 'transfer' })} /> : null}
@@ -390,10 +394,10 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
 
       <nav className="bottom-nav" aria-label="Navegação móvel" inert={loading||undefined}>
         <MobileNavButton active={page === 'dashboard'} label="Início" Icon={Home} onClick={() => setPage('dashboard')} />
-        <MobileNavButton active={page === 'movements'} label="Extrato" Icon={ListRestart} onClick={() => {setReviewExpenses(false);setPage('movements');}} />
+        <MobileNavButton active={page === 'movements'} label="Gastos" Icon={ListRestart} onClick={() => {setReviewExpenses(false);setPage('movements');}} />
         <button className="bottom-add" onClick={openTransaction} disabled={state.accounts.length === 0} aria-label="Novo lançamento"><Plus size={27} /><span>Adicionar</span></button>
-        {(integration || bankPanel !== undefined) ? <MobileNavButton active={page === 'banks'} label="Bancos" Icon={Landmark} onClick={() => setPage('banks')} /> : <MobileNavButton active={page === 'accounts'} label="Contas" Icon={WalletCards} onClick={() => setPage('accounts')} />}
-        <MobileNavButton active={['more','categories','backup','planning','investments',...(integration || bankPanel !== undefined ? ['accounts'] : [])].includes(page)} label="Mais" Icon={MoreHorizontal} onClick={() => setPage('more')} />
+        <MobileNavButton active={page === 'planning' && planningSection === 'budget'} label="Limites" Icon={Gauge} onClick={openLimits} />
+        <MobileNavButton active={['more','accounts','banks','categories','backup','investments'].includes(page) || page === 'planning' && planningSection !== 'budget'} label="Mais" Icon={MoreHorizontal} onClick={() => setPage('more')} />
       </nav>
 
       {modal?.type === 'share' ? <ShareDialog onClose={() => setModal(undefined)} /> : null}
@@ -418,5 +422,5 @@ function Brand({onShare,onRefresh,refreshing,refreshDisabled}:{onShare:()=>void;
 }
 
 function MobileNavButton({ active, label, Icon, onClick }: { active: boolean; label: string; Icon: typeof Home; onClick: () => void }) {
-  return <button className={active ? 'is-active' : ''} onClick={onClick}><Icon size={21} /><span>{label}</span></button>;
+  return <button className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}><Icon size={21} /><span>{label}</span></button>;
 }

@@ -32,7 +32,7 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
  const mobile=info.project.name==='mobile-edge';
  const nav=page.getByRole('navigation',{name:mobile?'Navegação móvel':'Navegação principal'});
  async function open(name:string,heading:string){
-  if(mobile&&name!=='Início'&&name!=='Extrato'&&name!=='Bancos'){
+  if(mobile&&name!=='Início'&&name!=='Gastos'){
    await nav.getByRole('button',{name:'Mais',exact:true}).click();
    const menu=page.locator('.more-menu');
    if(name==='Investimentos'||name==='Planejamento')await menu.locator('button').filter({hasText:name}).click();
@@ -61,7 +61,7 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
    }
    await page.setViewportSize(viewport);
   }
-  await open(mobile?'Extrato':'Movimentações','Movimentações');
+  await open(mobile?'Gastos':'Movimentações','Movimentações');
   await open('Contas','Contas');
   await page.getByRole('button',{name:'Nova conta'}).click();
   const dialog=page.getByRole('dialog');

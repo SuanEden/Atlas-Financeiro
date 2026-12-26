@@ -3,6 +3,7 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {calculateBudgetUsage,calculateCashTotals,calculateSafeSpend,formatBRL,type LocalFinancialState} from '../domain';
 import {load} from './MonthlyBudget';
+import {Landmark,WalletCards} from 'lucide-react';
 import type {BudgetSyncView} from './use-budget-sync';
 import './mobile-home.css';
 
@@ -26,9 +27,9 @@ export function usePhone(){
 }
 
 type Props={state:LocalFinancialState;today:string;ownerId:string;serverId:string;budgetSync?:BudgetSyncView;pending:number;
-  onAccounts:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode;note?:ReactNode;subscriptions?:ReactNode};
+  onAccounts:()=>void;onBanks?:()=>void;onMovements:()=>void;onPlanning:()=>void;onFull:()=>void;onReport:()=>void;split:ReactNode;note?:ReactNode;subscriptions?:ReactNode};
 
-export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onMovements,onPlanning,onFull,onReport,split,note,subscriptions}:Props){
+export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAccounts,onBanks,onMovements,onPlanning,onFull,onReport,split,note,subscriptions}:Props){
   const [local,setLocal]=useState<ReturnType<typeof load>>([]);
   useEffect(()=>{if(budgetSync)return;try{setLocal(load('atlas:budget-draft:v1:'+encodeURIComponent(serverId)+':'+ownerId));}catch{setLocal([]);}},[ownerId,serverId,budgetSync]);
   const history=budgetSync?budgetSync.snapshot?.confirmed??[]:local;
@@ -52,6 +53,10 @@ export function MobileHome({state,today,ownerId,serverId,budgetSync,pending,onAc
         <button type="button" className="button button--primary" onClick={onAccounts}>Conferir contas</button>
       </>}
     </section>
+    <div className="mobile-home-shortcuts">
+      <button type="button" onClick={onAccounts}><WalletCards size={22} aria-hidden="true"/>Minhas contas</button>
+      {onBanks?<button type="button" onClick={onBanks}><Landmark size={22} aria-hidden="true"/>Bancos</button>:null}
+    </div>
     <section className="mobile-home-card" aria-label="Seu mês até agora">
       <h2>Seu mês até agora</h2>
       <div className="mobile-home-pair"><div><span>Entrou</span><b>{formatBRL(cash.incomeCents)}</b></div><div><span>Saiu</span><b>{formatBRL(cash.expenseCents)}</b></div></div>

@@ -48,7 +48,7 @@ test('Pix entre contas próprias não vira gasto nem receita e pode ser desfeito
   await add('Receita','Banco Dois');
   await nav().getByRole('button',{name:'Início',exact:true}).click();
   await expect(page.locator('.automation-note')).toContainText('1 transferência(s) entre suas contas');
-  await nav().getByRole('button',{name:/Movimentações|Extrato/}).click();
+  await nav().getByRole('button',{name:/Movimentações|Gastos/}).click();
   await expect(page.getByText('Entre suas contas').first()).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('transferencia.png'),fullPage:true});
   if(process.env.SHOT){await page.getByText('Entre suas contas').first().evaluate(el=>el.closest('article')!.scrollIntoView({block:'start'}));await page.evaluate(()=>window.scrollBy(0,-90));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});};
@@ -81,7 +81,7 @@ test('pagamento com o nome da conta fixa dá baixa nela e pode ser desfeito',asy
   await add('Pagamento Internet Fibra',false);
   await nav().getByRole('button',{name:'Início',exact:true}).click();
   await expect(page.locator('.automation-note')).toContainText('1 conta(s) fixa(s) baixada(s)');
-  await nav().getByRole('button',{name:/Movimentações|Extrato/}).click();
+  await nav().getByRole('button',{name:/Movimentações|Gastos/}).click();
   await expect(page.getByText('Conta fixa paga').first()).toBeVisible();
   if(process.env.SHOT){await page.getByText('Conta fixa paga').first().evaluate(el=>el.closest('article')!.scrollIntoView({block:'start'}));await page.evaluate(()=>window.scrollBy(0,-90));await page.waitForTimeout(900);await page.screenshot({path:process.env.SHOT+'-'+testInfo.project.name+'.png'});}
   await page.getByRole('button',{name:'Não é essa conta'}).click();

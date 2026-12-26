@@ -13,7 +13,7 @@ test('painel premium pesquisa, combina filtros e limpa sem alterar movimentaçõ
  await dialog.getByRole('button',{name:'Salvar lançamento'}).click();
  await expect(dialog).toHaveCount(0);
  const mobile=info.project.name==='mobile-edge';
- await page.getByRole('navigation',{name:mobile?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:mobile?'Extrato':'Movimentações',exact:true}).click();
+ await page.getByRole('navigation',{name:mobile?'Navegação móvel':'Navegação principal'}).getByRole('button',{name:mobile?'Gastos':'Movimentações',exact:true}).click();
  const panel=page.getByRole('region',{name:'Encontrar movimentações'});
  const search=panel.getByRole('searchbox',{name:'Buscar'});
  const clear=panel.getByRole('button',{name:'Limpar filtros'});

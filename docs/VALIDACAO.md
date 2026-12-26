@@ -1,5 +1,10 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Barra de baixo do celular, etapa 2 (26/12/2026)
+- Unitários: 636 passaram, 1 ignorado; build com typecheck aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
+- Testes de navegador atualizados para os novos nomes e caminhos (Gastos; Bancos e Contas pelo "Mais").
+- Capturas a 390 px no tema escuro; sem aparelho Android real, sem letra aumentada e sem inspeção visual do tema claro.
+
 ## Abas animadas nas telas do celular (26/12/2026)
 - Unitários: 636 passaram, 1 ignorado; build com typecheck aprovado; navegador: 163 passaram, 7 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
 - A primeira rodada de navegador falhou em 4 casos (rolagem lateral ao trocar de aba depressa); corrigido e a suíte repetida.

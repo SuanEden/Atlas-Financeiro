@@ -66,7 +66,7 @@ import {
   Search,
   RotateCcw,
 } from 'lucide-react';
-import {useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import {useEffect,useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
 import {
   calculateAccountBalance,
@@ -100,10 +100,10 @@ interface DashboardProps {
   onAddTransaction: () => void;
   onNavigate: (page: Page) => void;
   onReviewExpenses?:()=>void;
-  onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
+  onLimits?:()=>void; onBanks?:()=>void; onFinancialAction?:(destination:'review'|'planning'|'accounts'|'backup')=>void;
 }
 
-export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, integration=false, serverId='local', budgetSync,intelligence,automationNote }: DashboardProps) {
+export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction, onNavigate, onReviewExpenses,onFinancialAction, onLimits, onBanks, integration=false, serverId='local', budgetSync,intelligence,automationNote }: DashboardProps) {
   const [period,setPeriod]=useState<DatePeriod>(()=>presetPeriod(today,'current'));
   /* no celular o Início abre resumido; sem contas, mostra o primeiro passo de sempre */
   const [fullReport,setFullReport]=useState(false);
@@ -163,7 +163,7 @@ export function Dashboard({ state, today, userId, onAddAccount, onAddTransaction
       {monthlyReport?<MonthReport state={state} today={today} onClose={()=>setMonthlyReport(false)}/>:null}
       {editingSplit?<MoneySplitDialog split={split} state={state} today={today} ownerId={userId} serverId={serverId} onSave={saveSplit} onClose={()=>setEditingSplit(false)}/>:null}
       {!summary?<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/><SubscriptionsCard state={state} owner={userId} today={today}/></>:null}
-      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onFinancialAction?onFinancialAction('planning'):onNavigate('movements')} onReport={()=>setMonthlyReport(true)} note={<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>} subscriptions={<SubscriptionsCard state={state} owner={userId} today={today}/>} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
+      {summary?<MobileHome state={state} today={today} ownerId={userId} serverId={serverId} {...(budgetSync?{budgetSync}:{})} pending={onFinancialAction?actions.length:0} onAccounts={()=>onNavigate('accounts')} onMovements={()=>onNavigate('movements')} onPlanning={()=>onLimits?onLimits():onNavigate('movements')} {...(onBanks?{onBanks}:{})} onReport={()=>setMonthlyReport(true)} note={<>{automationNote}<SpendingAlert state={state} today={today} onReport={()=>setMonthlyReport(true)}/></>} subscriptions={<SubscriptionsCard state={state} owner={userId} today={today}/>} split={<MoneySplitCard split={split} state={state} today={today} ownerId={userId} serverId={serverId} onEdit={()=>setEditingSplit(true)}/>} onFull={()=>{setFullReport(true);window.scrollTo(0,0);}}/>:null}
       {phone&&fullReport?<button type="button" className="mobile-home-back" onClick={()=>{setFullReport(false);window.scrollTo(0,0);}}>Voltar ao resumo</button>:null}
       <section className="balance-hero dashboard-balance" aria-labelledby="balance-hero-title">
         <div className="balance-hero-content">
@@ -649,7 +649,7 @@ export type { Page };
 
 /** Uses the dashboard's shared design primitives, date formatting and forecast engine. */
 export type PlanningSection='overview'|'budget'|'goals'|'investments'|'cards'|'debt'|'recurrences'|'shared'|'forecast'|'rules'|'necessities'|'accounts';
-export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel,planningCloud,initialSection='overview',openBackup=false}:{state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;planningCloud?:PlanningCloudPort;initialSection?:PlanningSection;openBackup?:boolean}) {
+export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSync,liabilitySync,connectedCardsPanel,connectedDebtPanel,planningCloud,initialSection='overview',openBackup=false,onSection}:{onSection?:(section:PlanningSection)=>void;state:LocalFinancialState;today:string;onMovements:()=>void;ownerId:string;serverId?:string;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;planningCloud?:PlanningCloudPort;initialSection?:PlanningSection;openBackup?:boolean}) {
   const [month,setMonth]=useState(today.slice(0,7));
   const [months,setMonths]=useState(6);
   const groups=[
@@ -659,6 +659,7 @@ export function PlanningView({state,today,onMovements,ownerId,serverId,budgetSyn
     {id:'credit',label:'Crédito',Icon:CreditCard,sections:[{id:'cards',label:'Cartões'},{id:'debt',label:'Dívidas'}]},
   ] as const;
   const [tab,setTab]=useState<PlanningSection>(initialSection);
+  useEffect(()=>{onSection?.(tab);},[tab,onSection]);
   const group=groups.find(g=>g.sections.some(s=>s.id===tab))??groups[0];
   const personalTab:PersonalPlanningTab|undefined=tab==='forecast'?'obligations':tab==='investments'||tab==='goals'||tab==='recurrences'||tab==='shared'||tab==='rules'||tab==='necessities'||tab==='accounts'?tab:undefined;
   const tabPanel=useRef<HTMLDivElement>(null);

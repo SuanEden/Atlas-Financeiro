@@ -34,7 +34,7 @@ for(const width of [320,360,390,430])test('todas as áreas principais sem rolage
     await nav.getByRole('button',{name:'Início',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Visão geral',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Início '+width);
-    await nav.getByRole('button',{name:'Extrato',exact:true}).click();
+    await nav.getByRole('button',{name:'Gastos',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Movimentações',exact:true})).toBeVisible();
     await expectNoMobileOverflow(page,'Movimentações '+width);
     await openMoreDestination(page,'Contas');
