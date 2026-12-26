@@ -8,7 +8,7 @@ import {Sheet} from './PhoneLists';
 import './phone-lists.css';
 import './phone-categories.css';
 
-function Row({id,icon:Icon,color,title,subtitle,onClick}:{id?:string;icon:LucideIcon;color:string;title:string;subtitle:string;onClick:()=>void}){
+export function Row({id,icon:Icon,color,title,subtitle,onClick}:{id?:string;icon:LucideIcon;color:string;title:string;subtitle:string;onClick:()=>void}){
   return <button type="button" className="nx-item" data-nexo-record={id} style={{'--cat':color} as CSSProperties} onClick={onClick}>
     <span className="nx-item-icon" aria-hidden="true"><Icon size={20}/></span>
     <span className="nx-item-main"><b>{title}</b><small>{subtitle}</small></span>

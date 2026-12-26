@@ -75,8 +75,10 @@ test('Atlas: identidade original, acabamento e dimensões consistentes nos dois 
   await open('Investimentos','Investimentos');
   await open('Planejamento','Planejamento financeiro');
   const planningCard=page.locator('#planning-panel-overview > section[aria-labelledby="planning-summary-title"] > .forecast-grid > div').first();
+  if((page.viewportSize()?.width??1280)>760){
   await expect(planningCard).toHaveCSS('background-image',theme==='dark'?'none':/linear-gradient/);
   await expect(planningCard).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  }else await expect(page.getByRole('region',{name:'Resumo do planejamento'})).toBeVisible();
   await open('Categorias','Categorias');
   await open('Bancos','Bancos conectados');
   await open('Central de dados','Central de dados');

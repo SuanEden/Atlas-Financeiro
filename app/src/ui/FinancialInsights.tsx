@@ -19,7 +19,14 @@ function useCommitments(ownerId:string,serverId:string){
  useEffect(()=>{setRecords(null);setError(false);const sub=liveQuery(()=>store.read()).subscribe({next:setRecords,error:()=>setError(true)});return()=>{sub.unsubscribe();};},[store]);
  return {records,error};
 }
-export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months,month=today.slice(0,7)}:{state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number;month?:string}){
+/* Números curtos para as linhas da Visão geral do celular. */
+export function usePlanningDigest(state:LocalFinancialState,today:string,ownerId:string,serverId:string){
+ const {records}=useCommitments(ownerId,serverId);
+ const goals=records?.filter((r):r is Goal=>r.kind==='goal').map(g=>goalProgress(records,g,today));
+ const alert=financialAlerts(state,records??[],today);
+ return {goalCount:goals?.length,goalMonthlyCents:goals?.reduce((s,g)=>s+(g.monthly??0n),0n),alertCount:records?alert.items.length:undefined,through:alert.through};
+}
+export function PlanningInsights({state,today,ownerId,serverId='local',onMovements,months,month=today.slice(0,7),only}:{only?:'projection'|'goals'|'origin'|'alerts'|'report';state:LocalFinancialState;today:string;ownerId:string;serverId?:string;onMovements:()=>void;months:number;month?:string}){
  const [incomeReduction,setIncomeReduction]=useState(0),[expenseIncrease,setExpenseIncrease]=useState(0);
  const {records,error}=useCommitments(ownerId,serverId);
  const committed=records?commitmentPosition(records,state,today,month,months):null;
@@ -30,26 +37,30 @@ export function PlanningInsights({state,today,ownerId,serverId='local',onMovemen
  const [reminderStatus,setReminderStatus]=useState('');
  const alert=financialAlerts(state,records??[],today);
  async function downloadReminders(){try{const ics=await calendarReminders(alert.items,today,serverId+':'+ownerId);const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='atlas-vencimentos.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setReminderStatus('Arquivo gerado. Importe-o em seu calendário e confira as notificações.');}catch{setReminderStatus('Não foi possível exportar os lembretes.');}}
- return <div className="financial-insights">
- <section className="flow-section" aria-label="Projeção mensal de caixa"><div className="section-heading insight-heading"><div><p className="section-kicker">Simulação · caixa livre</p><h2>Projeção de saldo futuro</h2></div></div>
+ const goalsBlock=goalMonthly!==undefined?<><h3>Metas e capacidade de aporte</h3><div className="forecast-grid">{stat('Aportes mensais necessários às metas',goalMonthly)}{stat('Variação de caixa neste mês',result.rows[0]?.netCents??0n)}</div><p className="form-note">Comparação informativa: não desconta aportes do caixa nem cria transferências. Não inclui metas vencidas.</p></>:null;
+ const projection=<section className="flow-section" aria-label="Projeção mensal de caixa"><div className="section-heading insight-heading"><div><p className="section-kicker">Simulação · caixa livre</p><h2>Projeção de saldo futuro</h2></div></div>
  <p className="form-note">Mesmo horizonte do resumo de planejamento. Esta simulação parte dos saldos livres conciliados de hoje, não do mês inicial selecionado para compromissos. Não inclui investimentos, reservas, valores brutos de referência nem compromissos manuais que possam duplicar o caixa. A simulação não grava dados.</p>
  <div className="insight-controls"><label>Redução das receitas previstas: {incomeReduction}%<input type="range" min={0} max={50} step={5} value={incomeReduction} onChange={e=>setIncomeReduction(Number(e.target.value))}/></label><label>Aumento das despesas previstas: {expenseIncrease}%<input type="range" min={0} max={50} step={5} value={expenseIncrease} onChange={e=>setExpenseIncrease(Number(e.target.value))}/></label><button className="button button--secondary" type="button" onClick={()=>{setIncomeReduction(0);setExpenseIncrease(0);}}>Restaurar cenário</button></div>
  <div className="forecast-grid">{stat('Saldo livre atual',result.initialCents)}{stat('Saldo final estimado',result.rows.at(-1)?.balanceCents??null)}{stat('Cenário sem alterações',base.rows.at(-1)?.balanceCents??null)}{stat('Despesas vencidas no caixa',result.overdueCents)}</div>
  {!result.complete?<p className="warning-copy">Concilie todas as contas livres para calcular os saldos projetados.</p>:result.firstNegativeMonth?<p className="warning-copy" role="status">Risco de saldo negativo em {monthLabel(result.firstNegativeMonth)} neste cenário.</p>:null}
  <div className="insight-table-wrap"><table className="insight-table"><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Saldo estimado</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.month}><td>{monthLabel(r.month)}</td><td>{formatBRL(r.incomeCents)}</td><td>{formatBRL(r.expenseCents)}</td><td>{r.balanceCents===null?'—':formatBRL(r.balanceCents)}</td></tr>)}</tbody></table></div>
- {goalMonthly!==undefined?<><h3>Metas e capacidade de aporte</h3><div className="forecast-grid">{stat('Aportes mensais necessários às metas',goalMonthly)}{stat('Variação de caixa neste mês',result.rows[0]?.netCents??0n)}</div><p className="form-note">Comparação informativa: não desconta aportes do caixa nem cria transferências. Não inclui metas vencidas.</p></>:null}
- </section>
- <section className="flow-section" aria-label="Consolidação de compromissos"><div className="section-heading"><div><p className="section-kicker">{months} meses · desde {monthLabel(month)}</p><h2>Compromissos por origem</h2></div></div>
- <div className="forecast-grid">{stat('Em aberto no livro-caixa',committed?.cashCents??null)}{stat('Faturas manuais em aberto',committed&&!committed.position.invalid.length?committed.cards.selectedCents:null)}{stat('Dívidas manuais em aberto',committed&&!committed.position.invalid.length?committed.debts.selectedCents:null)}{stat('Pagamentos vinculados às obrigações',committed&&!committed.position.invalid.length?committed.manual.selectedPaidCents:null)}{stat('Total sem sobreposição possível',committed?.combinedCents??null)}</div><p className="form-note">Dívidas e cartões manuais são apurados pela mesma regra de parcelas e pagamentos. Quando há valores nos dois registros (extrato e controle manual), a consolidação permanece a conciliar. Um saldo informado pelo banco não é uma dívida confirmada.</p></section>
- <section className="flow-section" aria-label="Alertas de vencimentos"><div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(alert.through)}</p><h2>Alertas de vencimentos</h2></div><button className="text-button" onClick={onMovements}>Conferir vencimentos no extrato</button></div>
+ {only?null:goalsBlock}
+ </section>;
+ const origin=<section className="flow-section" aria-label="Consolidação de compromissos"><div className="section-heading"><div><p className="section-kicker">{months} meses · desde {monthLabel(month)}</p><h2>Compromissos por origem</h2></div></div>
+ <div className="forecast-grid">{stat('Em aberto no livro-caixa',committed?.cashCents??null)}{stat('Faturas manuais em aberto',committed&&!committed.position.invalid.length?committed.cards.selectedCents:null)}{stat('Dívidas manuais em aberto',committed&&!committed.position.invalid.length?committed.debts.selectedCents:null)}{stat('Pagamentos vinculados às obrigações',committed&&!committed.position.invalid.length?committed.manual.selectedPaidCents:null)}{stat('Total sem sobreposição possível',committed?.combinedCents??null)}</div><p className="form-note">Dívidas e cartões manuais são apurados pela mesma regra de parcelas e pagamentos. Quando há valores nos dois registros (extrato e controle manual), a consolidação permanece a conciliar. Um saldo informado pelo banco não é uma dívida confirmada.</p></section>;
+ const alerts=<section className="flow-section" aria-label="Alertas de vencimentos"><div className="section-heading"><div><p className="section-kicker">Até {formatFinancialDate(alert.through)}</p><h2>Alertas de vencimentos</h2></div><button className="text-button" onClick={onMovements}>Conferir vencimentos no extrato</button></div>
  {error?<p role="alert">Não foi possível conferir metas e compromissos manuais.</p>:records===null?<p role="status">Conferindo compromissos locais…</p>:null}
  {alert.invalidLiabilities>0?<p role="alert">Existem vínculos de pagamento que precisam de revisão.</p>:null}
  <p className="form-note">Compromissos de caixa, faturas manuais e metas são apresentados separadamente para evitar dupla contagem. Alertas são exibidos ao abrir o Atlas. Exporte os próximos vencimentos para um calendário compatível com lembretes de um dia de antecedência, sem incluir nomes nem valores financeiros.</p>
  <button type="button" className="button button--secondary" disabled={records===null||error||!alert.items.some(i=>i.date>=today)} onClick={()=>void downloadReminders()}>Exportar lembretes para calendário</button>{reminderStatus?<p role="status">{reminderStatus}</p>:null}
  {alert.items.length===0?<p>Nenhum vencimento identificado no período.</p>:alert.items.map(a=><div className="obligation-row" key={a.kind+':'+a.id}><span><strong>{a.name}</strong><small>{a.kind==='cash'?'Caixa':a.kind==='liability'?'Compromisso manual':'Meta'} · {formatFinancialDate(a.date)} · {a.date<today?'Vencido':a.date===today?'Hoje':'Próximo'}</small></span><b>{formatBRL(a.amountCents)}</b></div>)}
- </section>
- <ReportPanel state={state} today={today}/>
- </div>;
+ </section>;
+ if(only==='projection')return projection;
+ if(only==='goals')return <section className="flow-section" aria-label="Metas e capacidade de aporte">{goalsBlock??<p role="status">Conferindo metas…</p>}</section>;
+ if(only==='origin')return origin;
+ if(only==='alerts')return alerts;
+ if(only==='report')return <ReportPanel state={state} today={today}/>;
+ return <div className="financial-insights">{projection}{origin}{alerts}<ReportPanel state={state} today={today}/></div>;
 }
 export function ReportPanel({state,today}:{state:LocalFinancialState;today:string}){
  const [month,setMonth]=useState(today.slice(0,7));

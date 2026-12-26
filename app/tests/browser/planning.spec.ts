@@ -7,6 +7,24 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await page.getByRole('button',{name:mobile?/Planejamento/:'Planejamento',exact:!mobile}).click();
   const view=page.getByRole('region',{name:'Planejamento financeiro'});
   await expect(view.getByRole('heading',{name:'Planejamento financeiro'})).toBeVisible();
+  if(mobile){
+    await view.getByRole('button',{name:/^Previsões e compromissos/}).click();
+    const sheet=page.getByRole('dialog');
+    await expect(sheet.locator('section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div')).toHaveCount(6);
+    await expect(sheet.locator('.upcoming-obligations .compact-empty')).toBeVisible();
+    await sheet.getByRole('button',{name:'Fechar',exact:true}).click();
+    for(const size of ['3','12']){
+      await view.getByRole('button',{name:/^Período/}).click();
+      await sheet.getByLabel('Horizonte',{exact:true}).selectOption(size);
+      await sheet.getByRole('button',{name:'Pronto'}).click();
+      await view.getByRole('button',{name:/^Saldo futuro/}).click();
+      await expect(sheet.getByRole('region',{name:'Projeção mensal de caixa'}).locator('tbody tr')).toHaveCount(Number(size));
+      await sheet.getByRole('button',{name:'Fechar',exact:true}).click();
+    }
+    await view.getByRole('button',{name:/^Relatório do mês/}).click();
+    await expect(sheet.getByRole('region',{name:'Relatório financeiro mensal'})).toBeVisible();
+    await sheet.getByRole('button',{name:'Fechar',exact:true}).click();
+  }else{
   await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div')).toHaveCount(6);
   const period = view.getByRole('group', { name: 'Mês inicial do planejamento', exact: true });
   await expect(period.getByRole('combobox', { name: 'Mês inicial do planejamento — mês', exact: true })).toBeVisible();
@@ -22,6 +40,7 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
   await expect(view.getByRole('region',{name:'Relatório financeiro mensal'})).toBeVisible();
   await expect(view.locator('.upcoming-obligations .compact-empty')).toBeVisible();
   await expect(view.locator('#planning-panel-overview > section[aria-labelledby=\'planning-summary-title\'] > .forecast-grid > div').first()).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   for(const [group,tab,heading] of [['Organização','Orçamentos','Orçamento mensal'],['Crédito','Dívidas','Gerenciamento de dívidas'],['Crédito','Cartões','Cartões e faturas'],['Organização','Metas e reservas','Metas financeiras'],['Compromissos','Recorrências','Recorrências planejadas'],['Compromissos','Despesas compartilhadas','Despesas compartilhadas']] as const){
     await view.getByRole('tab',{name:group,exact:true}).click();
@@ -32,6 +51,7 @@ test('planejamento reutiliza cartões, filtro de período e navegação do Atlas
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
   await view.getByRole('tab',{name:'Visão geral',exact:true}).click();
+  if(mobile)await view.getByRole('button',{name:/^Previsões e compromissos/}).click();
   await page.getByRole('button',{name:'Ver movimentações',exact:true}).click();
   await expect(view).toHaveCount(0);
 });
@@ -89,5 +109,5 @@ test('análises de planejamento e investimentos adaptam largura e tema',async({p
  await region.locator('.nexo-history-point').last().click();await expect(page.getByRole('dialog')).toContainText('Saldo na data de corte');await page.keyboard.press('Escape');
  await page.getByRole('navigation',{name:'Navegação principal'}).getByRole('button',{name:'Planejamento',exact:true}).click();
  const planning=page.getByRole('region',{name:'Cadastros do planejamento'});await expect(planning.locator('.nexo-analysis-hero')).toBeVisible();
- for(const theme of ['light','dark']){if(theme==='dark')await page.getByRole('button',{name:'Usar tema escuro',exact:true}).click();for(const width of [320,360,375,390,430,768,1024,1440]){await page.setViewportSize({width,height:844});await expect(planning).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);}}
+ for(const theme of ['light','dark']){if(theme==='dark')await page.getByRole('button',{name:'Usar tema escuro',exact:true}).click();for(const width of [320,360,375,390,430,768,1024,1440]){await page.setViewportSize({width,height:844});await expect(width<=760?page.getByRole('region',{name:'Resumo do planejamento'}):planning).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);}}
 });

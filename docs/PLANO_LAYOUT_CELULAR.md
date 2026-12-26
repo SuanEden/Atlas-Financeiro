@@ -33,6 +33,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, Categorias (26/12/2026, desenho aprovado, v1.0.42):** no celular (`ui/PhoneCategories.tsx`): aviso de gastos sem categoria, busca, lista com ícones, janela com Editar e Excluir/Arquivar, biblioteca e arquivadas em janelas. Computador não muda. Faltam Planejamento, Investimentos e Central de dados.
 
+**Etapa 5, Planejamento · Visão geral (26/12/2026, desenho aprovado, v1.0.43):** no celular (`ui/PhonePlanning.tsx`): um número, período em janela e uma linha por bloco, que abre o mesmo conteúdo do computador. Faltam as abas Organização, Compromissos e Crédito, Investimentos e Central de dados.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
