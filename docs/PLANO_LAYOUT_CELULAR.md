@@ -16,9 +16,8 @@ Iniciado em 26/12/2026. Segue `PADRAO_VISUAL.md`. Nenhuma tela foi alterada aind
 
 Em cada etapa: imagem, aprovação, implementação, teste e, só com autorização, publicação.
 
-## Decisão pendente: barra de baixo
-Hoje: Início, Extrato, **Adicionar (+)**, Bancos (ou Contas), Mais. O desenho de 26/12 omitiu o botão Adicionar.
-Proposta: Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Mais" e ganham atalho no Início.
+## Barra de baixo (aprovada em 26/12/2026)
+Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Mais" e ganham atalho no Início. Substitui a barra atual (Início, Extrato, Adicionar, Bancos ou Contas, Mais).
 
 ## Inventário inicial (completar na etapa 0)
 **Início** (`ui/MobileHome.tsx`): quanto posso gastar até a data e por dia; aviso de falta de dinheiro; "Conferir contas" quando falta saldo; entrou/saiu; categorias perto ou acima do limite; relatório do mês; ver gastos; definir limites; aviso de automação; assinaturas; divisão do dinheiro; relatório completo com pendências.
