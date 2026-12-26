@@ -41,6 +41,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, Investimentos e Central de dados (26/12/2026, desenhos aprovados, v1.0.46):** carteira com um número principal, "Adicionar ativo" e linhas que abrem janelas; na Central de dados, pendências em destaque, "Exportar backup" como botão principal e cada item em janela. Falta a etapa 6.
 
+**Etapa 6, ajustes finais (26/12/2026, desenhos aprovados, v1.0.47):** mês no topo do Início, botão para esconder valores, Letra grande em Mais, nome no sinal da nuvem e tema claro conferido.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 

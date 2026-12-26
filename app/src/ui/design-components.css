@@ -676,7 +676,8 @@
 /* Topo no celular: versão embaixo do nome, sem cortar, e o sinal de nuvem ao lado. */
 .nx-cloud{display:none!important}
 @media(max-width:760px){
-  .app-shell[data-theme] .nx-cloud{display:grid!important;place-items:center;flex:none;width:46px;height:46px;border-radius:50%;color:var(--accent)}
+  .app-shell[data-theme] .nx-cloud{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:none;width:auto;min-width:46px;height:46px;padding:0 12px;border-radius:999px;color:var(--accent);font-weight:700;font-size:.82rem;white-space:nowrap}
+  @media(max-width:374px){.app-shell[data-theme] .nx-cloud{width:46px;padding:0}.app-shell .nx-cloud-label{display:none}}
   .app-shell[data-theme] .nx-cloud.is-offline{color:var(--muted)}
   .app-shell[data-theme="light"] .nx-cloud{color:var(--ink)}
   .app-shell .nx-cloud~.atlas-inline-sync,.app-shell .topbar:has(.nx-cloud) .atlas-inline-sync{display:none}
@@ -691,3 +692,11 @@
   .app-shell[data-theme] .topbar .mobile-brand{margin-right:auto}
 }
 @media(prefers-reduced-motion:no-preference){.nx-cloud.is-busy svg{animation:atlas-ring 1.2s linear infinite}}
+/* Letra grande (Mais) e entrada suave do número principal no celular. */
+@media (max-width:760px){
+  :root[data-large-text]{font-size:118%}
+  :root[data-large-text] .app-shell .planning-primary-tabs button{padding-inline:1px;font-size:.68rem;letter-spacing:-.02em}
+}
+@media (max-width:760px) and (prefers-reduced-motion:no-preference){
+  .nx-phone>.nx-hero{animation:atlas-dialog-enter 260ms ease-out backwards}
+}

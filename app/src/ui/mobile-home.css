@@ -33,3 +33,8 @@
   .build-version>span:first-child:not(:only-child){display:none}
   .dashboard-workspace[data-summary]>.page-heading p:not(.section-kicker){display:none}
 }
+@media (max-width:760px){
+  .mobile-home-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .app-shell[data-theme] .mobile-home-top>.nexo-select{flex:0 1 200px;min-width:0;max-width:200px}
+  .app-shell[data-theme] .mobile-home-top>.icon-button{flex:none;width:52px;height:52px}
+}

@@ -1,5 +1,8 @@
 # Validação — I3 local e histórico de I1/I2
 
+## 26/12/2026 — Ajustes finais no celular (etapa 6, v1.0.47)
+Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 167 aprovados, 12 ignorados e 1 falha passageira de tempo (planning-import), aprovada em 3 repetições isoladas. Conferência visual em 390 px, temas escuro e claro. Sem nuvem real nem aparelho físico; o sinal da nuvem só aparece com a nuvem ativa e não foi visto aqui.
+
 ## 26/12/2026 — Investimentos e Central de dados no celular (etapa 5, v1.0.46)
 Chromium local no lugar do Edge (configuração temporária): unitários 643 aprovados e 1 ignorado; typecheck e build; navegador 167 aprovados e 11 ignorados; PWA 3 aprovados. Conferência visual em 390 px com conta e ativo de teste. Testes do celular passaram a fechar as janelas antes de navegar. Sem nuvem real nem aparelho físico.
 

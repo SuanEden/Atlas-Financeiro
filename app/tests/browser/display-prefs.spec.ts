@@ -1,0 +1,26 @@
+import {expect,test} from '@playwright/test';
+test('celular: olhinho esconde os valores e letra grande é lembrada',async({page})=>{
+ test.skip((page.viewportSize()?.width??1280)>760,'somente no celular');
+ await page.goto('/');
+ await page.getByRole('button',{name:'Criar minha primeira conta'}).click();
+ await page.getByLabel('Nome da conta').fill('Conta sintética');
+ await page.getByRole('button',{name:'Criar conta',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ const home=page.getByRole('region',{name:'Seu mês até agora'});
+ await expect(home).toContainText('R$ 0,00');
+ await page.getByRole('button',{name:'Esconder valores'}).click();
+ await expect(home).toContainText('R$ ••••');
+ await expect(home).not.toContainText('R$ 0,00');
+ await page.reload();
+ await expect(home).toContainText('R$ ••••');
+ await page.getByRole('button',{name:'Mostrar valores'}).click();
+ await expect(home).toContainText('R$ 0,00');
+ await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Mais',exact:true}).click();
+ const size=()=>page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
+ const before=await size();
+ await page.getByRole('button',{name:/^Letra grande/}).click();
+ await expect.poll(size).toBeGreaterThan(before);
+ await page.reload();
+ await expect.poll(size).toBeGreaterThan(before);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
