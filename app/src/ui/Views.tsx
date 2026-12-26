@@ -569,7 +569,9 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
   const accounts=allAccounts.filter(a=>showArchived||isEntitySelectable(state.entityLifecycles??[],a.userId,'account',a.id));
   const viewContent=useRef<HTMLDivElement>(null);
   useTabSlide(()=>viewContent.current,investmentTab==='planning'?1:0);
-  const phone=usePhone()&&!investmentsOnly&&!!today;
+  const small=usePhone();
+  const phone=small&&!investmentsOnly&&!!today;
+  const phoneInvest=small&&investmentsOnly&&!!today;
   const [availability,setAvailability]=useState<'free'|'reserved'|'restricted'>('free');
   const [openId,setOpenId]=useState<string>();
   const phoneList=useRef<HTMLDivElement>(null);
@@ -629,8 +631,9 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
       {open?<Sheet title={open.name} onClose={()=>setOpenId(undefined)}>{card(open,()=>setOpenId(undefined))}</Sheet>:null}
     </div>;
   }
-  return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")}>
-    <PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>
+  const opened=accounts.find(a=>a.id===openId);
+  return <div className={"page-content"+(investmentsOnly?" nexo-investments-page":"")+(phoneInvest?" nx-phone-invest":"")}>
+    {phoneInvest?<h1 className="sr-only">Investimentos</h1>:<PageHeading title={investmentsOnly?"Investimentos":"Contas"} subtitle={investmentsOnly?"Acompanhe sua carteira, planeje aportes e organize seus objetivos.":"Organize o dinheiro disponível, reservado e restrito."} action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova conta</button>}/>}
     {investmentsOnly?<div className="planning-tabs planning-primary-tabs nexo-investment-tabs" role="tablist" aria-label="Áreas de investimentos" onKeyDown={e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'portfolio':e.key==='End'?'planning':investmentTab==='portfolio'?'planning':'portfolio';setInvestmentTab(next);document.getElementById('investment-tab-'+next)?.focus();}}}><TabMark/>{([{id:'portfolio',label:'Carteira',Icon:WalletCards},{id:'planning',label:'Planejamento de investimentos',Icon:Target}] as const).map(({id,label,Icon})=><button key={id} type="button" role="tab" id={'investment-tab-'+id} aria-selected={investmentTab===id} tabIndex={investmentTab===id?0:-1} aria-controls="investment-content" onClick={()=>setInvestmentTab(id)}><Icon size={19}/><span>{label}</span></button>)}</div>:null}
     <div {...(investmentsOnly?{id:'investment-content',role:'tabpanel','aria-labelledby':'investment-tab-'+investmentTab}:{})} ref={viewContent} className="nexo-view-content">
     {investmentsOnly&&investmentTab==='planning'&&ownerId&&today?<PersonalPlanning ownerId={ownerId} serverId={serverId??'local'} accounts={state.accounts} categories={state.categories} ledger={state} section="investments" {...(planningCloud?{cloud:planningCloud}:{})}/>:<>
@@ -638,7 +641,9 @@ export function AccountsView({state,onAdd,onReconcile,onTransfer,onEdit,onDelete
     {investmentsOnly&&today?<InvestmentInsights state={state} today={today}/>:null}
     {investmentsOnly&&today&&ownerId?<AssetPositionsPanel key={'assets:'+ownerId+':'+(serverId??'local')} state={state} today={today} ownerId={ownerId} serverId={serverId??'local'} {...(assetSync?{sync:assetSync}:{})}/>:null}
     {archive}
-    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:<div className="account-grid">{accounts.map(account=>card(account))}</div>}
+    {accounts.length===0?<EmptyPanel icon={<WalletCards/>} title={investmentsOnly?"Sua carteira começa aqui":"Crie sua primeira conta"} description={investmentsOnly?"Crie uma conta de investimento para acompanhar aportes e posições.":"Informe apenas os dados que você deseja manter neste dispositivo."} action={investmentsOnly?"Criar conta de investimento":"Criar conta"} onAction={onAdd}/>:phoneInvest?<div className="nx-phone">{accounts.map(account=><PhoneRow key={account.id} id={account.id} icon={accountIcon(account.kind)} color="var(--accent)" title={account.name} subtitle="Conta de investimento" value={accountBalanceLabel(state,account.id)} onClick={()=>setOpenId(account.id)}/>)}</div>:<div className="account-grid">{accounts.map(account=>card(account))}</div>}
+    {phoneInvest&&accounts.length?<button type="button" className="button button--secondary nx-wide" onClick={onAdd}><Plus size={18} aria-hidden="true"/>Nova conta</button>:null}
+    {phoneInvest&&opened?<Sheet title={opened.name} onClose={()=>setOpenId(undefined)}>{card(opened,()=>setOpenId(undefined))}</Sheet>:null}
     {state.accounts.filter(row=>isEntitySelectable(state.entityLifecycles??[],row.userId,'account',row.id)).length>1?<button className="button button--secondary reserve-action" onClick={onTransfer}><ArrowLeftRight size={18}/>Transferir ou separar reserva</button>:null}
     </>}
     </div>
@@ -693,6 +698,7 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
 export function BackupView({ state, userId, today, readState, onRecover, busy, integration=false, testMode=false, exportJson, importJson, serverId, sessionManagement, factoryResetPanel, seedConfiguration, budgetSync, liabilitySync, accountImportPanel }: { accountImportPanel?:ReactNode; state: LocalFinancialState; userId: string; today: string; readState: () => Promise<LocalFinancialState>; onRecover: (json: string) => Promise<void>; busy: boolean; integration?:boolean; testMode?:boolean; exportJson?:()=>Promise<string>; importJson?:(json:string)=>Promise<number>; serverId?:string; sessionManagement?:ReactNode; factoryResetPanel?:ReactNode; seedConfiguration?:(raw:string)=>Promise<string>; budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView }) {
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string>();
+  const phone=usePhone();
   async function financialBackupJson(){if(exportJson)return await exportJson();const saved=localStorage.getItem(pluggyMappingKey(userId,serverId));return serializeLocalBackup(await readState(),userId,new Date().toISOString(),saved?JSON.parse(saved):{});}
   async function downloadBackup() {
     setFailure(undefined);
@@ -711,21 +717,22 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
       setFailure(reason instanceof Error ? reason.message : 'Não foi possível exportar. Tente novamente.');
     }
   }
+  const feedback=<>{notice?<p role="status" className="backup-notice">{notice}</p>:null}{failure===undefined?null:<p className="form-error" role="alert">{failure}</p>}</>;
   return <div className="page-content data-center-content">
     <div className="data-center-stats" aria-label="Resumo da cópia">
       <MoneyStat label="Contas" value={String(state.accounts.length)}/>
       <MoneyStat label="Lançamentos" value={String(state.events.length)}/>
-      <MoneyStat label="Pendências" value={String(state.outbox.length)}/>
+      <MoneyStat label={phone?'Esperando para enviar':'Pendências'} value={String(state.outbox.length)}/>
     </div>
     <p className="data-center-storage">Armazenamento: <strong>{testMode?'Teste isolado':integration?'Nuvem e dispositivo':'Neste dispositivo'}</strong></p>
     <section className="data-center-management" aria-labelledby="data-center-management-title">
       <div className="section-heading"><h2 id="data-center-management-title">Gerenciamento</h2></div>{accountImportPanel}
-      {notice?<p role="status" className="backup-notice">{notice}</p>:null}
-      {failure===undefined?null:<p className="form-error" role="alert">{failure}</p>}
+      {phone?null:feedback}
       <DataAction id="export" defaultOpen={new URLSearchParams(location.search).get('view')==='backup'} icon={<Download size={22}/>} title="Exportar backup" description="Guardar uma cópia dos dados">
         <p>Baixe um JSON com suas contas, lançamentos, histórico e dados de recuperação.</p>
         <p className="backup-private-note">O arquivo contém informações financeiras sem criptografia própria. Guarde-o em local privado.</p>
         <button className="button button--primary" onClick={downloadBackup}><Download size={18}/>Baixar backup</button>
+        {phone?feedback:null}
         <CompleteBackupPanel key={'package:'+(serverId??'local')+':'+userId} ownerId={userId} serverId={serverId??'local'} today={today} finance={financialBackupJson} readState={readState} disabled={busy} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
         {budgetSync?<BudgetBackupPanel sync={budgetSync}/>:null}
         <LocalBudgetExport ownerId={userId} {...(serverId?{serverId}:{})} legacy={!!budgetSync}/>
@@ -752,8 +759,16 @@ export function BackupView({ state, userId, today, readState, onRecover, busy, i
 }
 
 function DataAction({id,icon,title,description,children,defaultOpen=false}:{id:string;icon:ReactNode;title:string;description:string;children:ReactNode;defaultOpen?:boolean}) {
+  /* O formato é escolhido ao montar: girar ou redimensionar a tela não fecha o que está aberto. */
+  const live=usePhone(),[phone]=useState(live),[sheet,setSheet]=useState(defaultOpen);
+  const summary=<><span className="data-action-icon" aria-hidden="true">{icon}</span><span className="data-action-copy"><strong>{title}</strong><small>{description}</small></span><ChevronRight size={19} className="data-action-chevron" aria-hidden="true"/></>;
+  /* No celular o conteúdo abre numa janela em vez de esticar a página. */
+  if(phone)return <details className={'data-action data-action--'+id} open={sheet}>
+    <summary onClick={event=>{event.preventDefault();setSheet(true);}}>{summary}</summary>
+    {sheet?<Sheet title={title} onClose={()=>setSheet(false)}><div className="data-action-body">{children}</div></Sheet>:null}
+  </details>;
   return <details className={'data-action data-action--'+id} open={defaultOpen||undefined}>
-    <summary><span className="data-action-icon" aria-hidden="true">{icon}</span><span className="data-action-copy"><strong>{title}</strong><small>{description}</small></span><ChevronRight size={19} className="data-action-chevron" aria-hidden="true"/></summary>
+    <summary>{summary}</summary>
     <div className="data-action-body">{children}</div>
   </details>;
 }

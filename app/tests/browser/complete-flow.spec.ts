@@ -110,9 +110,11 @@ test('receitas, previsões, realização, estorno, exportação e reabertura pre
   await navigate(page, 'Backup');
   await page.locator('.data-action--import > summary').click();
   await expect(page.getByText('Restauração completa ainda não disponível', { exact: true })).toBeVisible();
+  if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   const downloaded = page.waitForEvent('download');
   await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
   const file = await (await downloaded).path();
+  if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   const backup = JSON.parse(readFileSync(file!, 'utf8'));
   expect(backup.manifest).toMatchObject({ accounts: 1, categories: 1, events: 9, settlements: 6, pendingOperations: 10 });
   expect(backup.data.events.filter((event: { description: string }) => event.description === 'Receita sintética')).toHaveLength(1);

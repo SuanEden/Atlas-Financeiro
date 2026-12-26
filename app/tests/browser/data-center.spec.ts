@@ -18,7 +18,7 @@ test('central de dados compacta mantém detalhes recolhidos e acessíveis',async
  await page.getByText('Diagnóstico e versões',{exact:true}).click();
  await page.locator('.data-action--export > summary').click();
  await expect(page.getByRole('button',{name:'Baixar backup'})).toBeVisible();
- await page.locator('.data-action--export > summary').click();
+ if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();else await page.locator('.data-action--export > summary').click();
  await expect(page.getByRole('button',{name:'Baixar backup'})).toBeHidden();
  await page.locator('.data-action--import > summary').click();
  await expect(page.getByLabel('Arquivo JSON de I2')).toBeVisible();

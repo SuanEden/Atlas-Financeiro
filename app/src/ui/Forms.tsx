@@ -10,7 +10,7 @@ import { CalendarDays, Ellipsis, X } from 'lucide-react';
 import {categoryStyle} from './category-style';
 import {usePhone} from './use-phone';
 import './transaction-phone.css';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, useId } from 'react';
 import { parseBRL, type Account, type Category, type FinancialEvent } from '../domain';
 import type { AccountReconciliationInput, CreateAccountInput, CreateCategoryInput, TransactionInput } from '../application';
 import { accountKindLabels, availabilityLabels } from './financial-view';
@@ -27,6 +27,7 @@ interface DialogFrameProps {
 
 export function DialogFrame({ title, onClose, children, wide = false, dirty = false }: DialogFrameProps) {
   const [confirming, setConfirming] = useState(false);
+  const titleId = useId();
   const requestClose = () => { if (dirty) setConfirming(true); else onClose(); };
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -43,7 +44,7 @@ export function DialogFrame({ title, onClose, children, wide = false, dirty = fa
     };
   }, []);
   return (
-      <dialog ref={dialog} className={`dialog-sheet${wide ? ' dialog-sheet--wide' : ''}`} aria-modal="true" aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); if (event.target === event.currentTarget) requestClose(); }} onKeyDown={(event) => {
+      <dialog ref={dialog} className={`dialog-sheet${wide ? ' dialog-sheet--wide' : ''}`} aria-modal="true" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (event.target === event.currentTarget) requestClose(); }} onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         event.stopPropagation();
         const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex]')]
@@ -54,7 +55,7 @@ export function DialogFrame({ title, onClose, children, wide = false, dirty = fa
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }}>
         <header className="dialog-header">
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button className="icon-button" type="button" onClick={requestClose} aria-label="Fechar"><X size={22} /></button>
         </header>
         {children}

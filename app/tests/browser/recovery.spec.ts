@@ -19,7 +19,9 @@ async function state(page: Page) {
 async function exported(page: Page) {
   const downloaded = page.waitForEvent('download');
   await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button', { name: 'Baixar backup' }).click()));
-  return readFileSync((await (await downloaded).path())!, 'utf8');
+  const json = readFileSync((await (await downloaded).path())!, 'utf8');
+  if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
+  return json;
 }
 
 async function selectFile(page: Page, json: string) {

@@ -34,3 +34,35 @@
 .app-shell[data-theme] .nx-planning input[type=search]{width:100%;min-height:52px;margin-top:6px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--atlas-field);color:var(--ink);font-size:16px}
 .planning-tab-panel>.nx-item,.planning-tab-panel>.nx-phone{margin-block:0 10px}
 .planning-tab-panel>.planning-embedded+.nx-phone{margin-top:10px}
+/* Investimentos e Central de dados. */
+.nx-phone-invest .nx-hero-top{gap:10px}
+.nx-phone-invest .nx-hero-top .nexo-month-field>span:first-child,.nx-phone-invest .nx-hero-top label>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (max-width:760px){
+  .data-center{display:flex;flex-direction:column;gap:10px}
+  .data-center>.cloud-hub-header{order:-2;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .data-center>.cloud-hub-section--backup{order:-1}
+  .app-shell[data-theme] .data-center .cloud-hub-section{margin:0;padding:0;border:0;background:none;box-shadow:none}
+  .app-shell[data-theme] .data-center-content{gap:10px}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:0;padding:0;border:0;background:none}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats>div{margin:0;padding:0;border:0;background:none;text-align:left}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats>div:nth-child(3){grid-column:1/-1;order:-1}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats>div:nth-child(3) strong{font-size:2.8rem;line-height:1.1}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats strong{font-size:1.5rem;color:var(--ink)}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats span{font-size:1rem}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats strong *{font-size:inherit;color:inherit}
+  .app-shell[data-theme] .data-center .data-center-content .data-center-stats>div{gap:0;box-shadow:none}
+  .app-shell[data-theme] .data-center-storage{margin:0}
+  .app-shell[data-theme] .data-center-management .section-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .app-shell[data-theme] .data-center-management{display:grid;gap:10px;margin:0;padding:0;border:0;background:none}
+  .app-shell[data-theme] .data-center-management>.data-action--export{order:-1;border:0;background:none}
+  .app-shell[data-theme] .data-action--export>summary{min-height:56px;border-radius:999px;background:var(--accent);color:#10140a;justify-content:center}
+  .app-shell[data-theme] .data-action--export>summary :is(strong,small,svg,.data-action-icon){color:#10140a;background:none}
+  .app-shell[data-theme] .data-action--export>summary small,.app-shell[data-theme] .data-action--export>summary .data-action-chevron{display:none}
+  .app-shell[data-theme] .data-action--export>summary .data-action-copy{flex:0 1 auto}
+  .app-shell[data-theme] .dialog-sheet .data-action-body{display:grid;gap:12px;margin:0;padding:16px;border:0}
+}
+.app-shell[data-theme] .nx-phone-invest :is(.investment-insights,.asset-positions){margin:0;padding:0;border:0;background:none;box-shadow:none}
+.nx-phone-invest .nexo-view-content{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.nx-phone-invest :is(.investment-insights,.asset-positions){display:grid;gap:10px}
+.nx-phone-invest .nx-hero-top .nexo-month-fields{display:flex;gap:6px}
+.app-shell[data-theme] .nx-phone-invest .nx-hero-top .nexo-select,.app-shell[data-theme] .nx-phone-invest .nx-hero-top .nexo-select button{min-height:44px;font-size:.95rem}

@@ -39,6 +39,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, Planejamento completo (26/12/2026, desenhos aprovados, v1.0.45):** Organização, Compromissos e Crédito no celular. `ui/PhoneFold.tsx` transforma cada bloco do computador em linha ou botão que abre janela, com os mesmos campos. Faltam Investimentos, Central de dados e a etapa 6.
 
+**Etapa 5, Investimentos e Central de dados (26/12/2026, desenhos aprovados, v1.0.46):** carteira com um número principal, "Adicionar ativo" e linhas que abrem janelas; na Central de dados, pendências em destaque, "Exportar backup" como botão principal e cada item em janela. Falta a etapa 6.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 

@@ -65,6 +65,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
   await page.screenshot({path:join(tmpdir(),`atlas-i3-backup-safety-${info.project.name}.png`),fullPage:false});
   const download=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
+  await download;if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   const json=readFileSync((await (await download).path())!,'utf8');const backup=JSON.parse(json);
   expect(backup).toMatchObject({format:'atlas-financeiro-sync-backup',meta:{cursor:'1',binding:'active'}});
   expect(backup.pending).toHaveLength(1);expect(backup.receipts).toHaveLength(1);
@@ -90,6 +91,7 @@ test('Auth sintético: associação explícita, expiração offline, exportaçã
   await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta sintética de sessão',{exact:true})).toBeVisible();
   await navigateBackup(page);
   const repeatedDownload=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
+  await repeatedDownload;if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   const {exportedAt:_later,...reopenedCopy}=JSON.parse(readFileSync((await (await repeatedDownload).path())!,'utf8'));
   const {exportedAt:_earlier,...initialCopy}=backup;expect(reopenedCopy).toEqual(initialCopy);
   await page.evaluate(()=>localStorage.removeItem('synthetic-transport-offline'));
@@ -126,6 +128,7 @@ test('perda do IndexedDB: arquivo I3 recupera pendência em perfil vazio e sincr
   await page.getByRole('dialog').getByRole('button',{name:'Criar conta',exact:true}).click();
   await openFullReport(page);await expect(page.getByRole('region',{name:'Contas',exact:true}).getByText('Conta a recuperar',{exact:true})).toBeVisible();await navigateBackup(page);
   const download=page.waitForEvent('download');await (page.locator('.data-action--export:not([open]) > summary').count().then(async count=>{if(count)await page.locator('.data-action--export > summary').click();}).then(()=>page.getByRole('button',{name:'Baixar backup'}).click()));
+  await download;if((page.viewportSize()?.width??1280)<761)await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   const json=readFileSync((await (await download).path())!,'utf8');const original=JSON.parse(json);
   const browser=context.browser()!;const fresh=await browser.newContext({viewport:page.viewportSize()!});
   try {
