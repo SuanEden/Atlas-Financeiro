@@ -7,25 +7,28 @@ function cents(v:unknown){if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>99
 export function parseConnectedBills(payload:unknown){
  const body=obj(payload);
  if(!Array.isArray(body.results)||!Number.isInteger(body.totalPages)||typeof body.totalPages!=='number'||body.totalPages<0)throw new Error('Resposta de faturas inválida.');
- const bills:ConnectedBill[]=[];const seen=new Set<string>();let partial=false;
+ const bills:ConnectedBill[]=[];const seen=new Set<string>();let partial=false;const refused=new Set<string>();
+ /* o cartão consultado já é em reais: moeda ausente não é outra moeda */
+ const real=(code:unknown)=>code===undefined||code===null||code==='BRL';
  for(const item of body.results){const r=obj(item),id=r.id,dueDate=day(r.dueDate),totalCents=cents(r.totalAmount);
-  if(typeof id!=='string'||!id||seen.has(id)||!dueDate||totalCents===null||r.totalAmountCurrencyCode!=='BRL'){partial=true;continue;}
+  if(typeof id!=='string'||!id||seen.has(id)||!dueDate||totalCents===null||!real(r.totalAmountCurrencyCode)){
+   partial=true;refused.add(!dueDate?'sem data de vencimento':totalCents===null?'sem valor válido':!real(r.totalAmountCurrencyCode)?'em outra moeda':'sem identificação própria');continue;}
   seen.add(id);const payments:Payment[]=[];const ids=new Set<string>();
   if(!Array.isArray(r.payments))partial=true;
   for(const item of Array.isArray(r.payments)?r.payments:[]){const p=obj(item),date=day(p.paymentDate),amountCents=cents(p.amount);
-   if(typeof p.id!=='string'||!p.id||ids.has(p.id)||!date||amountCents===null||amountCents===0n||p.currencyCode!=='BRL'){partial=true;continue;}
+   if(typeof p.id!=='string'||!p.id||ids.has(p.id)||!date||amountCents===null||amountCents===0n||!real(p.currencyCode)){partial=true;continue;}
    ids.add(p.id);payments.push({id:p.id,date,amountCents,valueType:typeof p.valueType==='string'?p.valueType:null});
   }
   bills.push({id,dueDate,totalCents,closingDate:day(r.billClosingDate),minimumCents:cents(r.minimumPaymentAmount),payments});
  }
- return {bills,partial,totalPages:body.totalPages};
+ return {bills,partial,refused:[...refused],totalPages:body.totalPages};
 }
 export async function loadConnectedBills(read:(page:number)=>Promise<unknown>){
- const bills=new Map<string,ConnectedBill>();let partial=false;let pages=1;
+ const bills=new Map<string,ConnectedBill>();let partial=false;let pages=1;const refused=new Set<string>();
  for(let i=1;i<=pages;i++){const result=parseConnectedBills(await read(i));if(i===1){pages=Math.min(30,result.totalPages);if(result.totalPages>30)partial=true;}else if(result.totalPages!==pages)partial=true;
-  partial=partial||result.partial;for(const bill of result.bills){if(bills.has(bill.id)){partial=true;continue;}bills.set(bill.id,bill);}
+  partial=partial||result.partial;for(const reason of result.refused)refused.add(reason);for(const bill of result.bills){if(bills.has(bill.id)){partial=true;continue;}bills.set(bill.id,bill);}
  }
- return {bills:[...bills.values()].sort((a,b)=>b.dueDate.localeCompare(a.dueDate)),partial};
+ return {bills:[...bills.values()].sort((a,b)=>b.dueDate.localeCompare(a.dueDate)),partial,refused:[...refused]};
 }
 /** A bank-reported payment is not evidence that the bill containing it is settled:
  * providers can report payments from the preceding cycle. Match the cash event only.
