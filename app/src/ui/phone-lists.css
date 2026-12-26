@@ -45,16 +45,30 @@
 .app-shell[data-theme] .nx-seg>.nx-tab-mark{border-radius:999px;background:var(--accent)}
 .app-shell[data-theme] .nx-phone .nx-wide{width:100%;min-height:54px;justify-content:center;font-size:1.05rem;border-radius:999px}
 
-/* Janela do item: as mesmas ações de sempre, uma por linha e com nome. */
-.nx-sheet{padding:12px 18px 24px}
+/* Janela do item. */
+.nx-sheet{padding:4px 18px 24px}
 .app-shell[data-theme] .nx-sheet :is(.history-row,.account-card){border:0;background:none;box-shadow:none;padding:0;margin:0}
-.app-shell[data-theme] .nx-sheet .nexo-movement-side{display:grid;gap:8px;width:100%}
-/* !important: vence as regras antigas que deixam esses botões pequenos e só com ícone. */
-.app-shell[data-theme] .nx-sheet .history-actions{display:flex!important;flex-direction:column;align-items:stretch;gap:8px;width:100%}
-.app-shell[data-theme] .nx-sheet .history-actions button{display:flex;gap:14px;align-items:center;justify-content:flex-start!important;justify-self:stretch!important;width:100%!important;min-height:52px!important;height:auto;padding:0 14px!important;font-size:1.05rem;text-decoration:none}
-.app-shell[data-theme] .nx-sheet .nexo-movement-action>span{display:none}
-.app-shell[data-theme] .nx-sheet .nexo-movement-action[aria-label]::after{content:attr(aria-label)}
-.app-shell[data-theme] .nx-sheet .movement-history-toggle{width:auto;min-width:44px;min-height:44px}
+.app-shell[data-theme] .dialog-sheet:has(.nx-detail) .dialog-header{border:0;padding-bottom:0;background:none}
+.dialog-sheet:has(.nx-detail) .dialog-header h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dialog-sheet:has(.nx-detail) .dialog-header{justify-content:flex-end}
+.app-shell[data-theme] .nx-sheet .nx-detail{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.app-shell[data-theme] .nx-detail .nx-detail-head{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;width:100%}
+.nx-detail-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;color:var(--cat);background:color-mix(in srgb,var(--cat) 20%,transparent)}
+.app-shell[data-theme="light"] :is(.nx-detail-icon,.nx-detail-category>svg){color:color-mix(in srgb,var(--cat) 55%,#000)}
+.app-shell[data-theme] .nx-detail .movement-name-line{display:flex;justify-content:center;align-items:center;gap:8px;font-size:1.15rem;overflow-wrap:anywhere}
+.app-shell[data-theme] .nx-detail .movement-history-toggle{opacity:1;visibility:visible;width:44px;height:44px;display:grid;place-items:center}
+.app-shell[data-theme] .nx-detail .movement-amount{font-size:2.3rem;font-weight:800;letter-spacing:-.03em;color:var(--ink);text-align:center}
+.nx-detail-head small{color:var(--muted);font-size:.95rem}
+.nx-detail-category{display:flex;gap:12px;align-items:center;min-height:60px;padding:0 6px 0 16px;border-radius:var(--atlas-radius-card);background:var(--atlas-field);font-weight:700;font-size:1.05rem}
+.nx-detail-category>svg{color:var(--cat);flex:none}
+.nx-detail-category>span{flex:1;min-width:0}
+.app-shell[data-theme] .nx-detail-category>button{min-height:48px;padding:0 12px;border:0;background:none;color:var(--accent);font:inherit;font-weight:800}
+.nx-detail-note{margin:0;text-align:center;color:var(--muted);font-size:.95rem}
+.app-shell[data-theme] .nx-detail .history-actions{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:100%;padding:0}
+.nx-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.app-shell[data-theme] .nx-detail .history-actions :is(.nx-tiles>button,.nx-wide-action){display:flex;justify-content:center;align-items:center;gap:8px;min-height:52px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field);color:var(--ink);font:inherit;font-weight:700;font-size:1rem}
+.app-shell[data-theme] .nx-detail .history-actions .nx-tiles>button{flex-direction:column;min-height:78px;padding:10px 4px}
+.app-shell[data-theme] .nx-detail .history-actions .nx-tiles>button.is-danger{color:var(--danger)}
 
 @media(prefers-reduced-motion:no-preference){
   .nx-phone .nx-item{animation:nx-row 360ms cubic-bezier(.2,.75,.25,1) backwards}
@@ -62,6 +76,12 @@
   .nx-phone .nx-item:nth-of-type(3){animation-delay:120ms}
   .nx-phone .nx-item:nth-of-type(n+4){animation-delay:180ms}
   .app-shell[data-theme] .nx-item:active{transform:scale(.98)}
+  .nx-detail>*{animation:nx-row 320ms cubic-bezier(.2,.75,.25,1) backwards}
+  .nx-detail>:nth-child(2){animation-delay:60ms}
+  .nx-detail>:nth-child(n+3){animation-delay:120ms}
+  .nx-detail-icon{animation:nx-pop-in 360ms cubic-bezier(.2,1.4,.4,1) backwards}
+  @keyframes nx-pop-in{from{transform:scale(.4)}}
+  .app-shell[data-theme] .nx-tiles>button:active,.app-shell[data-theme] .nx-wide-action:active{transform:scale(.95)}
   .nx-bars>span{animation:nx-rise var(--nexo-motion-chart,650ms) ease-out backwards}
   .nx-split>span{animation:nx-grow var(--nexo-motion-chart,650ms) ease-out backwards}
   .nx-reveal{animation:nx-row 260ms ease-out}
@@ -69,10 +89,7 @@
 }
 
 .nx-phone>#movement-results:not(.is-paged){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.app-shell[data-theme] .nx-sheet .history-row{display:flex;flex-direction:column;align-items:stretch}
-.app-shell[data-theme] .nx-sheet .history-row>*{width:100%;max-width:none}
-.app-shell[data-theme] .nx-sheet .nexo-movement-side{align-items:stretch!important;padding:0}
-.app-shell[data-theme] .nx-sheet .history-actions button{color:var(--ink)}
-.app-shell[data-theme] .nx-sheet .history-actions button.text-button--danger{color:var(--danger)}
 /* a fila de revisão rola junto com a tela, sem uma segunda rolagem por dentro */
 .nx-phone .classification-list{max-height:none;overflow:visible}
+/* o grupo escolhido não fica escondido atrás do topo nem do aviso */
+.nx-phone #movement-group{scroll-margin-top:170px;font-size:1rem}

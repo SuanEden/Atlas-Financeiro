@@ -1,5 +1,5 @@
 import {MobileHome,usePhone,homeBalances} from './MobileHome';
-import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod} from './PhoneLists';
+import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod,MovementDetail} from './PhoneLists';
 import {TabMark as SegmentMark} from './tab-motion';
 import {SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
@@ -359,7 +359,7 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
   const review=<section className="flow-section classification-review" aria-labelledby="classification-title">
         <div className="section-heading"><div><p className="section-kicker">Qualidade dos dados</p><h2 id="classification-title">Revisão de categorias</h2><p className="form-note">{pendingCount} despesas ativas sem categoria · {queue.length} grupos por descrição</p></div><button type="button" className="button button--secondary" aria-expanded={reviewOpen} onClick={()=>setReviewOpen(v=>!v)}>{reviewOpen?'Recolher fila':'Abrir fila de revisão'}</button></div>
         {reviewOpen?<><p className="form-note">Sugestões usam apenas descrições exatamente equivalentes e categorias unânimes em lançamentos realizados. Confira o destinatário antes de usar. Nenhuma categoria é aplicada automaticamente.</p>
-        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');}}>Conferir grupo</button>{onReclassify&&group.items.length<=200?<button type="button" className="text-button" onClick={()=>onReclassify(group.items.map(e=>e.id))}>Classificar grupo</button>:null}</article>)}</div>}
+        {queue.length===0?<p className="compact-empty">Nenhuma despesa ativa sem classificação.</p>:<div className="classification-list">{queue.map(group=><article key={group.key} className="classification-row"><div><strong>{group.description}</strong><small>{group.items.length} lançamento(s) · {formatBRL(group.totalCents)} em valores registrados (inclui previstos)</small><small>{group.suggestedCategoryId?'Sugestão: '+(state.categories.find(c=>c.id===group.suggestedCategoryId)?.name??'Categoria indisponível'):group.ambiguous?'Revisão necessária: categorias anteriores divergentes':'Sem sugestão confiável'}</small></div><button type="button" className="text-button" onClick={()=>{setGroupFilter(group.items.map(e=>e.id));setCategoryFilter('uncategorized');setAccountFilter('all');setStatusFilter('all');setMovementPeriod(null);setQuery('');if(phone){/* o grupo aparece depois da fila: fecha a fila e leva a tela até ele */setReviewOpen(false);requestAnimationFrame(()=>document.getElementById('movement-group')?.scrollIntoView({block:'start'}));}}}>Conferir grupo</button>{onReclassify&&group.items.length<=200?<button type="button" className="text-button" onClick={()=>onReclassify(group.items.map(e=>e.id))}>Classificar grupo</button>:null}</article>)}</div>}
         <button type="button" className="button button--secondary" disabled={!queue.length} onClick={()=>{const report=JSON.stringify({titulo:'Revisão de categorias — NEXO Bank',grupos:queue.map(g=>({descricao:g.description,quantidade:g.items.length,sugestao:g.suggestedCategoryId?state.categories.find(c=>c.id===g.suggestedCategoryId)?.name??null:null,divergente:g.ambiguous}))},null,2);const url=URL.createObjectURL(new Blob([report],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='nexo-revisao-financeira.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}>Exportar revisão para gestor financeiro</button><p className="form-note">A exportação contém descrições e sugestões, sem valores, contas ou identificadores bancários. Confira antes de compartilhar. Não há envio automático.</p><p className="form-note">Use Alterar categoria ou Classificar grupo para mudar somente a classificação local. Os registros financeiros originais e o histórico de caixa são preservados. Estas alterações ainda não sincronizam; use Exportar classificações para a cópia própria.</p></>:null}
       </section>;
   const search=<label className="movement-search">
@@ -374,26 +374,23 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
           <button type="button" className="button button--secondary movement-filter-clear" disabled={!hasFilters} onClick={clearFilters} aria-label="Limpar filtros"><RotateCcw size={16} aria-hidden="true" />Limpar</button>
         </div>;
   const cancelledNotice=statusFilter==='all'&&cancelledCount>0?<div className="section-heading"><p className="form-note">{cancelledCount} lançamento(s) estornado(s) ou cancelado(s) oculto(s). O histórico permanece preservado.</p><button type="button" className="button button--secondary" onClick={()=>{clearFilters();setStatusFilter('cancelled');}}>Ver estornados e cancelados</button></div>:null;
-  const groupNotice=groupFilter?<p className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null;
+  const groupNotice=groupFilter?<p id="movement-group" className="form-note">Grupo em revisão · <button className="text-button" onClick={()=>setGroupFilter(undefined)}>Ver todas as despesas sem categoria</button></p>:null;
   const emptyState=groups.length === 0 ? <EmptyPanel icon={<ArrowLeftRight />} title="Ainda não há movimentações" description="Crie uma conta e registre sua primeira receita, despesa ou transferência." action="Novo lançamento" onAction={onAdd} disabled={state.accounts.length === 0} /> : filteredGroups.length === 0 ? <CompactEmpty text="Nenhuma movimentação corresponde aos filtros selecionados." />:null;
   const pageRows=visibleRows.slice(pageStart,pageStart+pageSize);
   const counter=<p id="movement-results" className={'form-note'+(totalPages>1?' is-paged':'')} aria-live="polite">{query!==deferredQuery?'Atualizando resultados…':'Exibindo '+(pageStart+1)+'–'+Math.min(pageStart+pageSize,visibleRows.length)+' de '+visibleRows.length+' movimentações'}</p>;
   const paging=totalPages>1?<nav className="section-heading" aria-label="Paginação das movimentações"><button type="button" className="button button--secondary" disabled={currentPage===1} onClick={()=>goToPage(currentPage-1)}>Anterior</button><span className="form-note">Página {currentPage} de {totalPages}</span><button type="button" className="button button--secondary" disabled={currentPage===totalPages} onClick={()=>goToPage(currentPage+1)}>Próxima</button></nav>:null;
-  const article=({group:{current:event,history,cancelled},credits}:typeof visibleRows[number],close?:()=>void)=>{
-    const after=<T,>(action:(value:T)=>void)=>(value:T)=>{close?.();action(value);};
-    return <MovementHistoryArticle
+  const article=({group:{current:event,history,cancelled},credits}:typeof visibleRows[number])=><MovementHistoryArticle
             key={event.id}
             event={event}
             history={history}
             cancelled={cancelled}
             editable={!cancelled && activeIds.has(event.id) && event.status !== 'cancelled' && event.kind !== 'adjustment' && event.reversesEventId === undefined}
             state={state}
-            onEdit={after(onEdit)}
-            onReverse={after(onReverse)}
-            refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund:after(onBankRefund)}:{})} {...(onUnlinkRefund?{onUnlinkRefund:after(onUnlinkRefund)}:{})} {...(onUndoTransfer?{onUndoTransfer:after(onUndoTransfer)}:{})} {...(onUndoBill?{onUndoBill:after(onUndoBill)}:{})}
-            {...(onReclassify?{onReclassify:after(onReclassify)}:{})} {...(onInvoice?{onInvoice:after(onInvoice)}:{})} invoiceStatus={invoiceStatuses[event.id]}
+            onEdit={onEdit}
+            onReverse={onReverse}
+            refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})} {...(onUndoTransfer?{onUndoTransfer}:{})} {...(onUndoBill?{onUndoBill}:{})}
+            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]}
           />;
-  };
   if(phone){
     const months=[...new Set([today.slice(0,7),...groups.map(g=>g.current.competenceDate.slice(0,7))])].sort().reverse();
     const monthName=(value:string)=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z'));
@@ -428,7 +425,16 @@ export function MovementsView({ onUndoBill, onUndoTransfer, state, today, onAdd,
       {intelligence}
       {classificationBox}
       {localStatus}
-      {open?<Sheet title="Detalhes" onClose={()=>setOpenId(undefined)}>{article(open,()=>setOpenId(undefined))}</Sheet>:null}
+      {open?<Sheet title="Detalhes" onClose={()=>setOpenId(undefined)}>{(()=>{
+        const {group:{current:event,history,cancelled},credits}=open,close=()=>setOpenId(undefined);
+        const after=<T,>(action:((value:T)=>void)|undefined)=>action&&((value:T)=>{close();action(value);});
+        return <MovementDetail key={event.id} state={state} event={event} history={history} cancelled={cancelled}
+          editable={!cancelled&&activeIds.has(event.id)&&event.status!=='cancelled'&&event.kind!=='adjustment'&&event.reversesEventId===undefined}
+          refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id)??0n} invoiceStatus={invoiceStatuses[event.id]}
+          onSimilar={()=>{close();clearFilters();setQuery(merchantName(event.description));}}
+          onEdit={after(onEdit)!} onReverse={after(onReverse)!} onReclassify={after(onReclassify)} onBankRefund={after(onBankRefund)} onUnlinkRefund={after(onUnlinkRefund)}
+          onUndoTransfer={after(onUndoTransfer)} onUndoBill={after(onUndoBill)} onInvoice={after(onInvoice)}/>;
+      })()}</Sheet>:null}
     </div>;
   }
   return (

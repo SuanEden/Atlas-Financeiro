@@ -1,9 +1,12 @@
 /* Gastos e Contas no celular (etapa 5 de docs/PLANO_LAYOUT_CELULAR.md). As ações de cada
    item continuam as mesmas; aqui fica só a forma de mostrar e de abrir. */
-import type {CSSProperties,ReactNode} from 'react';
-import {ArrowDownLeft,ArrowLeftRight,CreditCard,Landmark,PiggyBank,Tag,Wallet,WalletCards,type LucideIcon} from 'lucide-react';
+import {useState,type CSSProperties,type ReactNode} from 'react';
+import {ArrowDownLeft,ArrowLeftRight,Copy,CreditCard,History,Landmark,Link2,Pencil,PiggyBank,RotateCcw,Tag,Unlink2,Wallet,WalletCards,type LucideIcon} from 'lucide-react';
 import {calculateCashTotals,formatBRL,type FinancialEvent,type LocalFinancialState} from '../domain';
 import {categoryStyle} from './category-style';
+import {canReclassify} from '../application/category-overrides';
+import {looksLikeBankRefund} from '../domain/bank-refunds';
+import {eventAmountSign,eventLabel,eventStatusLabel,formatFinancialDate} from './financial-view';
 import {invoiceDescription} from '../application/keyword-rules';
 import {DialogFrame} from './Forms';
 import {AnimatedMetric} from './motion';
@@ -35,6 +38,55 @@ export function movementLook(state:LocalFinancialState,event:FinancialEvent):{ic
 /* "Compra no débito|LOJA": o nome de quem recebeu vai no título e a forma de pagar, embaixo. */
 export const merchantName=(description:string)=>description.split('|').pop()!.trim()||description;
 export const paymentMethod=(description:string)=>description.includes('|')?description.split('|')[0]!.trim():'';
+
+/* Janela de um lançamento. As condições de cada ação são as mesmas da lista do computador. */
+export function MovementDetail({state,event,history,cancelled,editable,refundCredits,returnedCents,invoiceStatus,onSimilar,onEdit,onReverse,onReclassify,onBankRefund,onUnlinkRefund,onUndoTransfer,onUndoBill,onInvoice}:{
+  state:LocalFinancialState;event:FinancialEvent;history:FinancialEvent[];cancelled:boolean;editable:boolean;refundCredits:FinancialEvent[];returnedCents:bigint;invoiceStatus?:{paid:bigint;names:string[]}|undefined;
+  onSimilar:()=>void;onEdit:(event:FinancialEvent)=>void;onReverse:(event:FinancialEvent)=>void;onReclassify?:((ids:string[])=>void)|undefined;onBankRefund?:((id:string)=>void)|undefined;onUnlinkRefund?:((id:string)=>void)|undefined;onUndoTransfer?:((id:string)=>void)|undefined;onUndoBill?:((id:string)=>void)|undefined;onInvoice?:((id:string)=>void)|undefined;
+}){
+  const [historyOpen,setHistoryOpen]=useState(false);
+  const look=movementLook(state,event),Icon=look.icon;
+  const account=state.accounts.find(a=>a.id===event.accountId),category=state.categories.find(c=>c.id===event.categoryId);
+  const status=returnedCents>0n?'':eventStatusLabel(event,category);
+  const info=[formatFinancialDate(event.competenceDate),account?.name??'Conta',paymentMethod(event.description)||eventLabel(event),
+    status==='Realizado'?'':status,event.dueDate&&event.certainty==='confirmed'?'Vence '+formatFinancialDate(event.dueDate):''].filter(Boolean).join(' · ');
+  const special=event.ownTransfer||returnedCents>0n?false:editable&&looksLikeBankRefund(event)&&!!onBankRefund?'refund':editable&&event.kind==='expense'&&invoiceDescription(event.description)&&!!onInvoice?'invoice':false;
+  const plain=!event.ownTransfer&&returnedCents===0n&&!special&&editable;
+  const reclassify=plain&&onReclassify&&canReclassify(event)?onReclassify:undefined;
+  const style={'--cat':look.color} as CSSProperties;
+  return <article data-nexo-record={event.id} className="history-row nx-detail" style={style}>
+    <div className="movement-main nx-detail-head">
+      <span className="nx-detail-icon" aria-hidden="true"><Icon size={30}/></span>
+      <span className="movement-name-line"><strong>{event.source==='opening_balance'?'Saldo inicial':merchantName(event.description)}</strong>
+        {history.length>0?<button type="button" className="movement-history-toggle" data-tooltip={`Histórico de alterações (${history.length})`} aria-label={`Histórico de alterações de ${event.description} (${history.length})`} aria-expanded={historyOpen} aria-controls={'movement-history-'+event.id} onClick={()=>setHistoryOpen(v=>!v)}><History size={18} aria-hidden="true"/></button>:null}</span>
+      <span className="movement-amount">{eventAmountSign(event)} {formatBRL(event.amountCents)}</span>
+      <small>{info}</small>
+    </div>
+    {event.kind==='expense'||category?<div className="nx-detail-category"><Icon size={22} aria-hidden="true"/><span>{look.label}</span>{reclassify?<button type="button" aria-label="Alterar categoria" onClick={()=>reclassify([event.id])}>{category?'Trocar':'Escolher'}</button>:null}</div>:null}
+    {invoiceStatus&&returnedCents===0n?<p className="nx-detail-note">{invoiceStatus.paid>=event.amountCents?'Pagamento de fatura vinculado':'Pagamento parcialmente vinculado'} · {formatBRL(invoiceStatus.paid)} · {invoiceStatus.names.join(', ')}</p>:null}
+    {returnedCents>0n?<p className="nx-detail-note"><b>{returnedCents===event.amountCents?'Estornada integralmente':'Estornada parcialmente'}</b> · Impacto líquido da compra {formatBRL(event.amountCents-returnedCents)}</p>:editable&&looksLikeBankRefund(event)?<p className="nx-detail-note">Possível estorno · confirme a compra original</p>:null}
+    <div className="history-actions">
+      {event.fixedBill&&onUndoBill?<button type="button" className="nx-wide-action" onClick={()=>onUndoBill(event.id)}>Não é essa conta</button>:null}
+      {event.ownTransfer&&onUndoTransfer?<button type="button" className="nx-wide-action" onClick={()=>onUndoTransfer(event.id)}>Não é transferência</button>:null}
+      {special==='refund'?<button type="button" className="nx-wide-action" onClick={()=>onBankRefund!(event.id)}><Link2 size={18} aria-hidden="true"/>Vincular estorno</button>:null}
+      {special==='invoice'?<button type="button" className="nx-wide-action" onClick={()=>onInvoice!(event.id)}><CreditCard size={18} aria-hidden="true"/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:null}
+      <div className="nx-tiles">
+        {plain?<button type="button" onClick={()=>onEdit(event)}><Pencil size={24} aria-hidden="true"/>Editar</button>:null}
+        <button type="button" onClick={onSimilar}><Copy size={24} aria-hidden="true"/>Ver iguais</button>
+        {plain?<button type="button" className="is-danger" onClick={()=>onReverse(event)}><RotateCcw size={24} aria-hidden="true"/>Estornar</button>:null}
+      </div>
+      {!editable&&!event.ownTransfer&&returnedCents===0n?<span className="nx-detail-note">{cancelled?'Estornado ou cancelado · histórico preservado':'Lançamento preservado'}</span>:null}
+    </div>
+    {refundCredits.length>0?<ul className="nexo-refund-credits" aria-label="Estornos bancários confirmados">{refundCredits.map(credit=><li key={credit.id}>
+      <span><strong>{credit.description}</strong><small>{formatFinancialDate(credit.competenceDate)}</small></span><strong className="positive">+{formatBRL(credit.amountCents)}</strong>
+      {onUnlinkRefund?<button type="button" className="text-button nexo-movement-action" aria-label={'Desvincular estorno: '+credit.description} onClick={()=>onUnlinkRefund(credit.id)}><Unlink2 size={16}/></button>:null}
+    </li>)}</ul>:null}
+    {history.length>0?<div id={'movement-history-'+event.id} className="movement-history" hidden={!historyOpen}><ol>{history.map(previous=><li key={previous.id}>
+      <span><strong>{previous.reversesEventId!==undefined?'Estorno técnico':previous.status==='cancelled'?'Cancelamento':'Versão anterior'}</strong> · {previous.description}</span>
+      <span>{eventAmountSign(previous)}{formatBRL(previous.amountCents)} · {formatFinancialDate(previous.competenceDate)}</span>
+    </li>)}</ol></div>:null}
+  </article>;
+}
 
 export const accountIcon=(kind:string):LucideIcon=>kind==='checking'||kind==='digital'?Landmark:kind==='savings'?PiggyBank:kind==='cash'?Wallet:WalletCards;
 
