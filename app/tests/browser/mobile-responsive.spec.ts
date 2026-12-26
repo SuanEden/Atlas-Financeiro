@@ -77,20 +77,23 @@ test('formulários e biblioteca de categorias continuam utilizáveis em 320 px',
   await expect(accountDialog).toHaveCount(0);
 
   await openMoreDestination(page,'Categorias');
-  await page.locator('.category-library > summary').click();
-  const group=page.locator('.category-library-group').filter({hasText:'Alimentação'});
-  await group.locator('summary').click();
-  await group.getByLabel('Mercado').check();
-  await expect(group.getByLabel('Alimentação')).toBeChecked();
-  await expect(page.getByRole('button',{name:'Adicionar selecionadas'})).toBeDisabled();
-  await expect(page.getByRole('region',{name:'Prévia de categorias'})).toContainText('2 novas');
-  await page.getByLabel('Conferi a prévia e mantenho uma cópia atualizada antes de adicionar.').check();
-  await page.getByRole('button',{name:'Adicionar selecionadas'}).click();
-  await expect(page.locator('.category-list')).toContainText('Alimentação');
-  await expect(page.locator('.category-list')).toContainText('Mercado');
-  const actionHeights=await page.locator('.category-list .entity-action').evaluateAll(elements=>elements.map(element=>element.getBoundingClientRect().height));
-  expect(actionHeights.length).toBeGreaterThan(0);
-  expect(actionHeights.every(height=>height>=44)).toBe(true);
+  await page.getByRole('button',{name:/^Biblioteca de categorias/}).click();
+  const library=page.getByRole('dialog');
+  await library.getByRole('button',{name:/^Alimentação/}).click();
+  await library.getByLabel('Mercado',{exact:true}).check();
+  await expect(library.getByLabel('Alimentação',{exact:true})).toBeChecked();
+  await library.getByRole('button',{name:/^Conferir e adicionar/}).click();
+  await expect(library.getByRole('button',{name:/^Adicionar \(/})).toBeDisabled();
+  await expect(library.getByRole('region',{name:'Prévia de categorias'})).toContainText('2 novas');
+  await library.getByLabel('Conferi a prévia e tenho uma cópia atualizada').check();
+  await library.getByRole('button',{name:/^Adicionar \(/}).click();
+  await expect(library.getByRole('status')).toContainText('categorias adicionadas');
+  await library.getByRole('button',{name:'Fechar'}).click();
+  await expect(page.locator('.categories-center')).toContainText('Alimentação');
+  await expect(page.locator('.categories-center')).toContainText('Mercado');
+  const rowHeights=await page.locator('.nx-cat-list .nx-item').evaluateAll(elements=>elements.map(element=>element.getBoundingClientRect().height));
+  expect(rowHeights.length).toBeGreaterThan(0);
+  expect(rowHeights.every(height=>height>=44)).toBe(true);
   await expectNoMobileOverflow(page,'Biblioteca de categorias');
 
   await page.getByRole('navigation',{name:'Navegação móvel'}).getByRole('button',{name:'Novo lançamento'}).click();

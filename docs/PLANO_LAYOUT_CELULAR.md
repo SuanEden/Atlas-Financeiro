@@ -31,6 +31,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 5, Novo lançamento (26/12/2026, desenho aprovado, v1.0.41):** no celular, valor grande, categorias em círculos ("Mais" abre a lista completa), conta e data lado a lado, "Regras da repetição" recolhidas e um botão só; o X fecha. Computador não muda. Faltam as demais telas.
 
+**Etapa 5, Categorias (26/12/2026, desenho aprovado, v1.0.42):** no celular (`ui/PhoneCategories.tsx`): aviso de gastos sem categoria, busca, lista com ícones, janela com Editar e Excluir/Arquivar, biblioteca e arquivadas em janelas. Computador não muda. Faltam Planejamento, Investimentos e Central de dados.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 

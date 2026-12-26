@@ -147,17 +147,20 @@ test('conta e categoria sem dependências podem ser editadas e excluídas com co
   await page.getByRole('button',{name:'Nova categoria'}).click();
   await page.getByRole('dialog').getByLabel('Nome').fill('Categoria antiga');
   await page.getByRole('dialog').getByRole('button',{name:'Criar categoria'}).click();
-  await page.locator('.category-list').getByRole('button',{name:'Editar'}).click();
+  const phone=testInfo.project.name==='mobile-edge';
+  if(phone)await page.getByRole('button',{name:/^Categoria antiga/}).click();
+  await (phone?page.getByRole('dialog'):page.locator('.category-list')).getByRole('button',{name:'Editar'}).click();
   await page.getByRole('dialog').getByLabel('Nome').fill('Categoria renomeada');
   await page.getByRole('dialog').getByRole('button',{name:'Salvar alterações'}).click();
-  await expect(page.locator('.category-list')).toContainText('Categoria renomeada');
-  await page.locator('.category-list').getByRole('button',{name:'Excluir'}).click();
+  await expect(page.locator('.categories-center')).toContainText('Categoria renomeada');
+  if(phone)await page.getByRole('button',{name:/^Categoria renomeada/}).click();
+  await (phone?page.getByRole('dialog'):page.locator('.category-list')).getByRole('button',{name:'Excluir'}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Confirmar exclusão'}).click();
-  await expect(page.getByText('Nenhuma categoria criada')).toBeVisible();
+  await expect(page.getByText(phone?'Categorias são opcionais':'Nenhuma categoria criada')).toBeVisible();
 
   await page.reload();
   await navigate(page,testInfo,'Categorias');
-  await expect(page.getByText('Nenhuma categoria criada')).toBeVisible();
+  await expect(page.getByText(phone?'Categorias são opcionais':'Nenhuma categoria criada')).toBeVisible();
 });
 
 test('reclassificação local preserva valor e não cria estorno',async({page},testInfo)=>{

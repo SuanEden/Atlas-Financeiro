@@ -3,6 +3,7 @@ import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMe
 import {TabMark as SegmentMark} from './tab-motion';
 import { ArrowLeft,SlidersHorizontal} from 'lucide-react';
 import {SubscriptionsCard} from './SubscriptionsCard';
+import {PhoneCategories} from './PhoneCategories';
 import {SpendingAlert} from './SpendingAlert';
 import {MonthReport} from './MonthReport';
 import {MoneySplitCard,MoneySplitDialog,useMoneySplit} from './MoneySplit';
@@ -655,6 +656,14 @@ export function CategoriesView({state,onAdd,onEdit,onDelete,onRestore,canManage=
   const archivedCount=archivedCategories.length;
   const removedCount=state.categories.length-listedCategories.length;
   const visibleCategories=listedCategories.filter(c=>showArchived||isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
+  const phone=usePhone();
+  if(phone){
+    const active=listedCategories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id));
+    const describe=(category:LocalFinancialState['categories'][number])=>(category.kind==='income'?'Receita':category.kind==='expense'?'Despesa':'Receita e despesa')+(category.parentId===undefined?'':' · dentro de '+(parents.get(category.parentId)??'categoria'));
+    return <PhoneCategories categories={state.categories} active={active} archived={archivedCategories} pending={pending} describe={describe} canManage={canManage} integration={integration}
+      removalError={removalError} removedCount={removedCount} onAdd={onAdd} onEdit={onEdit} onDelete={onDelete} onRestore={onRestore} onReview={onReview} onRemoveArchived={onRemoveArchived} onUndoRemoval={onUndoRemoval}
+      library={onImportLibrary?<CategoryLibrary phone onImport={onImportLibrary} busy={busy} state={state}/>:undefined}/>;
+  }
   return <div className="page-content categories-center">
     <PageHeading title="Categorias" subtitle="Organize receitas e despesas sem alterar o histórico financeiro." action={<button className="button button--primary" onClick={onAdd}><Plus size={18}/>Nova categoria</button>}/>
     <div className="forecast-grid category-summary"><MoneyStat label="Categorias ativas" value={String(state.categories.filter(c=>isEntitySelectable(state.entityLifecycles??[],c.userId,'category',c.id)).length)}/><MoneyStat label="Subcategorias" value={String(state.categories.filter(c=>c.parentId).length)}/><MoneyStat label="Despesas sem classificação" value={String(pending)}/></div>

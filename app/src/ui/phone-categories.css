@@ -1,0 +1,23 @@
+/* Só é usado no celular (usePhone). */
+.nx-cat-list{display:grid;gap:10px}
+.nx-cat-list:empty{display:none}
+.nx-categories .nx-cat-go{flex:none;color:var(--muted)}
+.app-shell[data-theme] .nx-categories label.nx-cat-search{display:flex;gap:10px;align-items:center;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:var(--atlas-radius-control);background:var(--atlas-field);color:var(--muted)}
+.app-shell[data-theme] .nx-categories .nx-cat-search input{flex:1;min-width:0;min-height:48px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:16px}
+.nx-cat-old{display:flex;gap:6px;align-items:center;min-height:62px;padding:0 8px 0 16px;border-radius:var(--atlas-radius-card);background:var(--atlas-field)}
+.nx-cat-old>b{flex:1;min-width:0;overflow-wrap:anywhere}
+.app-shell[data-theme] .nx-cat-old>button{display:flex;gap:6px;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:0 8px;border:0;background:none;color:var(--accent);font:inherit;font-weight:800}
+.app-shell[data-theme] .nx-cat-old>button.is-danger{color:var(--nexo-error)}
+.app-shell[data-theme] .nx-cat-old>button:disabled{opacity:.45}
+
+/* Biblioteca dentro da janela. */
+.nx-library{display:grid;gap:10px;min-width:0}
+.nx-library>*{margin:0;min-width:0}
+.app-shell[data-theme] .nx-library>input{width:100%;min-height:50px;padding:0 16px;border:0;border-radius:var(--atlas-radius-card);background:var(--atlas-field);color:var(--ink);font-size:16px}
+.app-shell[data-theme] .nx-library label{display:flex;flex-direction:row;gap:12px;align-items:center;justify-content:space-between;min-height:54px;margin:0;padding:6px 16px;border-radius:var(--atlas-radius-card);background:var(--atlas-field);font-size:1rem}
+.app-shell[data-theme] .nx-library label.is-child{margin-left:18px}
+.app-shell[data-theme] .nx-library label input{flex:none;width:28px;height:28px;min-height:0;margin:0;accent-color:var(--accent)}
+.nx-library ul{margin:0;padding-left:20px;color:var(--muted)}
+/* Janelas compridas: fechar no topo e botão de adicionar sempre à mão. */
+.app-shell[data-theme] .nx-categories .dialog-sheet:has(.nx-detail) .dialog-header{background:var(--surface)}
+.app-shell[data-theme] .nx-library>.button--primary{position:sticky;bottom:8px;z-index:1}
