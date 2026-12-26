@@ -1,0 +1,45 @@
+.nx-cat-row{display:flex;gap:12px;align-items:center;width:100%;min-height:64px;padding:8px 0;border:0;background:none;color:var(--ink);text-align:left;font:inherit;font-size:1.05rem}
+.nx-cat-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--atlas-radius-control);color:var(--cat);background:color-mix(in srgb,var(--cat) 16%,transparent)}
+.app-shell[data-theme="light"] .nx-cat-icon{color:color-mix(in srgb,var(--cat) 55%,#000)}
+.nx-cat-main{display:grid;gap:4px;flex:1;min-width:0}
+.nx-cat-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-variant-numeric:tabular-nums}
+.nx-cat-main small{color:var(--muted);font-size:.85rem}
+.nx-cat-main em{font-style:normal;font-weight:700}
+.nx-cat-bar{display:block;height:6px;border-radius:6px;overflow:hidden;background:var(--line)}
+.nx-cat-bar>span{display:block;height:100%;border-radius:6px;background:var(--cat)}
+.nx-cat-row.is-near .nx-cat-bar>span{background:var(--nexo-warning)}
+.nx-cat-row.is-over .nx-cat-bar>span{background:var(--danger)}
+.nx-cat-row.is-near em{color:var(--nexo-warning)}
+.nx-cat-row.is-over em{color:var(--danger)}
+.app-shell[data-theme="light"] .nx-cat-row.is-near em{color:#7a5d00}
+
+.nx-donut{position:relative;width:min(240px,100%);margin:0 auto}
+.nx-donut svg{display:block;width:100%;transform:rotate(-90deg)}
+.nx-donut circle{fill:none;stroke-width:14}
+.nx-donut-track{stroke:var(--line)}
+.nx-donut figcaption{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.nx-donut small{color:var(--muted);font-size:.9rem}
+.nx-donut strong{font-size:1.5rem;font-variant-numeric:tabular-nums}
+
+.app-shell[data-theme] .nx-save{min-height:52px;width:100%;font-size:1.05rem;justify-content:center}
+
+.nx-skeleton{display:grid;gap:12px}
+.nx-skeleton>span{height:44px;border-radius:var(--atlas-radius-control);background:var(--line)}
+.nx-skeleton>span:nth-child(even){width:70%}
+.nx-load-error{display:grid;gap:8px;justify-items:start;font-size:1.05rem}
+
+@media(prefers-reduced-motion:no-preference){
+  .nx-donut svg circle:not(.nx-donut-track){animation:nx-draw var(--nexo-motion-chart,650ms) ease-out backwards}
+  @keyframes nx-draw{from{stroke-dasharray:0 100}}
+  .nx-cat-bar>span{transition:width var(--nexo-motion-medium,360ms) ease-out}
+  .app-shell[data-theme] .nx-save:active:not(:disabled){transform:scale(.97)}
+  .nx-save.is-saved svg{animation:nx-pop 240ms ease-out}
+  @keyframes nx-pop{from{transform:scale(.4)}}
+}
+
+.nx-confirm{margin:auto;width:min(340px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:var(--atlas-radius-dialog);background:var(--surface);color:var(--ink)}
+.nx-confirm::backdrop{background:var(--atlas-veil)}
+.nx-confirm h2{margin:0 0 16px;font-size:1.2rem}
+.nx-confirm>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.app-shell[data-theme] .nx-confirm .button{min-height:48px;justify-content:center}
+.app-shell[data-theme] .nx-save:is(.is-saving,.is-saved){opacity:1}

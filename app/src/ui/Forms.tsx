@@ -17,9 +17,13 @@ interface DialogFrameProps {
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /* há algo digitado: fechar (X ou voltar do Android) pede confirmação antes de descartar */
+  dirty?: boolean;
 }
 
-export function DialogFrame({ title, onClose, children, wide = false }: DialogFrameProps) {
+export function DialogFrame({ title, onClose, children, wide = false, dirty = false }: DialogFrameProps) {
+  const [confirming, setConfirming] = useState(false);
+  const requestClose = () => { if (dirty) setConfirming(true); else onClose(); };
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -35,7 +39,7 @@ export function DialogFrame({ title, onClose, children, wide = false }: DialogFr
     };
   }, []);
   return (
-      <dialog ref={dialog} className={`dialog-sheet${wide ? ' dialog-sheet--wide' : ''}`} aria-modal="true" aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => {
+      <dialog ref={dialog} className={`dialog-sheet${wide ? ' dialog-sheet--wide' : ''}`} aria-modal="true" aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); if (event.target === event.currentTarget) requestClose(); }} onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
         const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, input, select, summary, [tabindex]')]
           .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0);
@@ -46,10 +50,26 @@ export function DialogFrame({ title, onClose, children, wide = false }: DialogFr
       }}>
         <header className="dialog-header">
           <h2 id="dialog-title">{title}</h2>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Fechar"><X size={22} /></button>
+          <button className="icon-button" type="button" onClick={requestClose} aria-label="Fechar"><X size={22} /></button>
         </header>
         {children}
+        {confirming ? <ConfirmDiscard onBack={() => setConfirming(false)} onDiscard={onClose} /> : null}
       </dialog>
+  );
+}
+
+/* Confirmação no meio da tela, "Voltar" à esquerda; única janela que abre sobre outra. */
+function ConfirmDiscard({ onBack, onDiscard }: { onBack: () => void; onDiscard: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const element = dialog.current!; element.showModal(); return () => element.close(); }, []);
+  return (
+    <dialog ref={dialog} className="nx-confirm" aria-labelledby="discard-title"
+      onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onBack(); }}
+      onKeyDown={(event) => event.stopPropagation()}>
+      <h2 id="discard-title">Descartar o que foi digitado?</h2>
+      <div><button type="button" className="button button--secondary" autoFocus onClick={onBack}>Voltar</button>
+        <button type="button" className="button button--danger" onClick={onDiscard}>Descartar</button></div>
+    </dialog>
   );
 }
 

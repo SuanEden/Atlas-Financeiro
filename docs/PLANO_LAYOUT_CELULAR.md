@@ -19,12 +19,41 @@ Em cada etapa: imagem, aprovação, implementação, teste e, só com autorizaç
 ## Barra de baixo (aprovada em 26/12/2026)
 Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Mais" e ganham atalho no Início. Substitui a barra atual (Início, Extrato, Adicionar, Bancos ou Contas, Mais).
 
-## Inventário inicial (completar na etapa 0)
-**Início** (`ui/MobileHome.tsx`): quanto posso gastar até a data e por dia; aviso de falta de dinheiro; "Conferir contas" quando falta saldo; entrou/saiu; categorias perto ou acima do limite; relatório do mês; ver gastos; definir limites; aviso de automação; assinaturas; divisão do dinheiro; relatório completo com pendências.
+## Inventário das telas atuais (etapa 0, 26/12/2026)
+Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 
-**Limites** (`ui/MonthlyBudget.tsx`): escolher mês; salvar e remover limite; realizado, compromissos, restante e "após compromissos"; subcategorias; categorias sem limite; estado da nuvem, atualizar, pendências e conflitos; tentativas preservadas; histórico local e de limites.
+**Topo:** marca, versão (tocar atualiza), trocar tema. **Barra de baixo:** Início, Extrato, Adicionar, Bancos (ou Contas), Mais.
 
-**Outras áreas** (`App.tsx`, `ui/Views.tsx`): extrato, filtros e revisão; contas e conciliação; bancos; categorias; planejamento; investimentos; cópia e recuperação de dados; novo lançamento; compartilhar; tema.
+**Início** (`ui/MobileHome.tsx`): quanto posso gastar até a data e por dia; aviso de falta de dinheiro; "Conferir contas"; entrou/saiu; até 4 categorias com limite (perto/passou); relatório do mês; ver gastos; definir limites; aviso de automação; contas a pagar com lembrete na agenda; assinaturas; divisão do dinheiro; relatório completo com pendências.
+
+**Extrato** (`ui/Views.tsx`): novo lançamento; Inteligência NEXO; aviso de operações pendentes; classificações locais; fila de revisão de categorias; busca; filtros de período, status, categoria e conta; limpar; paginação; por lançamento: categoria, editar, estornar, histórico, estornos bancários e desfazer vínculos.
+
+**Novo lançamento** (`ui/Forms.tsx`): despesa, receita ou transferência; valor, conta, categoria, descrição, data; mais detalhes (status, certeza, recorrência).
+
+**Bancos:** situação da importação automática; conexões (dependem do serviço).
+
+**Mais:** Bancos conectados, Minhas contas, Categorias, Central de dados, Investimentos, Planejamento, Nexo Listas, Aparência e, mais abaixo, compartilhar.
+
+**Contas:** nova conta; saldo e data de conferência; disponível/reservado; editar, excluir ou arquivar, reativar, conciliar; transferir ou separar reserva.
+
+**Categorias:** nova; biblioteca; contadores; revisão; editar, excluir ou arquivar, reativar, remover da lista.
+
+**Central de dados:** importar planejamento; nuvem; diagnóstico; contagens; importar contas por JSON; exportar e importar backup; ambiente de testes; configuração inicial; sessão; backup automático criptografado.
+
+**Investimentos:** carteira e planejamento de investimentos; patrimônio, aportes, resgates, rendimento, distribuição, evolução, carteira por ativo, nova conta.
+
+**Planejamento:** Visão geral; Organização (orçamentos, metas, investimentos, classificação, necessidade, preferências de conta); Compromissos (recorrências, compartilhadas, previsões); Crédito (cartões, dívidas); projeção, alertas, relatório mensal e exportações.
+
+**Limites** (Planejamento > Organização > Orçamentos, `ui/MonthlyBudget.tsx`): mês; salvar e remover limite; realizado, compromissos, limite, restante e "após compromissos"; subcategorias; categorias sem limite; nuvem, atualizar, pendências, conflitos, tentativas preservadas; histórico.
+
+### Problemas encontrados (corrigir nas etapas indicadas)
+- "Definir limites" no Início não abre a tela de limites; abre outra parte do Planejamento (etapa 4).
+- Na tela de limites, a barra de uma categoria perto do limite fica verde; no Início fica amarela (etapa 4).
+
+## Peças comuns (etapa 1, prontas e ainda não usadas nas telas)
+- `ui/category-style.ts`: cor e ícone por categoria. Fora das seis fixas: ícone de etiqueta e uma de seis cores extras escolhida pelo identificador (renomear não muda). Subcategoria herda da principal.
+- `ui/CommonPieces.tsx`: linha de categoria, rosca, botão salvar (normal, salvando, salvo, falta algo), barras de carregamento e "Tentar de novo".
+- `DialogFrame` (`ui/Forms.tsx`): opção `dirty` pergunta antes de descartar. Nenhuma tela liga a opção ainda.
 
 ## Diferenças entre o desenho e o app
 - "Você tem hoje" e "Guardado" precisam de regra definida sobre quais contas somam; sem saldo conferido, não mostrar número.
