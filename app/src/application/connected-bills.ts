@@ -30,12 +30,12 @@ export async function loadConnectedBills(read:(page:number)=>Promise<unknown>){
 /** A bank-reported payment is not evidence that the bill containing it is settled:
  * providers can report payments from the preceding cycle. Match the cash event only.
  */
-export function suggestConnectedBillPayment(payment:Payment,bank:string,data:FinancialDataset){
+export function suggestConnectedBillPayment(payment:Payment,bank:string,data:FinancialDataset,onlyCard=false){
  const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const name=normalized(bank);
  const bankInEvent=(e:FinancialDataset['events'][number])=>(' '+normalized(e.description)+' ').includes(' '+name+' ')||(['pagamento de fatura','pagamento fatura','pagamento de cartao','pagamento cartao'].includes(normalized(e.description))&&data.accounts.some(a=>a.id===e.accountId&&a.userId===e.userId&&normalized(a.name)===name));
  const reversed=new Set(data.events.flatMap(e=>[e.reversesEventId,e.replacesEventId].filter(Boolean)));
- const matches=data.events.filter(e=>e.kind==='expense'&&e.status==='confirmed'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.amountCents===payment.amountCents&&/\b(fatura|cartao)\b/.test(normalized(e.description))&&name.length>=3&&name!=='meupluggy'&&name!=='meu pluggy'&&bankInEvent(e)&&data.settlements.some(s=>s.eventId===e.id&&s.userId===e.userId&&s.amountCents===payment.amountCents&&(s.paymentDate===payment.date||s.settlementDate===payment.date)));
+ const matches=data.events.filter(e=>e.kind==='expense'&&e.status==='confirmed'&&!e.reversesEventId&&!reversed.has(e.id)&&!e.recurrenceJson&&e.amountCents===payment.amountCents&&/\b(fatura|cartao)\b/.test(normalized(e.description))&&(onlyCard||name.length>=3&&name!=='meupluggy'&&name!=='meu pluggy'&&bankInEvent(e))&&data.settlements.some(s=>s.eventId===e.id&&s.userId===e.userId&&s.amountCents===payment.amountCents&&(s.paymentDate===payment.date||s.settlementDate===payment.date)));
  return matches.length===1?matches[0]:undefined;
 }
 
@@ -51,8 +51,8 @@ export function validateConfirmedBillPayments(value:unknown):ConfirmedBillPaymen
 }
 export function writeConfirmedBillPaymentsSnapshot(storage:Storage,scope:string,value:unknown){const next=validateConfirmedBillPayments(value);storage.setItem(paymentKey(scope),JSON.stringify(next));return next;}
 export function readConfirmedBillPayments(storage:Storage,scope:string){return validateConfirmedBillPayments(JSON.parse(storage.getItem(paymentKey(scope))??'[]'));}
-export function confirmBillPayment(storage:Storage,scope:string,cardId:string,payment:Payment,bank:string,data:FinancialDataset,eventId:string){
- const candidate=suggestConnectedBillPayment(payment,bank,data);
+export function confirmBillPayment(storage:Storage,scope:string,cardId:string,payment:Payment,bank:string,data:FinancialDataset,eventId:string,onlyCard=false){
+ const candidate=suggestConnectedBillPayment(payment,bank,data,onlyCard);
  if(candidate?.id!==eventId)throw new Error('A correspondência deixou de ser única ou válida.');
  const rows=readConfirmedBillPayments(storage,scope);
  const row:ConfirmedBillPayment={cardId,paymentId:payment.id,eventId,date:payment.date,amountCents:payment.amountCents.toString()};
@@ -66,11 +66,16 @@ export function removeBillPaymentLink(storage:Storage,scope:string,cardId:string
 
 /* Vínculo automático: só quando um único pagamento informado pelo banco aponta para um único lançamento.
    O que a pessoa desfez à mão não volta sozinho. */
-export type ReportedPayment={cardId:string;bank:string;payment:Payment};
+export type ReportedPayment={cardId:string;bank:string;payment:Payment;onlyCard?:boolean};
+/* "Pagamento recebido" na fatura do cartão: serve quando o banco não entrega as faturas detalhadas. */
+export function statementPayments(rows:readonly {id:string;description:string;date:string;amountCents:bigint;category:string|null}[]):Payment[]{
+ return rows.filter(r=>r.amountCents<0n&&(/^pagamento recebido\b/i.test(r.description)||r.category==='Credit card payment'))
+  .map(r=>({id:'tx:'+r.id,date:r.date,amountCents:-r.amountCents,valueType:null}));
+}
 export function planAutoBillPayments(reported:readonly ReportedPayment[],links:readonly ConfirmedBillPayment[],dismissed:ReadonlySet<string>,data:FinancialDataset){
  const unique=new Map(reported.map(r=>[r.cardId+':'+r.payment.id,r]));
  const byEvent=new Map<string,ReportedPayment[]>();
- for(const row of unique.values()){const match=suggestConnectedBillPayment(row.payment,row.bank,data);if(match)byEvent.set(match.id,[...(byEvent.get(match.id)??[]),row]);}
+ for(const row of unique.values()){const match=suggestConnectedBillPayment(row.payment,row.bank,data,row.onlyCard);if(match)byEvent.set(match.id,[...(byEvent.get(match.id)??[]),row]);}
  return [...byEvent].flatMap(([eventId,rows])=>{
   const row=rows[0]!,key=row.cardId+':'+row.payment.id;
   return rows.length>1||dismissed.has(key)||links.some(l=>l.eventId===eventId||l.cardId+':'+l.paymentId===key)?[]:[{...row,eventId}];

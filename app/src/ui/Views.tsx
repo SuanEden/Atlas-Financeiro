@@ -262,7 +262,7 @@ interface MovementsProps {
   refundError?:string;
   onBankRefund?:(id:string)=>void;
   onUndoTransfer?:(id:string)=>void;
-  onUseCategory?:((ids:string[],categoryId:string)=>void)|undefined;onUndoBill?:(id:string)=>void;
+  onUnlinkInvoice?:((eventId:string)=>void)|undefined;onUseCategory?:((ids:string[],categoryId:string)=>void)|undefined;onUndoBill?:(id:string)=>void;
   onUnlinkRefund?:(id:string)=>void;
   onReclassify?:(ids:string[])=>void;
   classificationError?:string;
@@ -278,7 +278,7 @@ interface MovementsProps {
   initialReview?:boolean;
 }
 
-export function MovementsView({ onUndoBill,onUseCategory, onUndoTransfer, state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
+export function MovementsView({ onUndoBill,onUseCategory,onUnlinkInvoice, onUndoTransfer, state, today, onAdd, onEdit, onReverse, integration=false, initialReview=false,onReclassify,classificationError,classificationCount=0,onExportClassification,onImportClassification,refundError,onBankRefund,onUnlinkRefund,intelligence,onInvoice,invoiceStatuses={} }: MovementsProps) {
   const activeIds = useMemo(()=>activeEventIds(state),[state]);
   const refunds=useMemo(()=>confirmedBankRefunds(state),[state]);
   const [movementPeriod,setMovementPeriod]=useState<DatePeriod|null>(null);
@@ -414,7 +414,7 @@ export function MovementsView({ onUndoBill,onUseCategory, onUndoTransfer, state,
             onEdit={onEdit}
             onReverse={onReverse}
             refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id) ?? 0n} {...(onBankRefund?{onBankRefund}:{})} {...(onUnlinkRefund?{onUnlinkRefund}:{})} {...(onUndoTransfer?{onUndoTransfer}:{})} {...(onUndoBill?{onUndoBill}:{})}
-            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]}
+            {...(onReclassify?{onReclassify}:{})} {...(onInvoice?{onInvoice}:{})} invoiceStatus={invoiceStatuses[event.id]} {...(onUnlinkInvoice?{onUnlinkInvoice}:{})}
           />;
   if(phone){
     const months=[...new Set([today.slice(0,7),...groups.map(g=>g.current.competenceDate.slice(0,7))])].sort().reverse();
@@ -457,7 +457,7 @@ export function MovementsView({ onUndoBill,onUseCategory, onUndoTransfer, state,
           refundCredits={credits} returnedCents={refundedCentsByPurchase.get(event.id)??0n} invoiceStatus={invoiceStatuses[event.id]}
           onSimilar={()=>{close();clearFilters();setQuery(merchantName(event.description));}}
           onEdit={after(onEdit)!} onReverse={after(onReverse)!} onReclassify={after(onReclassify)} onBankRefund={after(onBankRefund)} onUnlinkRefund={after(onUnlinkRefund)}
-          onUndoTransfer={after(onUndoTransfer)} onUndoBill={after(onUndoBill)} onInvoice={after(onInvoice)}/>;
+          onUnlinkInvoice={after(onUnlinkInvoice)} onUndoTransfer={after(onUndoTransfer)} onUndoBill={after(onUndoBill)} onInvoice={after(onInvoice)}/>;
       })()}</Sheet>:null}
     </div>;
   }
@@ -483,7 +483,7 @@ export function MovementsView({ onUndoBill,onUseCategory, onUndoTransfer, state,
 }
 
 function MovementHistoryArticle({
-  onUndoBill, onUndoTransfer, event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundCredits,returnedCents,onBankRefund,onUnlinkRefund,onInvoice,invoiceStatus,
+  onUndoBill, onUndoTransfer, event, history, cancelled, editable, state, onEdit, onReverse,onReclassify,refundCredits,returnedCents,onBankRefund,onUnlinkRefund,onInvoice,onUnlinkInvoice,invoiceStatus,
 }: {
   event: FinancialEvent;
   history: FinancialEvent[];
@@ -501,6 +501,7 @@ function MovementHistoryArticle({
   onUnlinkRefund?:(id:string)=>void;
   onInvoice?:(id:string)=>void;
   invoiceStatus?:{paid:bigint;names:string[];connected?:boolean}|undefined;
+  onUnlinkInvoice?:(eventId:string)=>void;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyId = `movement-history-${event.id}`;
@@ -521,6 +522,7 @@ function MovementHistoryArticle({
     {returnedCents>0n?<span className="nexo-movement-state"><ConfirmedActionIcon size={15}/><span>{returnedCents === event.amountCents ? 'Estornada integralmente' : 'Estornada parcialmente'}<small>Impacto líquido da compra · {formatBRL(event.amountCents-returnedCents)}</small></span></span>:editable&&looksLikeBankRefund(event)?<span className="nexo-movement-state"><RefundActionIcon size={15}/><span>Possível estorno<small>Confirme a compra original</small></span></span>:null}
     <div className="history-actions">
       {event.fixedBill&&onUndoBill?<button className="text-button nexo-undo-bill" onClick={()=>onUndoBill(event.id)}>Não é essa conta</button>:null}
+      {invoiceStatus?.connected&&onUnlinkInvoice?<button className="text-button" onClick={()=>onUnlinkInvoice(event.id)}>Desfazer vínculo da fatura</button>:null}
       {event.ownTransfer?(onUndoTransfer?<button className="text-button" onClick={()=>onUndoTransfer(event.id)}>Não é transferência</button>:null):returnedCents>0n?null:editable&&looksLikeBankRefund(event)&&onBankRefund?<button className="text-button" onClick={()=>onBankRefund(event.id)}><LinkActionIcon size={16}/>Vincular estorno</button>:editable&&event.kind==='expense'&&!invoiceStatus?.connected&&invoiceDescription(event.description)&&onInvoice?<button className="text-button" onClick={()=>onInvoice(event.id)}><InvoiceActionIcon size={17}/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:editable ? <>{onReclassify&&canReclassify(event)?<button className={'text-button nexo-movement-action'+(event.categoryId?' nexo-action-quiet':'')} aria-label="Alterar categoria" title="Alterar categoria" onClick={()=>onReclassify([event.id])}><CategoryActionIcon size={17}/>{!event.categoryId?<span>Alterar categoria</span>:null}</button>:null}<button className="text-button nexo-movement-action nexo-action-quiet" aria-label="Editar" title="Editar" onClick={() => onEdit(event)}><EditActionIcon size={17}/></button><button className="text-button text-button--danger nexo-movement-action nexo-action-quiet" aria-label="Estornar" title="Estornar" onClick={() => onReverse(event)}><RefundActionIcon size={17}/></button></> : <span>{cancelled ? 'Estornado ou cancelado · histórico preservado' : 'Lançamento preservado'}</span>}
     </div></div>
     {refundCredits.length > 0 ? <ul className="nexo-refund-credits" aria-label="Estornos bancários confirmados">

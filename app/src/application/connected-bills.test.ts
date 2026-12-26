@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {loadConnectedBills,parseConnectedBills,suggestConnectedBillPayment,planAutoBillPayments} from './connected-bills';
+import {loadConnectedBills,parseConnectedBills,suggestConnectedBillPayment,planAutoBillPayments,statementPayments} from './connected-bills';
 import type {FinancialDataset} from '../domain';
 const bill={id:'bill',dueDate:'2026-12-05T00:00:00',totalAmount:100.25,totalAmountCurrencyCode:'BRL',minimumPaymentAmount:10,payments:[{id:'payment',paymentDate:'2026-12-01',amount:100.25,currencyCode:'BRL',valueType:'FULL_PAYMENT'}]};
 it('parses exact BRL, rejects other currencies and invalid dates, loads pages',async()=>{
@@ -41,4 +41,14 @@ it('vincula sozinho só quando a correspondência é única e não foi desfeita'
  expect(planAutoBillPayments([row,{...row,cardId:'outro'}],[],new Set(),data)).toEqual([]);
  expect(planAutoBillPayments([row],[],new Set(['c:payment']),data)).toEqual([]);
  expect(planAutoBillPayments([row],[{cardId:'c',paymentId:'payment',eventId:'e',date:'2026-12-01',amountCents:'10025'}],new Set(),data)).toEqual([]);
+});
+
+it('usa o "Pagamento recebido" do cartão quando não há fatura detalhada',()=>{
+ const tx=(id:string,description:string,amountCents:bigint,category:string)=>({id,description,date:'2026-12-23',amountCents,category});
+ expect(statementPayments([tx('1','Pagamento recebido',-10000n,'Credit card payment'),tx('2','Encerramento de dívida',-84n,'Transfers'),tx('3','Loja',749n,'Digital services')]))
+  .toEqual([{id:'tx:1',date:'2026-12-23',amountCents:10000n,valueType:null}]);
+ const data:FinancialDataset={accounts:[{id:'a',userId:'u',name:'Nubank',kind:'checking',availability:'free'}],categories:[],events:[{id:'e',userId:'u',accountId:'a',description:'Pagamento de fatura',amountCents:10000n,kind:'expense',source:'import',status:'confirmed',certainty:'confirmed',competenceDate:'2026-12-23'}],settlements:[{id:'s',userId:'u',eventId:'e',amountCents:10000n,paymentDate:'2026-12-23',settlementDate:'2026-12-23'}],postings:[]};
+ const payment=statementPayments([tx('1','Pagamento recebido',-10000n,'Credit card payment')])[0]!;
+ expect(planAutoBillPayments([{cardId:'c',bank:'MeuPluggy',payment}],[],new Set(),data)).toEqual([]);
+ expect(planAutoBillPayments([{cardId:'c',bank:'MeuPluggy',payment,onlyCard:true}],[],new Set(),data)).toMatchObject([{eventId:'e'}]);
 });

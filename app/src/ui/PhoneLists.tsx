@@ -40,9 +40,9 @@ export const merchantName=(description:string)=>description.split('|').pop()!.tr
 export const paymentMethod=(description:string)=>description.includes('|')?description.split('|')[0]!.trim():'';
 
 /* Janela de um lançamento. As condições de cada ação são as mesmas da lista do computador. */
-export function MovementDetail({state,event,history,cancelled,editable,refundCredits,returnedCents,invoiceStatus,onSimilar,onEdit,onReverse,onReclassify,onBankRefund,onUnlinkRefund,onUndoTransfer,onUndoBill,onInvoice}:{
+export function MovementDetail({state,event,history,cancelled,editable,refundCredits,returnedCents,invoiceStatus,onSimilar,onEdit,onReverse,onReclassify,onBankRefund,onUnlinkRefund,onUndoTransfer,onUndoBill,onInvoice,onUnlinkInvoice}:{
   state:LocalFinancialState;event:FinancialEvent;history:FinancialEvent[];cancelled:boolean;editable:boolean;refundCredits:FinancialEvent[];returnedCents:bigint;invoiceStatus?:{paid:bigint;names:string[];connected?:boolean}|undefined;
-  onSimilar:()=>void;onEdit:(event:FinancialEvent)=>void;onReverse:(event:FinancialEvent)=>void;onReclassify?:((ids:string[])=>void)|undefined;onBankRefund?:((id:string)=>void)|undefined;onUnlinkRefund?:((id:string)=>void)|undefined;onUndoTransfer?:((id:string)=>void)|undefined;onUndoBill?:((id:string)=>void)|undefined;onInvoice?:((id:string)=>void)|undefined;
+  onSimilar:()=>void;onEdit:(event:FinancialEvent)=>void;onReverse:(event:FinancialEvent)=>void;onReclassify?:((ids:string[])=>void)|undefined;onBankRefund?:((id:string)=>void)|undefined;onUnlinkRefund?:((id:string)=>void)|undefined;onUndoTransfer?:((id:string)=>void)|undefined;onUndoBill?:((id:string)=>void)|undefined;onInvoice?:((id:string)=>void)|undefined;onUnlinkInvoice?:((id:string)=>void)|undefined;
 }){
   const [historyOpen,setHistoryOpen]=useState(false);
   const look=movementLook(state,event),Icon=look.icon;
@@ -68,6 +68,7 @@ export function MovementDetail({state,event,history,cancelled,editable,refundCre
     <div className="history-actions">
       {event.fixedBill&&onUndoBill?<button type="button" className="nx-wide-action" onClick={()=>onUndoBill(event.id)}>Não é essa conta</button>:null}
       {event.ownTransfer&&onUndoTransfer?<button type="button" className="nx-wide-action" onClick={()=>onUndoTransfer(event.id)}>Não é transferência</button>:null}
+      {invoiceStatus?.connected&&onUnlinkInvoice?<button type="button" className="nx-wide-action" onClick={()=>onUnlinkInvoice(event.id)}><Unlink2 size={18} aria-hidden="true"/>Desfazer vínculo da fatura</button>:null}
       {special==='refund'?<button type="button" className="nx-wide-action" onClick={()=>onBankRefund!(event.id)}><Link2 size={18} aria-hidden="true"/>Vincular estorno</button>:null}
       {special==='invoice'?<button type="button" className="nx-wide-action" onClick={()=>onInvoice!(event.id)}><CreditCard size={18} aria-hidden="true"/>{invoiceStatus?'Conferir fatura':'Vincular fatura'}</button>:null}
       <div className="nx-tiles">
