@@ -1,5 +1,8 @@
 # Validação — I3 local e histórico de I1/I2
 
+## 27/12/2026 — Acabamento visual e versão 2.0.0
+Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 168 aprovados e 12 ignorados. Conferência visual em 390 e 1280 px. Sem nuvem real, login Google real nem aparelho físico.
+
 ## 27/12/2026 — Nova tela de entrada no celular e no computador (v1.0.48)
 Desenho B aprovado. Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 167 aprovados, 12 ignorados e 1 falha de tempo (planning-import), aprovada isolada junto com auth-session e opening (16 aprovados). Conferência visual em 390, 360 e 1280 px numa página temporária com o mesmo componente. Login Google real não foi exercitado.
 

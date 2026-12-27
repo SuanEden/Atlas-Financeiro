@@ -1,5 +1,6 @@
 /* Canonical shared visual layer, loaded after legacy layout CSS. */
 @import './design-tokens.css';
 @import './design-components.css';
+@import './polish.css';
 
 @import './motion.css';
