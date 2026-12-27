@@ -3,7 +3,7 @@
   background:var(--atlas-chrome); border-color:var(--line);
   box-shadow:0 6px 22px rgba(0,0,0,.06);
 }
-.app-shell[data-theme] :is(.brand-mark,.atlas-premium-content .brand-mark) {
+.app-shell[data-theme] .brand-mark {
   background:var(--atlas-primary);color:var(--atlas-on-accent);
   box-shadow:0 4px 15px color-mix(in srgb,var(--accent) 18%,transparent);
 }
@@ -117,23 +117,6 @@
 .app-shell[data-theme] :is(.dialog-header,.dialog-actions) {border-color:var(--line)}
 .app-shell[data-theme] .dialog-header h2 {font-size:var(--atlas-section-size)}
 .app-shell[data-theme] .dialog-backdrop {background:var(--atlas-veil)}
-
-/* Login deliberately retains the original Midnight identity and approved GIF.
-   The access shell's palette is independent of workspace theme. */
-.app-shell.atlas-premium-access[data-theme] {
-  --atlas-focus:#c5f955;
-  --atlas-glass:linear-gradient(155deg,#18251b,#101913);
-  --atlas-field:#1b291e;
-  --atlas-field-line:#40533a;
-  --atlas-on-accent:#15200c;
-  --atlas-primary:#c5f955;
-  --atlas-hover:#263523;
-  --atlas-danger-soft:#412a2a;
-  background:radial-gradient(ellipse at 26% 38%,#26352380 0%,transparent 43%),radial-gradient(ellipse at 75% 78%,#172b2040,transparent 50%),linear-gradient(135deg,#080d09,#101913 54%,#080e0b);
-}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content :is(.brand-mark,.button--primary) {background:var(--atlas-primary);color:var(--atlas-on-accent);border-color:transparent}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content :is(.button--secondary,.button--ghost) {background:var(--atlas-field);border-color:var(--atlas-field-line);color:var(--midnight-ink)}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .text-button {color:#c5dbb6}
 
 /* Responsive rhythm: no global clipping, no fixed card heights, preserve chart resize and rails. */
 @media(min-width:761px) {
@@ -308,17 +291,6 @@
   .app-shell[data-theme] .chart-calendar-day {min-height:36px}
 }
 
-/* NEXO Bank — ribbon mark, independent of workspace theme. */
-.app-shell[data-theme] :is(.brand-mark,.atlas-premium-content .brand-mark) {background:var(--nexo-bg) url('/nexo-brand.svg') center/100% 100% no-repeat;box-shadow:none;color:transparent;border-radius:10px}
-.app-shell.atlas-premium-access[data-theme] {--midnight-ink:var(--nexo-text);--midnight-muted:var(--nexo-text-secondary);--midnight-accent:var(--nexo-primary);--atlas-focus:var(--nexo-primary);--atlas-primary:var(--nexo-primary);--atlas-on-accent:var(--nexo-on-primary);--atlas-field:var(--nexo-surface-3);--atlas-field-line:var(--nexo-border-strong);--atlas-hover:var(--nexo-surface-4);background:var(--nexo-bg);color:var(--nexo-text)}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-card {background:var(--nexo-surface-2);border-color:var(--nexo-border-soft);color:var(--nexo-text);border-radius:var(--atlas-radius-dialog);box-shadow:none}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-hero {background:var(--nexo-surface-1);color:var(--nexo-text)}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content {border-color:var(--nexo-border-soft)}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .brand-mark {background:var(--nexo-bg) url('/nexo-brand.svg') center/100% 100% no-repeat}
-.app-shell.atlas-premium-access[data-theme] :is(.atlas-premium-kicker,.atlas-premium-hero p,.atlas-premium-content .text-button) {color:var(--nexo-text-secondary)}
-.app-shell.atlas-premium-access[data-theme] .atlas-login-track span {background:var(--nexo-primary)}
-.app-shell.atlas-premium-access[data-theme] .atlas-premium-content .button--primary {background:var(--nexo-primary);color:var(--nexo-on-primary)}
-
 .app-shell[data-theme] .nexo-bank-logo {display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px;background:var(--atlas-field);color:var(--muted);overflow:hidden;border:1px solid var(--line)}
 .app-shell[data-theme] .nexo-bank-logo img {width:100%;height:100%;object-fit:contain;background:white;padding:5px}
 .app-shell[data-theme] .bank-import-bank.is-selected {border-color:var(--accent);background:var(--accent-soft)}
@@ -337,7 +309,8 @@
 .app-shell[data-theme] .chart-calendar-day:disabled {cursor:not-allowed;opacity:.48;background:transparent;border-color:transparent;color:var(--muted)}
 
 /* Use the same actual brand image in every application shell. */
-.app-shell[data-theme] img.brand-mark{object-fit:contain;flex-shrink:0;background:#0E0E10} .app-shell.atlas-premium-access[data-theme] .atlas-premium-content img.brand-mark{background:#0E0E10}
+.app-shell[data-theme] .brand-mark {background:var(--nexo-bg) url('/nexo-brand.svg') center/100% 100% no-repeat;box-shadow:none;color:transparent;border-radius:10px}
+.app-shell[data-theme] img.brand-mark{object-fit:contain;flex-shrink:0;background:#0E0E10}
 
 /* Floating period picker: preserves layout and shares premium selection language. */
 .app-shell[data-theme] .smart-period-panel.smart-period-premium{position:fixed;inset:auto;margin:0;z-index:10000;box-sizing:border-box;min-width:0;overflow:auto;overscroll-behavior:contain;padding:10px;gap:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 14px 36px #0005}

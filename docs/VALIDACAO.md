@@ -1,5 +1,8 @@
 # Validação — I3 local e histórico de I1/I2
 
+## 27/12/2026 — Nova tela de entrada no celular e no computador (v1.0.48)
+Desenho B aprovado. Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 167 aprovados, 12 ignorados e 1 falha de tempo (planning-import), aprovada isolada junto com auth-session e opening (16 aprovados). Conferência visual em 390, 360 e 1280 px numa página temporária com o mesmo componente. Login Google real não foi exercitado.
+
 ## 26/12/2026 — Ajustes finais no celular (etapa 6, v1.0.47)
 Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 167 aprovados, 12 ignorados e 1 falha passageira de tempo (planning-import), aprovada em 3 repetições isoladas. Conferência visual em 390 px, temas escuro e claro. Sem nuvem real nem aparelho físico; o sinal da nuvem só aparece com a nuvem ativa e não foi visto aqui.
 

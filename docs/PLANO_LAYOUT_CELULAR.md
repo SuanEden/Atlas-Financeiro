@@ -43,6 +43,8 @@ Início, Gastos, **Adicionar (+)**, Limites, Mais. Bancos/Contas passam para "Ma
 
 **Etapa 6, ajustes finais (26/12/2026, desenhos aprovados, v1.0.47):** mês no topo do Início, botão para esconder valores, Letra grande em Mais, nome no sinal da nuvem e tema claro conferido.
 
+**Tela de entrada (27/12/2026, desenho B aprovado, v1.0.48):** mesmo padrão do app no celular e no computador, sem valores reais; a lamparina saiu desta tela.
+
 ## Inventário das telas atuais (etapa 0, 26/12/2026)
 Conferido no app local com dados inventados (390 px, tema escuro, sem nuvem nem banco ligado) e no código. Itens que só aparecem com nuvem, banco ou erro vieram do código e não foram vistos na tela.
 

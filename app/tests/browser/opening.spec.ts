@@ -22,7 +22,7 @@ test('abertura exibe o N iluminado antes do carregamento e libera a interface ao
     await expect(image).toHaveAttribute('src',/\/opening-mark\.svg$/);
     await expect(image).toBeVisible();
     expect((await image.boundingBox())!.width).toBeLessThanOrEqual(280);
-    await expect(page.locator('.atlas-premium-card')).toHaveCount(0);
+    await expect(page.locator('.nx-login-card')).toHaveCount(0);
     await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===240&&img.naturalHeight===240)).toBe(true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(image).toBeHidden();
