@@ -1,3 +1,4 @@
+import {isMoneyHidden,setMoneyHidden} from './ui/money';
 import {animateThemeChange,trackCardLight,useRecordHighlights} from './ui/motion';
 import {readConfirmedBillPayments,dismissBillPayment,removeBillPaymentLink,type ConfirmedBillPayment} from './application/connected-bills';
 import {pluggyMappingKey} from './application/pluggy-mapping-key';
@@ -18,7 +19,7 @@ import type {LiabilitySyncView} from './ui/use-liability-sync';
 import type { BudgetSyncView } from './ui/use-budget-sync';
 import { resolveLibrarySelection,findLibraryMatch } from './application/category-library';
 import { WorkspaceLoading } from './ui/WorkspaceLoading';
-import { RefreshCw, CloudCheck, CloudOff, CloudUpload,
+import { Eye, EyeOff, RefreshCw, CloudCheck, CloudOff, CloudUpload,
   HardDrive,
   Gauge,
   Cloud,
@@ -37,7 +38,7 @@ import { RefreshCw, CloudCheck, CloudOff, CloudUpload,
   Info,
   X,
 } from 'lucide-react';
-import { useRef, useState, useEffect, useMemo, type ReactNode } from 'react';
+import {Fragment, useRef, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { refreshAtlas } from './pwa/refresh';
 import { queueGranary } from './ui/granary';
 import {DiagnosticsPanel} from './ui/DiagnosticsPanel';
@@ -154,6 +155,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   }
   const refreshProps={onRefresh:()=>void refreshVersion(),refreshing,refreshDisabled:refreshBlocked||refreshing};
 
+  const [moneyHidden,setHidden]=useState(isMoneyHidden);
   function toggleTheme(event:React.MouseEvent<HTMLButtonElement>) {
     const next=!dark;
     animateThemeChange(event.currentTarget,()=>{
@@ -384,7 +386,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
       </aside>
 
       <section className="workspace">
-        <header className="topbar" inert={loading||undefined}><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<button type="button" className="build-version" aria-label="Atualizar versão do NEXO Bank" aria-busy={refreshing} disabled={refreshProps.refreshDisabled} title={`Atualizar aplicativo · Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`} onClick={refreshProps.onRefresh}>{refreshing?<span>Atualizando…</span>:<><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version}<i className="brand-commit"> · {__ATLAS_BUILD_INFO__.commit}</i></>}</button>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{cloudSign&&!loading?<button type="button" className={'icon-button nx-cloud is-'+cloudSign.tone+(syncing?' is-busy':'')} aria-label={'Nuvem: '+cloudSign.label} title={cloudSign.label} onClick={()=>setNotice('Nuvem: '+cloudSign.label+'.')}>{syncing?<RefreshCw size={20}/>:cloudSign.tone==='synced'?<CloudCheck size={20}/>:cloudSign.tone==='offline'?<CloudOff size={20}/>:<CloudUpload size={20}/>}</button>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className="icon-button nexo-theme-toggle" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
+        <header className="topbar" inert={loading||undefined}><div className="mobile-brand"><Brand onShare={() => setModal({ type: 'share' })} {...refreshProps} /></div><div className="topbar-context"><span>VISÃO FINANCEIRA</span><strong>{page === 'dashboard' ? 'Visão geral' : page === 'movements' ? 'Movimentações' : page === 'accounts' ? 'Minhas contas' : page === 'investments' ? 'Investimentos' : page === 'planning' ? 'Planejamento' : page === 'banks' ? 'Bancos' : page === 'categories' ? 'Categorias' : page === 'backup' ? 'Central de dados' : 'Mais opções'}</strong></div>{page === 'dashboard' ? null : <button className="button button--primary topbar-create" onClick={openTransaction} disabled={state.accounts.length === 0}><Plus size={17} />Novo lançamento</button>}<button type="button" className="build-version" aria-label="Atualizar versão do NEXO Bank" aria-busy={refreshing} disabled={refreshProps.refreshDisabled} title={`Atualizar aplicativo · Branch: ${__ATLAS_BUILD_INFO__.branch} · Commit: ${__ATLAS_BUILD_INFO__.commit}`} onClick={refreshProps.onRefresh}>{refreshing?<span>Atualizando…</span>:<><span>{__ATLAS_BUILD_INFO__.channel}</span> v{__ATLAS_BUILD_INFO__.version}<i className="brand-commit"> · {__ATLAS_BUILD_INFO__.commit}</i></>}</button>{syncing&&!loading?<span className="atlas-inline-sync" role="status"><span aria-hidden="true"/>Sincronizando</span>:null}{cloudSign&&!loading?<button type="button" className={'icon-button nx-cloud is-'+cloudSign.tone+(syncing?' is-busy':'')} aria-label={'Nuvem: '+cloudSign.label} title={cloudSign.label} onClick={()=>setNotice('Nuvem: '+cloudSign.label+'.')}>{syncing?<RefreshCw size={20}/>:cloudSign.tone==='synced'?<CloudCheck size={20}/>:cloudSign.tone==='offline'?<CloudOff size={20}/>:<CloudUpload size={20}/>}</button>:null}{testMode ? <span className="device-status"><HardDrive size={16} />Modo de teste · local</span> : null}<button className={'icon-button nx-eye'+(moneyHidden?' is-on':'')} type="button" onClick={()=>{setMoneyHidden(!moneyHidden);setHidden(!moneyHidden);}} aria-label={moneyHidden?'Mostrar valores':'Esconder valores'} aria-pressed={moneyHidden}>{moneyHidden?<EyeOff size={19}/>:<Eye size={19}/>}</button><button className="icon-button nexo-theme-toggle" type="button" onClick={toggleTheme} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} aria-pressed={dark}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button></header>
 
         {refreshError?<div className="error-banner" role="alert"><span>{refreshError}</span><button type="button" onClick={()=>setRefreshError('')}>Fechar</button></div>:null}
         {error === undefined ? null : <div className="error-banner" role="alert"><span>{error}</span><button onClick={clearError}>Fechar</button></div>}
@@ -393,7 +395,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
           {notice ? <button className="nexo-feedback-dismiss" type="button" aria-label="Dispensar mensagem" onClick={() => setNotice('')}><X size={18} aria-hidden="true"/></button> : null}
         </div>
         {loading ? <WorkspaceLoading /> : (
-          <>
+          <Fragment key={moneyHidden?'oculto':'visivel'}>
             {page === 'banks' ? <section className="page-content banks-page" aria-label="Bancos"><div className="page-heading"><div><p className="section-kicker">Instituições e conexões</p><h1>Bancos conectados</h1><p>Suas conexões financeiras em um só lugar.</p></div></div>{bankPanel ?? <p>Entre com Google para consultar seus bancos.</p>}</section> : null}
             {page === 'more' ? <section className="page-content more-page" aria-labelledby="more-title"><div className="page-heading"><div><p className="section-kicker">Seu espaço</p><h1 id="more-title">Mais opções</h1><p>Organize e proteja seus dados financeiros.</p></div></div><div className="more-menu">
               {(integration || bankPanel !== undefined) ? <button type="button" aria-label="Bancos" onClick={()=>setPage('banks')}><span className="more-menu-icon"><Landmark size={20}/></span><span><strong>Bancos conectados</strong><small>Conexões e movimentações bancárias</small></span><ChevronRight size={20}/></button> : null}
@@ -428,7 +430,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
                 <BackupView accountImportPanel={<AccountImportPanel key={userId} accounts={state.accounts} history={state.entityLifecycles??[]} userId={userId} canRestore={integration&&entityManagementEnabled} disabled={loading||busy||syncing||!entityManagementEnabled} onImport={importAccounts}/>} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} sessionManagement={sessionManagement} factoryResetPanel={factoryResetPanel} {...(seedConfiguration?{seedConfiguration}:{})} testMode={testMode} integration={integration} {...(serverId?{serverId}:{})} {...(exportJson?{exportJson}:{})} {...(importJson?{importJson}:{})} onRecover={recover} busy={busy} readState={readState} state={state} userId={userId} today={today} />
               </section>
             </div> : null}
-          </>
+          </Fragment>
         )}
         <AutomaticBackupPanel key={(serverId??'local')+':'+userId} owner={userId} server={serverId??'local'} visible={page==='backup'&&!loading} disabled={loading||busy||syncing||!!modal||refreshing} finance={async()=>exportJson?await exportJson():serializeLocalBackup(await readState(),userId,new Date().toISOString(),JSON.parse(localStorage.getItem(pluggyMappingKey(userId,serverId))??'{}'))} {...(budgetSync?{budget:budgetSync.exportBackup}:{})}/>
       </section>

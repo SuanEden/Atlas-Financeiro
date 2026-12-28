@@ -1,5 +1,6 @@
+import {formatBRL} from '../ui/money';
 import {useState} from 'react';
-import {formatBRL,parseBRL} from '../domain';
+import {parseBRL} from '../domain';
 import {NexoSelect} from '../ui/NexoSelect';
 import {sumGoalAllocations,type FinancialPlan} from './model';
 import {projectInvestment,projectInvestmentSeries} from './investment-projection';

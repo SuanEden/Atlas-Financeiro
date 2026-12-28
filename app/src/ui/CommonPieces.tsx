@@ -1,6 +1,7 @@
+import {formatBRL} from './money';
 /* Peças comuns do novo layout (etapa 1 de docs/PLANO_LAYOUT_CELULAR.md). Ainda não usadas nas telas. */
 import {Check} from 'lucide-react';
-import {formatBRL} from '../domain';
+
 import type {CategoryStyle} from './category-style';
 import './common-pieces.css';
 

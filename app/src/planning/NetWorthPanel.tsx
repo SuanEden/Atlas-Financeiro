@@ -1,5 +1,6 @@
+import {formatBRL} from '../ui/money';
 import {useState} from 'react';
-import {formatBRL,parseBRL,type LocalFinancialState} from '../domain';
+import {parseBRL,type LocalFinancialState} from '../domain';
 import type {FinancialPlan,NetWorthSnapshot} from './model';
 import {netWorthBase,netWorthValue} from './net-worth';
 import {formatFinancialDate} from '../ui/financial-view';

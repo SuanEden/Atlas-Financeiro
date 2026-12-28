@@ -1,9 +1,10 @@
+import {formatBRL} from './money';
 import {useEffect,useState} from 'react';
 import {liveQuery} from 'dexie';
 import {readPlanning,planningScope} from '../planning/store';
 import {estimateObligationsForPeriod} from '../planning/recurrence-estimate';
 import {Search,ArrowUpRight} from 'lucide-react';
-import {calculateCashTotals,calculateFinancialForecastForPeriod,calculateSafeSpend,formatBRL,type LocalFinancialState,type DatePeriod} from '../domain';
+import {calculateCashTotals,calculateFinancialForecastForPeriod,calculateSafeSpend,type LocalFinancialState,type DatePeriod} from '../domain';
 import {formatFinancialDate} from './financial-view';
 import {SmartPeriodPicker} from './SmartPeriodPicker';
 import {isWholeMonth,periodLabel} from './smart-period';

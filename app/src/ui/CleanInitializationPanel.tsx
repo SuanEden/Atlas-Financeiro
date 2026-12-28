@@ -1,8 +1,9 @@
+import {formatBRL} from './money';
 import './clean-initialization.css';
 import {rehearseCleanSeed} from '../application/clean-seed';
 import {useRef,useState} from 'react';
 import {inspectCleanInitialization,MAX_INITIALIZATION_BYTES,type InitializationPreview} from '../application/clean-initialization';
-import {formatBRL} from '../domain';
+
 export function CleanInitializationPanel({disabled=false,owner,onApply}:{disabled?:boolean;owner:string;onApply?:(raw:string)=>Promise<string>}){
  const [preview,setPreview]=useState<InitializationPreview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const applying=useRef(false);const sequence=useRef(0);const [source,setSource]=useState(''),[result,setResult]=useState('');

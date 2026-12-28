@@ -1,3 +1,4 @@
+import {formatBRL} from './money';
 import {NexoSelect} from './NexoSelect';
 import {AnimatedMetric} from './motion';
 import {DialogFrame} from './Forms';
@@ -6,7 +7,7 @@ import {calendarReminders} from '../application/calendar-reminders';
 import {percentLabel} from '../domain/management-kpis';
 import {useEffect,useMemo,useState} from 'react';
 import {liveQuery} from 'dexie';
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {type LocalFinancialState} from '../domain';
 import {monthlyCashProjection,financialAlerts,investmentOverview,investmentHistory,monthlyFinancialReport,financialReportCsv,monthlyReportJson} from '../domain/financial-insights';
 import {LiabilityStore} from '../application/liability-store';
 import {commitmentPosition,goalProgress,type LiabilityRecord,type Goal} from '../domain/liabilities';

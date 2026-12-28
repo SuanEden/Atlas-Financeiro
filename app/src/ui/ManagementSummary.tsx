@@ -1,7 +1,8 @@
+import {formatBRL} from './money';
 import {AnimatedMetric} from './motion';
 import {useEffect,useState} from 'react';
 import {liveQuery} from 'dexie';
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {type LocalFinancialState} from '../domain';
 import {managementKpis,budgetRemaining,percentLabel,emergencyCoverage} from '../domain/management-kpis';
 import {readPlanning,planningScope} from '../planning/store';
 import {netWorthValue} from '../planning/net-worth';

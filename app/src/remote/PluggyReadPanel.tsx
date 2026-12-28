@@ -1,3 +1,4 @@
+import {maskMoney} from '../ui/money';
 import {BankConnectPanel} from './BankConnectPanel';
 import type {BankConnectSession} from '../auth/supabase-adapter';
 import {eligibleBankAccounts} from '../application/bank-destination';
@@ -43,7 +44,7 @@ function thirtyDaysAgo(today:string):string{
   date.setUTCDate(date.getUTCDate()-30);
   return date.toISOString().slice(0,10);
 }
-const money=(amount:number)=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const money=(amount:number)=>maskMoney(amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}));
 type Review={preview:BankImportPreview;preflight:BankImportPreflight;link:BankLink;accountName:string;period:string;linked:number};
 export function PluggyReadPanel({controller,importTarget,online}:{controller:BankReader;importTarget?:CloudBankImport;online:boolean}){
   const [autoLinks,setAutoLinks]=useState<ApprovedBankLink[]>(()=>{try{return importTarget?readApprovedBankLinks(localStorage,importTarget.context.userId,importTarget.reconciliationScope??'local'):[];}catch{return [];}});

@@ -1,3 +1,4 @@
+import {maskMoney} from '../ui/money';
 import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +13,7 @@ import {enrichBankConnections,validateBankConnections} from './bank-connections'
 
 type BankAccount={id?:string;name?:string;type?:string;balance?:number;currencyCode?:string};
 type BankSnapshot={accounts:BankAccount[];lastUpdated:string;bankUpdatedAt?:string;status?:string;error?:string};
-const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
+const money=(value:number)=>maskMoney(new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value));
 const bankAccounts=(list:BankAccount[])=>list.filter(a=>(!a.type||a.type==='BANK')&&(!a.currencyCode||a.currencyCode==='BRL'));
 const balanceText=(list:BankAccount[])=>{const known=bankAccounts(list).filter(a=>typeof a.balance==='number'&&Number.isFinite(a.balance));return known.length?money(known.reduce((sum,a)=>sum+a.balance!,0)):'Saldo indisponível';};
 type BankItem={id?:string;name?:string;status?:string;lastUpdatedAt?:string};

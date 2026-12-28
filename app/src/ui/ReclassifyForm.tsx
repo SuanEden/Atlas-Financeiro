@@ -1,3 +1,4 @@
+import {formatBRL} from './money';
 import {validKeyword,containsPhrase} from '../application/keyword-rules';
 import {canRememberPattern,patternKey} from '../application/category-patterns';
 import {useState} from 'react';
@@ -6,7 +7,7 @@ import {Search,Tag} from 'lucide-react';
 import {usePhone} from './use-phone';
 import {categoryStyle} from './category-style';
 import {merchantName} from './PhoneLists';
-import {formatBRL} from '../domain';
+
 import type {Category,FinancialEvent} from '../domain';
 export function ReclassifyForm({events,categories,popular=[],onSave,onCancel}:{popular?:string[];events:FinancialEvent[];categories:Category[];onSave:(categoryId:string|null,rememberPattern?:boolean,keyword?:string)=>Promise<void>;onCancel:()=>void}){
  const [value,setValue]=useState(events.length===1?events[0]?.categoryId??'':'');

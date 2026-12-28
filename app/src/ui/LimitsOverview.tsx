@@ -1,6 +1,7 @@
+import {formatBRL} from './money';
 /* Resumo dos limites no celular (docs/padrao/limites.png). Só apresentação: os números vêm do orçamento. */
 import {Plus} from 'lucide-react';
-import {formatBRL,type Category} from '../domain';
+import {type Category} from '../domain';
 import {CategoryRow,Donut,limitStatus} from './CommonPieces';
 import {categoryStyle} from './category-style';
 

@@ -1,4 +1,5 @@
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {formatBRL} from './money';
+import {type LocalFinancialState} from '../domain';
 import {subscriptions} from './subscriptions';
 
 export function SubscriptionsCard({state,owner,today}:{state:LocalFinancialState;owner:string;today:string}){

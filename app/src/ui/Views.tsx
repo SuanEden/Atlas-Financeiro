@@ -1,3 +1,4 @@
+import {formatBRL} from './money';
 import {MobileHome,usePhone,homeBalances} from './MobileHome';
 import {PhoneRow,Sheet,MonthHero,movementLook,accountIcon,merchantName,paymentMethod,shortMethod,MovementDetail} from './PhoneLists';
 import {TabMark as SegmentMark} from './tab-motion';
@@ -73,20 +74,7 @@ import {
 } from 'lucide-react';
 import {Fragment,useEffect,useRef, useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { RecoveryPanel } from './RecoveryPanel';
-import {
-  calculateAccountBalance,
-  calculateSafeSpend,
-  calculateCashTotals,
-  calculateFinancialForecast,
-  calculateFinancialForecastForPeriod,
-  hasReconciledOpeningBalance,
-  getAccountReconciliation,
-  isEntitySelectable,
-  parseMonthlyRecurrenceRule,
-  formatBRL,
-  type FinancialEvent,
-  type LocalFinancialState,
-} from '../domain';
+import {calculateAccountBalance,calculateSafeSpend,calculateCashTotals,calculateFinancialForecast,calculateFinancialForecastForPeriod,hasReconciledOpeningBalance,getAccountReconciliation,isEntitySelectable,parseMonthlyRecurrenceRule,type FinancialEvent,type LocalFinancialState} from '../domain';
 import { backupFilename, serializeLocalBackup } from '../backup';
 import { groupMovementHistory, activeEventIds, accountKindLabels, availabilityLabels, eventAmountSign, eventLabel, eventStatusLabel, formatFinancialDate, isRecurringTemplate } from './financial-view';
 

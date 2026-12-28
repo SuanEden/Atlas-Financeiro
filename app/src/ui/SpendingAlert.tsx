@@ -1,4 +1,5 @@
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {formatBRL} from './money';
+import {type LocalFinancialState} from '../domain';
 import {monthReport} from './month-report';
 
 /** Categorias que subiram 30% ou mais e ao menos R$ 50 sobre os mesmos dias do mês anterior. */

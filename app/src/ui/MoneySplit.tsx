@@ -1,5 +1,6 @@
+import {formatBRL,realBRL} from './money';
 import {useState} from 'react';
-import {assertEntryAmount,formatBRL,parseBRL,type LocalFinancialState} from '../domain';
+import {assertEntryAmount,parseBRL,type LocalFinancialState} from '../domain';
 import {DialogFrame} from './Forms';
 import {lastMonthIncome,parseSplit,serializeSplit,splitAmounts,splitGroups,splitKey,suggestedPercent,shownPercent,unassigned,type MoneySplit,type SplitKey} from './money-split';
 import {GoalForecast} from './GoalForecast';
@@ -34,7 +35,7 @@ export function MoneySplitCard({split,onEdit,...owner}:Owner&{split:MoneySplit|n
 
 export function MoneySplitDialog({split,state,today,ownerId,serverId,onSave,onClose}:Owner&{split:MoneySplit|null;onSave:(split:MoneySplit)=>void;onClose:()=>void}){
   const suggested=split?.incomeCents??lastMonthIncome(state,today);
-  const [income,setIncome]=useState(()=>suggested>0n?formatBRL(suggested).replace(/[^\d.,]/g,''):'');
+  const [income,setIncome]=useState(()=>suggested>0n?realBRL(suggested).replace(/[^\d.,]/g,''):'');
   const [percent,setPercent]=useState<Record<SplitKey,number>>(split?.percent??suggestedPercent);
   const [fixed,setFixed]=useState<Partial<Record<SplitKey,bigint>>>(split?.fixed??{});
   const [typing,setTyping]=useState<{key:SplitKey;text:string}|null>(null);
@@ -43,7 +44,7 @@ export function MoneySplitDialog({split,state,today,ownerId,serverId,onSave,onCl
   try{const value=parseBRL(income);assertEntryAmount(value);cents=value;}catch{cents=null;}
   const draft:MoneySplit|null=cents?{incomeCents:cents,percent,...(Object.keys(fixed).length?{fixed}:{})}:null;
   const amounts=draft?splitAmounts(draft):null,left=draft?unassigned(draft):null;
-  const plain=(value:bigint)=>formatBRL(value).replace(/[^\d.,]/g,'');
+  const plain=(value:bigint)=>realBRL(value).replace(/[^\d.,]/g,'');
   /* − e + andam 5% da renda, tanto na porcentagem quanto no valor digitado */
   const change=(key:SplitKey,step:number)=>{
     const typed=fixed[key];setTyping(null);setError('');

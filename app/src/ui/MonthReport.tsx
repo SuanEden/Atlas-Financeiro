@@ -1,5 +1,6 @@
+import {formatBRL} from './money';
 import {useState} from 'react';
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {type LocalFinancialState} from '../domain';
 import {DialogFrame} from './Forms';
 import {NexoMonthField} from './NexoMonthField';
 import {monthReport} from './month-report';

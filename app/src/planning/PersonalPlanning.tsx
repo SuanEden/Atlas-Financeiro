@@ -1,3 +1,4 @@
+import {formatBRL} from '../ui/money';
 import {TabMark} from '../ui/tab-motion';
 import {useRecordHighlights} from '../ui/motion';
 import {InvestmentPlanSimulator} from './InvestmentPlanSimulator';
@@ -5,7 +6,7 @@ import { NexoSelect } from '../ui/NexoSelect';
 import {NexoDateField} from '../ui/NexoDateField';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Account, Category, LocalFinancialState } from '../domain';
-import { calculateAccountBalance, hasReconciledOpeningBalance, formatBRL, parseBRL } from '../domain';
+import {calculateAccountBalance,hasReconciledOpeningBalance,parseBRL} from '../domain';
 import {
   emptyPlan, proposedGoals, proposedRecurringNames, positiveCents, reservedForAccount, canReserve, sumGoalAllocations,
   sharedSummary, type FinancialPlan, type Goal, type PlannedRecurrence, type PlannedObligation,

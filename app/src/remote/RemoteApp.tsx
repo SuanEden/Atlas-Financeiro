@@ -1,3 +1,4 @@
+import {formatBRL} from '../ui/money';
 import {useAutoBillLinks} from './use-auto-bill-links';
 import {FactoryResetPanel} from './FactoryResetPanel';
 import {pluggyMappingKey} from '../application/pluggy-mapping-key';
@@ -22,7 +23,7 @@ import {useBudgetSync} from '../ui/use-budget-sync';
 import { useRemoteFinance } from '../ui/use-remote-finance';
 import type { RemoteController } from './controller';
 import { exportSyncBackup } from '../sync/export-backup';
-import { formatBRL } from '../domain';
+
 import type { PendingDelivery } from '../sync/local-sync-store';
 
 export function RemoteApp({controller}:{controller:RemoteController}) {

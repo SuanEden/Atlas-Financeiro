@@ -1,5 +1,6 @@
+import {formatBRL} from './money';
 import {useState} from 'react';
-import {formatBRL} from '../domain';
+
 import {RecoveryGenerations,type RecoveryGeneration,type RecoverySelection} from '../application/recovery-generations';
 export function RecoveryGenerationsPanel({owner,server,source,disabled=false}:{owner:string;server:string;source:string;disabled?:boolean}){
  const [selection,setSelection]=useState<RecoverySelection|null>(null);

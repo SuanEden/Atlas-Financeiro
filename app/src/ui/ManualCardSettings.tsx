@@ -1,10 +1,11 @@
+import {realBRL} from './money';
 import {useState} from 'react';
-import {formatBRL,parseBRL} from '../domain';
+import {parseBRL} from '../domain';
 import type {Card} from '../domain/liabilities';
 
 export function ManualCardSettings({card,archived,onSave}:{card:Card;archived:boolean;onSave:(value:{name:string;limitCents:string;closingDay:number;dueDay:number;archived:boolean})=>void}){
  const [name,setName]=useState(card.name);
- const [limit,setLimit]=useState(formatBRL(BigInt(card.limitCents)).replace(/[^\d,.]/g,''));
+ const [limit,setLimit]=useState(realBRL(BigInt(card.limitCents)).replace(/[^\d,.]/g,''));
  const [closing,setClosing]=useState(String(card.closingDay));
  const [due,setDue]=useState(String(card.dueDay));
  const [error,setError]=useState('');

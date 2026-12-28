@@ -1,9 +1,10 @@
+import {formatBRL,isMoneyHidden} from './money';
 import {normalizeSearch} from './financial-search';
 import {AnimatedMetric} from './motion';
 import { NexoSelect } from './NexoSelect';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, GripVertical, Maximize2, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { calculateFinancialForecast, formatBRL, type LocalFinancialState } from '../domain';
+import {calculateFinancialForecast,type LocalFinancialState} from '../domain';
 import { DialogFrame } from './Forms';
 import {NexoCalendar} from './NexoCalendar';
 
@@ -291,7 +292,7 @@ function ChartVisual({ rows, config, onInspect }: { rows: ChartRow[]; config: Ch
     <svg viewBox="0 0 530 258" role={onInspect?"group":"img"} aria-label={config.title} className="finance-chart-svg" preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3, 4].map((tick) => {
         const value = lower + (upper - lower) * (4 - tick) / 4;
-        return <g key={tick}><line className="chart-grid-line" x1="52" x2="508" y1={y(value)} y2={y(value)} stroke="currentColor" opacity=".12" /><text className="chart-axis-tick" x="45" y={y(value) + 4} fontSize="11" textAnchor="end" fill="currentColor" opacity=".9">{new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}</text></g>;
+        return <g key={tick}><line className="chart-grid-line" x1="52" x2="508" y1={y(value)} y2={y(value)} stroke="currentColor" opacity=".12" /><text className="chart-axis-tick" x="45" y={y(value) + 4} fontSize="11" textAnchor="end" fill="currentColor" opacity=".9">{isMoneyHidden()?'•••':new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value)}</text></g>;
       })}
       {min < 0 ? <line x1="52" x2="508" y1={zero} y2={zero} stroke="currentColor" opacity=".45" strokeDasharray="4 3" /> : null}
       {series.map((s, seriesIndex) => config.type === 'bar' ? <g key={s.key}>{data.map((row, index) => {

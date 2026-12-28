@@ -1,3 +1,4 @@
+import {formatBRL} from '../ui/money';
 import { confirmUnallocatedConnectedPayment } from '../application/payment-allocation';
 import {AuxiliarySyncControls} from '../ui/AuxiliarySyncControls';
 import type {AuxiliarySnapshotSyncView} from '../ui/use-auxiliary-sync';
@@ -5,7 +6,7 @@ import {loadConnectedBills,suggestConnectedBillPayment,readConfirmedBillPayments
 import type {FinancialDataset} from '../domain';
 import {useEffect,useState,useRef,useCallback} from 'react';
 import {CreditCard,RefreshCw,Receipt,ShoppingBag,Settings} from 'lucide-react';
-import {formatBRL} from '../domain';
+
 import {formatFinancialDate} from '../ui/financial-view';
 import {connectedCards,summarizeReportedCardBalances,type ConnectedCard} from '../application/connected-cards';
 import {cardActivity} from '../application/card-activity';

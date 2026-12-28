@@ -1,8 +1,9 @@
+import {formatBRL} from '../ui/money';
 import {useEffect,useState} from 'react';
 import {liveQuery} from 'dexie';
 import {estimateMonthlyObligations} from './recurrence-estimate';
 import {DialogFrame} from '../ui/Forms';
-import {formatBRL} from '../domain';
+
 import type {FinancialPlan} from './model';
 import type {PlanningCloudPort} from './cloud-model';
 import {planningScope,readPlanning,receiveInitialPlanning} from './store';

@@ -1,7 +1,8 @@
+import {formatBRL} from './money';
 import {NexoDateField} from './NexoDateField';
 import {useEffect,useMemo,useState} from 'react';
 import {liveQuery} from 'dexie';
-import {formatBRL,parseBRL} from '../domain';
+import {parseBRL} from '../domain';
 import {goalProgress,type Goal,type GoalContribution,type LiabilityRecord} from '../domain/liabilities';
 import {LiabilityStore} from '../application/liability-store';
 import {DialogFrame} from './Forms';

@@ -1,6 +1,7 @@
+import {formatBRL} from './money';
 import {useEffect,useState} from 'react';
 import {liveQuery} from 'dexie';
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {type LocalFinancialState} from '../domain';
 import {commitmentPosition,type LiabilityRecord} from '../domain/liabilities';
 import {LiabilityStore} from '../application/liability-store';
 import {readPlanning,planningScope} from '../planning/store';

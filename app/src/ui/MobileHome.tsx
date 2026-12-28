@@ -1,7 +1,8 @@
+import {formatBRL} from './money';
 /* Início no celular (etapa 1 de docs/PLANO_CELULAR_E_GESTAO.md): responde primeiro "quanto posso
    gastar" e "onde estou gastando"; o restante do painel fica em "Relatório completo". */
 import {useEffect,useState,type ReactNode} from 'react';
-import {calculateAccountBalance,hasReconciledOpeningBalance,calculateBudgetUsage,calculateCashTotals,calculateSafeSpend,formatBRL,type LocalFinancialState} from '../domain';
+import {calculateAccountBalance,hasReconciledOpeningBalance,calculateBudgetUsage,calculateCashTotals,calculateSafeSpend,type LocalFinancialState} from '../domain';
 import {load} from './MonthlyBudget';
 import {Bell,Landmark,PiggyBank,WalletCards} from 'lucide-react';
 import type {BudgetSyncView} from './use-budget-sync';

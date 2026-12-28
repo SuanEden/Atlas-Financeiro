@@ -1,8 +1,9 @@
+import {formatBRL} from './money';
 /* Gastos e Contas no celular (etapa 5 de docs/PLANO_LAYOUT_CELULAR.md). As ações de cada
    item continuam as mesmas; aqui fica só a forma de mostrar e de abrir. */
 import {useState,type CSSProperties,type ReactNode} from 'react';
 import {ArrowDownLeft,ArrowLeftRight,Copy,CreditCard,History,Landmark,Link2,Pencil,PiggyBank,RotateCcw,Tag,Unlink2,Wallet,WalletCards,type LucideIcon} from 'lucide-react';
-import {calculateCashTotals,formatBRL,type FinancialEvent,type LocalFinancialState} from '../domain';
+import {calculateCashTotals,type FinancialEvent,type LocalFinancialState} from '../domain';
 import {categoryStyle} from './category-style';
 import {canReclassify} from '../application/category-overrides';
 import {looksLikeBankRefund} from '../domain/bank-refunds';

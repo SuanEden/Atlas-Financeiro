@@ -1,9 +1,10 @@
+import {formatBRL,realBRL} from './money';
 import {NexoMonthField} from './NexoMonthField';
 import { NexoSelect } from './NexoSelect';
 import {useRef,useState} from 'react';
 import {usePhone} from './use-phone';
 import {LimitsOverview} from './LimitsOverview';
-import {calculateBudgetUsage,formatBRL,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
+import {calculateBudgetUsage,parseBRL,assertEntryAmount,isEntitySelectable,type LocalFinancialState} from '../domain';
 import {budgetConflict,type BudgetSyncView} from './use-budget-sync';
 import {financialMonthPeriod} from './financial-view';
 
@@ -29,7 +30,7 @@ function BudgetEditor({storageKey,state,today,ownerId,sync}:{storageKey:string;s
  const all=state.categories.filter(c=>c.kind!=='income');
  const selectable=all.filter(c=>isEntitySelectable(state.entityLifecycles??[],ownerId,'category',c.id));
  const current=new Map(history.filter(r=>r.month===month).map(r=>[r.categoryId,r.limitCents]));
- const moneyInput=(n:string)=>formatBRL(BigInt(n)).replace('R$ ','');
+ const moneyInput=(n:string)=>realBRL(BigInt(n)).replace('R$ ','');
  const labelFor=(id:string)=>{const c=state.categories.find(x=>x.id===id);if(!c)return 'Categoria não disponível';const parts=[c.name],seen=new Set([id]);let parent=c.parentId;while(parent&&!seen.has(parent)){seen.add(parent);const p=state.categories.find(x=>x.id===parent);if(!p)break;parts.unshift(p.name);parent=p.parentId;}return parts.join(' > ');};
  function choose(id:string){setCategory(id);const prior=current.get(id);setValue(prior?moneyInput(prior):'');}
  async function save(clear=false){

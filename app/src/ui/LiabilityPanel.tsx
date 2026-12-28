@@ -1,3 +1,4 @@
+import {formatBRL} from './money';
 import {usePhone} from './use-phone';
 import './phone-cards.css';
 import { allocateUnlinkedPayment } from '../application/payment-allocation';
@@ -11,7 +12,7 @@ import {ManualCardSettings} from './ManualCardSettings';
 import {CardPalette} from './CardPalette';
 import {useCardAppearance} from './use-card-appearance';
 import {liveQuery} from 'dexie';
-import {formatBRL,parseBRL,type LocalFinancialState} from '../domain';
+import {parseBRL,type LocalFinancialState} from '../domain';
 import {firstCardDue,commitmentPosition,appendAllocation,appendRenegotiation,appendAdvance,paymentCapacity,suggestInvoicePayments,type Card,type CardSettingsRecord,type Debt,type Renegotiation,type LiabilityRecord} from '../domain/liabilities';
 import {LiabilityStore} from '../application/liability-store';
 import {formatFinancialDate} from './financial-view';

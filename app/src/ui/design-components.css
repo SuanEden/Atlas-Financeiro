@@ -691,3 +691,11 @@
   .app-shell[data-theme] .topbar .mobile-brand{margin-right:auto}
 }
 @media(prefers-reduced-motion:no-preference){.nx-cloud.is-busy svg{animation:atlas-ring 1.2s linear infinite}}
+
+/* olhinho: verde quando os valores estão escondidos */
+.app-shell[data-theme] .topbar .nx-eye.is-on{color:var(--accent)}
+.app-shell[data-theme="light"] .topbar .nx-eye.is-on{color:var(--accent-dark)}
+@media(max-width:760px){
+  .app-shell[data-theme] .topbar .nx-eye{flex:none}
+  .app-shell[data-theme] .topbar .build-version{max-width:calc(100% - 236px)}
+}

@@ -1,6 +1,7 @@
+import {formatBRL} from './money';
 import {useState} from 'react';
 import {NexoSelect} from './NexoSelect';
-import {formatBRL,type FinancialEvent} from '../domain';
+import {type FinancialEvent} from '../domain';
 import {formatFinancialDate} from './financial-view';
 export function BankRefundForm({refund,candidates,onSave,onCancel}:{refund:FinancialEvent;candidates:FinancialEvent[];onSave:(expenseId:string)=>Promise<void>;onCancel:()=>void}){
  const [id,setId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');

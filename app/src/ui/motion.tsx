@@ -1,6 +1,7 @@
+import {formatBRL} from './money';
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {flushSync} from 'react-dom';
-import {formatBRL} from '../domain';
+
 
 const reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 type Transition={finished:Promise<void>;skipTransition:()=>void};

@@ -1,10 +1,11 @@
+import {formatBRL} from './money';
 import {useRecordHighlights} from './motion';
 import { NexoSelect } from './NexoSelect';
 import {NexoDateField} from './NexoDateField';
 import {AuxiliarySyncControls} from './AuxiliarySyncControls';
 import type {AuxiliarySnapshotSyncView} from './use-auxiliary-sync';
 import {useEffect,useState} from 'react';
-import {formatBRL,isEntitySelectable,type LocalFinancialState} from '../domain';
+import {isEntitySelectable,type LocalFinancialState} from '../domain';
 import {assetMetrics,assetAllocation,assetClassLabels,assetLiquidityLabels,type AssetMetadata,parseAssetDecimal,formatAssetDecimal,readAssetPositions,saveAssetPosition,removeAssetPosition,type AssetPosition} from '../domain/asset-positions';
 import {DialogFrame} from './Forms';
 import {formatFinancialDate} from './financial-view';

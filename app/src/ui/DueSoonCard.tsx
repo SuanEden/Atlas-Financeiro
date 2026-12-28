@@ -1,4 +1,5 @@
-import {formatBRL,type LocalFinancialState} from '../domain';
+import {formatBRL} from './money';
+import {type LocalFinancialState} from '../domain';
 import {financialAlerts} from '../domain/financial-insights';
 import type {LiabilityRecord} from '../domain/liabilities';
 import {parseMonthlyRecurrenceRule} from '../domain/recurrence';
