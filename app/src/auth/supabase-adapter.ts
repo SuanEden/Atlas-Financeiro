@@ -32,6 +32,8 @@ export interface AuthPort {
   readBankReconciliations?():Promise<BankReconciliation[]>;
   appendBankReconciliation?(row:BankReconciliation):Promise<BankReconciliation[]>;
   readLiabilities?():Promise<LiabilityRecord[]>;
+  savePush?(endpoint:string,dates:string[]):Promise<void>;
+  removePush?(endpoint:string):Promise<void>;
   appendLiabilities?(history:LiabilityRecord[]):Promise<LiabilityRecord[]>;
   readBudgets?():Promise<BudgetRevision[]>;
   appendBudget?(change:BudgetChange):Promise<BudgetRevision[]>;
@@ -164,6 +166,8 @@ export function adapterFromClient(client:ApiClient,origin:string,clearLocalSessi
     },
     async readBankReconciliations(){return validateBankReconciliations(await workspaceRpc<unknown>('bank_reconciliation_list'));},
     async appendBankReconciliation(row){return validateBankReconciliations(await workspaceRpc<unknown>('bank_reconciliation_append',{p_row:row}));},
+    async savePush(endpoint,dates){await rpc('atlas_push_save',{p_endpoint:endpoint,p_dates:dates});},
+    async removePush(endpoint){await rpc('atlas_push_remove',{p_endpoint:endpoint});},
     async readLiabilities(){return validateLiabilities(await workspaceRpc<unknown>('liability_list_v2'));},
     async appendLiabilities(history){return validateLiabilities(await workspaceRpc<unknown>('liability_append_v2',{p_history:validateLiabilities(history)}));},
     async readBudgets(){return validateBudgetHistory(await workspaceRpc<unknown>('budget_list'));},

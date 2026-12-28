@@ -7,9 +7,9 @@ const shift=(date:string,days:number)=>{const d=new Date(date+'T12:00:00Z');d.se
 const short=(date:string)=>date.slice(8)+'/'+date.slice(5,7);
 
 /** Contas, parcelas e faturas que vencem em até 7 dias, mais as atrasadas dos últimos 30. */
-export function dueSoon(state:LocalFinancialState,records:LiabilityRecord[],today:string){
+export function dueSoon(state:LocalFinancialState,records:LiabilityRecord[],today:string,days=7){
   const events=new Map(state.events.map(e=>[e.id,e]));
-  return financialAlerts(state,records,today,7).items.flatMap(item=>{
+  return financialAlerts(state,records,today,days).items.flatMap(item=>{
     if(item.kind==='goal'||item.date<shift(today,-30))return [];
     /* recorrência sem dia informado só tem o mês: não dá para dizer que atrasou */
     const json=item.kind==='cash'?events.get(item.id.split(':')[0]!)?.recurrenceJson:undefined;
@@ -19,6 +19,9 @@ export function dueSoon(state:LocalFinancialState,records:LiabilityRecord[],toda
     return [{id:item.id,name:item.name,date:item.date,cents:item.amountCents,when,late:!undated&&item.date<today,dated:!undated}];
   });
 }
+/** datas que valem aviso: os próximos 90 dias, sem atrasadas nem contas sem dia */
+export const reminderDates=(state:LocalFinancialState,records:LiabilityRecord[],today:string)=>
+  [...new Set(dueSoon(state,records,today,90).filter(r=>r.dated&&r.date>=today).map(r=>r.date))].sort().slice(0,120);
 /* só a data e um título genérico saem do app, e apenas quando a pessoa toca no link */
 export function calendarLink(date:string){
   const day=(d:string)=>d.replaceAll('-','');

@@ -46,3 +46,19 @@ self.addEventListener('fetch', (event) => {
       (await cache.match(request, { ignoreVary: true })) ?? fetch(request)));
   }
 });
+
+// Aviso sem conteúdo do servidor: o texto é fixo, sem nome, valor ou banco.
+self.addEventListener('push', (event) => {
+  event.waitUntil(self.registration.showNotification('NEXO Bank', {
+    body: 'Você tem um vencimento hoje ou amanhã. Abra o NEXO Bank.',
+    icon: `${BASE}icon-192.png`, tag: 'atlas-due',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    const open = windows.find((client) => new URL(client.url).pathname.startsWith(BASE));
+    return open ? open.focus() : self.clients.openWindow(BASE);
+  }));
+});

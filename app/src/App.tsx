@@ -1,3 +1,5 @@
+import {usePush} from './push/PushMenuButton';
+import type {PushPort} from './push/reminders';
 import {animateThemeChange,trackCardLight,useRecordHighlights} from './ui/motion';
 import {readConfirmedBillPayments,dismissBillPayment,removeBillPaymentLink,type ConfirmedBillPayment} from './application/connected-bills';
 import {pluggyMappingKey} from './application/pluggy-mapping-key';
@@ -68,7 +70,7 @@ import {dismissFixedBill,fixedBillsChanged,projectFixedBills,readFixedBills,writ
 import {dismissOwnTransfer,ownTransfersChanged,projectOwnTransfers,readOwnTransfers,writeOwnTransfers,type OwnTransferData} from './ui/own-transfers';
 import {dismissAutoRefund,useAutomation} from './ui/use-automation';
 import {AutomationNote} from './ui/AutomationNote';
-import {DueSoonCard} from './ui/DueSoonCard';
+import {DueSoonCard,reminderDates} from './ui/DueSoonCard';
 import {TemporaryCleanupPanel} from './ui/TemporaryCleanupPanel';
 import type {CleanupProtection} from './ui/temporary-cleanup';
 import {activeEventIds} from './ui/financial-view';
@@ -111,7 +113,7 @@ export function App({bankPanel}:{bankPanel?:ReactNode}={}) {
   return <FinancialWorkspace finance={useLocalFinance()} bankPanel={bankPanel} />;
 }
 
-export function FinancialWorkspace({finance,sessionControls,sessionManagement,factoryResetPanel,seedConfiguration,budgetSync,liabilitySync,assetSync,planningCloud,readCleanupProtection,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,cloudSign,testMode=false}:{cloudSign?:{tone:'synced'|'pending'|'offline';label:string}|undefined;finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;factoryResetPanel?:ReactNode;seedConfiguration?:(raw:string)=>Promise<string>;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;readCleanupProtection?:()=>Promise<CleanupProtection>;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
+export function FinancialWorkspace({pushPort,finance,sessionControls,sessionManagement,factoryResetPanel,seedConfiguration,budgetSync,liabilitySync,assetSync,planningCloud,readCleanupProtection,integration=false,entityManagementEnabled=true,exportJson,importJson,serverId,bankPanel,connectedCardsPanel,connectedDebtPanel,syncing=false,cloudSign,testMode=false}:{pushPort?:PushPort;cloudSign?:{tone:'synced'|'pending'|'offline';label:string}|undefined;finance:ReturnType<typeof useLocalFinance>;sessionControls?:ReactNode;sessionManagement?:ReactNode;factoryResetPanel?:ReactNode;seedConfiguration?:(raw:string)=>Promise<string>;budgetSync?:BudgetSyncView;liabilitySync?:LiabilitySyncView;assetSync?:AuxiliarySnapshotSyncView;planningCloud?:PlanningCloudPort;readCleanupProtection?:()=>Promise<CleanupProtection>;integration?:boolean;entityManagementEnabled?:boolean;exportJson?:()=>Promise<string>;importJson?:(json:string)=>Promise<number>;serverId?:string;bankPanel?:ReactNode;connectedCardsPanel?:ReactNode;connectedDebtPanel?:ReactNode;syncing?:boolean;testMode?:boolean}) {
   const { state, loading, busy, error, clearError, execute, modifyEntity, recover, readState, context, userId } = finance;
   useRecordHighlights('finance:'+userId+':'+(serverId??'local'),loading,[...state.accounts,...state.categories,...state.events]);
   const classificationScope=(serverId??'local')+':'+userId;
@@ -359,6 +361,8 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
   const openLimits=()=>{setPlanningEntry(entry=>({section:'budget',backup:false,visit:(entry.visit??0)+1}));setPlanningSection('budget');setPage('planning');};
   const openCards=()=>{setModal(undefined);setPlanningEntry({section:'cards',backup:false});setPage('planning');};
   const invoiceRecords=useInvoiceRecords(userId,serverId??'local');
+  const pushDates=useMemo(()=>pushPort?reminderDates(displayState,invoiceRecords.records,today):[],[pushPort,displayState,invoiceRecords.records,today]);
+  const pushButton=usePush(pushPort,pushDates,setNotice);
   const automation=useAutomation({ready:!loading&&!testMode&&classification.scope===classificationScope&&refundState.scope===classificationScope&&ownTransfers.scope===classificationScope&&fixedBills.scope===classificationScope,state:displayState,owner:userId,serverId:serverId??'local',today,records:invoiceRecords.records});
   const [connectedLinks,setConnectedLinks]=useState<ConfirmedBillPayment[]>([]);
   useEffect(()=>{const load=()=>{try{setConnectedLinks(readConfirmedBillPayments(localStorage,classificationScope));}catch{setConnectedLinks([]);}};load();window.addEventListener('storage',load);window.addEventListener('atlas:card-payment-links-changed',load);return()=>{window.removeEventListener('storage',load);window.removeEventListener('atlas:card-payment-links-changed',load);};},[classificationScope]);
@@ -410,6 +414,7 @@ export function FinancialWorkspace({finance,sessionControls,sessionManagement,fa
               <button type="button" onClick={()=>{setPlanningEntry({section:'overview',backup:false});setPage('planning');}}><span className="more-menu-icon"><CalendarDays size={20}/></span><span><strong>Planejamento</strong><small>Projeções e obrigações futuras</small></span><ChevronRight size={20}/></button>
               <NexoTasksLink placement="menu" />
               <button type="button" className="nexo-theme-toggle" onClick={toggleTheme}><span className="more-menu-icon">{dark?<Sun size={20}/>:<Moon size={20}/>}</span><span><strong>Aparência</strong><small>{dark?'Mudar para tema claro':'Mudar para tema escuro'}</small></span><ChevronRight size={20}/></button>
+              {pushButton}
               {smallScreen?<button type="button" aria-pressed={largeText} onClick={()=>setDisplayPref('large-text',!largeText)}><span className="more-menu-icon"><ALargeSmall size={20}/></span><span><strong>Letra grande</strong><small>{largeText?'Ligada · toque para desligar':'Desligada · toque para ligar'}</small></span><ChevronRight size={20}/></button>:null}
             </div></section> : null}
             {page === 'planning' ? <PlanningView key={userId+':'+planningEntry.section+':'+planningEntry.backup+':'+(planningEntry.visit??0)} onSection={setPlanningSection} initialSection={planningEntry.section} openBackup={planningEntry.backup} {...(planningCloud?{planningCloud}:{})} state={displayState} today={today} ownerId={userId} {...(budgetSync?{budgetSync}:{})} {...(liabilitySync?{liabilitySync}:{})} {...(serverId?{serverId}:{})} connectedCardsPanel={connectedCardsPanel} connectedDebtPanel={connectedDebtPanel} onMovements={()=>setPage('movements')}/> : null}

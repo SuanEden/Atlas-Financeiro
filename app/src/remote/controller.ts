@@ -8,6 +8,7 @@ import {exportSyncBackup} from '../sync/export-backup';
 import {validateResetBackup,type ResetIntentEvidence} from './factory-reset-intent';
 import type {AuxiliarySnapshotModule,AuxiliarySnapshotPort} from '../application/auxiliary-snapshot';
 import type {BankReconciliationPort} from './bank-reconciliation';
+import type {PushPort} from '../push/reminders';
 import type {LiabilityPort} from '../application/liability-store';
 import type { BudgetPort } from '../application/budget-port';
 import type { LocalCommand } from '../application';
@@ -163,6 +164,12 @@ export class RemoteController {
   #bankReconciliationPort:BankReconciliationPort={
    read:async()=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canView||s.recoveryFrozen||!this.auth.readBankReconciliations)throw new Error('Sessão não autorizada.');const result=await this.auth.readBankReconciliations();if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;},
    append:async(row)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.appendBankReconciliation)throw new Error('Envio não autorizado.');const result=await this.auth.appendBankReconciliation(row);if(this.policy.snapshot.epoch!==s.epoch||!this.policy.snapshot.onlineVerified||!this.policy.snapshot.canView)throw new Error('A sessão mudou.');return result;}
+  };
+  /* só endereço de envio e datas; não passa pelo livro-caixa */
+  get pushPort():PushPort|undefined{return this.auth.savePush&&this.auth.removePush?this.#pushPort:undefined;}
+  #pushPort:PushPort={
+   save:async(endpoint,dates)=>{const s=this.policy.snapshot;if(!s.onlineVerified||!s.canTransmit||!this.auth.savePush)throw new Error('Envio não autorizado.');await this.auth.savePush(endpoint,dates);},
+   remove:async(endpoint)=>{if(!this.auth.removePush)return;await this.auth.removePush(endpoint);}
   };
   get liabilityPort():LiabilityPort|undefined{return this.auth.readLiabilities&&this.auth.appendLiabilities?this.#liabilityPort:undefined;}
   #liabilityPort:LiabilityPort={

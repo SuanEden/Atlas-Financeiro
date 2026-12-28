@@ -1,5 +1,9 @@
 # Validação — I3 local e histórico de I1/I2
 
+## Avisos de vencimento, código desligado (28/12/2026)
+- Unitários: 649 passaram, 1 ignorado; build aprovado; navegador: 168 passaram, 12 pulados (Chromium no lugar do Edge); PWA: 3 passaram.
+- Migração testada só em PostgreSQL embarcado; envio testado com serviço simulado. Sem Supabase real, sem aparelho Android e sem ver o botão na tela (exige nuvem e chave).
+
 ## 27/12/2026 — Acabamento visual e versão 2.0.0
 Chromium local no lugar do Edge (configuração temporária): unitários 644 aprovados e 1 ignorado; typecheck e build; PWA 3 aprovados; navegador 168 aprovados e 12 ignorados. Conferência visual em 390 e 1280 px. Sem nuvem real, login Google real nem aparelho físico.
 

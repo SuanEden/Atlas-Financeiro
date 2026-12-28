@@ -112,7 +112,7 @@ end $$;
 create function atlas_private.factory_reset_purge(p_owner uuid,p_fence uuid) returns jsonb
 language plpgsql security invoker set search_path=pg_catalog as $$
 declare t text; col text; n bigint; result jsonb:='{}'; actual text[];
- order_tables constant text[]:=array['pluggy_refresh_claims','pluggy_refresh_allowed_items','bank_reconciliation_entries','auxiliary_snapshots','planning_documents','liability_entries','budget_revisions','entity_lifecycle','account_reconciliations','postings','settlements','financial_events','categories','accounts','incorporated_operations','sync_batches','operation_receipts','sync_heads'];
+ order_tables constant text[]:=array['push_devices','pluggy_refresh_claims','pluggy_refresh_allowed_items','bank_reconciliation_entries','auxiliary_snapshots','planning_documents','liability_entries','budget_revisions','entity_lifecycle','account_reconciliations','postings','settlements','financial_events','categories','accounts','incorporated_operations','sync_batches','operation_receipts','sync_heads'];
 begin
  if current_user<>'postgres' or session_user<>'postgres' then raise exception 'ADMIN_REQUIRED' using errcode='42501';end if;
  perform 1 from atlas_security.recovery_fences f join atlas_security.factory_reset_requests r using(user_id)
@@ -122,13 +122,13 @@ begin
  if actual is null or not(actual <@ order_tables and order_tables <@ actual) then raise exception 'RESET_TABLE_INVENTORY_CHANGED';end if;
  perform set_config('atlas.factory_reset_owner',p_owner::text,true);
  foreach t in array order_tables loop
-  col:=case when t in ('pluggy_refresh_claims','pluggy_refresh_allowed_items') then 'owner_id' else 'user_id' end;
+  col:=case when t in ('push_devices','pluggy_refresh_claims','pluggy_refresh_allowed_items') then 'owner_id' else 'user_id' end;
   execute format('delete from atlas_private.%I where %I=$1',t,col) using p_owner;
   get diagnostics n=row_count;result:=result||jsonb_build_object(t,n);
  end loop;
  -- Verify the postcondition; any failure rolls back the entire purge.
  foreach t in array order_tables loop
-  col:=case when t in ('pluggy_refresh_claims','pluggy_refresh_allowed_items') then 'owner_id' else 'user_id' end;
+  col:=case when t in ('push_devices','pluggy_refresh_claims','pluggy_refresh_allowed_items') then 'owner_id' else 'user_id' end;
   execute format('select count(*) from atlas_private.%I where %I=$1',t,col) into n using p_owner;
   if n<>0 then raise exception 'RESET_NONEMPTY_TABLE: %',t;end if;
  end loop;
